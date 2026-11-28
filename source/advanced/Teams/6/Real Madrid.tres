@@ -98,7 +98,7 @@ player4 = {
 "ballWin": 0.6,
 "aerial": 11.0,
 "aggression": 9.0,
-"agility": 10.5,
+"agility": 10.0,
 "curl": 9.5,
 "facehair": 0,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
