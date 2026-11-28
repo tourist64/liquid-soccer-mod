@@ -141,7 +141,7 @@ player6 = {
 }
 player7 = {
 "aggression": 6.5,
-"agility": 9.5,
+"agility": 9.0,
 "curl": 10.0,
 "facehair": 0,
 "hair": Color( 0.550, 0.380, 0.200, 1 ),
@@ -153,14 +153,14 @@ player7 = {
 "speed": 7.5
 }
 player8 = {
-"aggression": 9.0,
+"aggression": 9.5,
 "agility": 8.0,
 "curl": 6.5,
 "facehair": 2,
 "hair": Color( 0.150, 0.100, 0.100, 1 ),
 "hairtype": 1,
 "name": "V Gyokeres",
-"shoot": 9.5,
+"shoot": 9.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 8.5,
 "speed": 9.5

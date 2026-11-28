@@ -92,7 +92,7 @@ player4 = {
 }
 player5 = {
 "aggression": 5.5,
-"agility": 10.0,
+"agility": 10.5,
 "curl": 10.0,
 "facehair": 0,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
@@ -155,7 +155,7 @@ player9 = {
 "shoot": 6.0,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
 "smart": 8.5,
-"speed": 10.5
+"speed": 10.0
 }
 player10 = {
 "aggression": 8.5,

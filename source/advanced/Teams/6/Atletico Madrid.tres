@@ -28,7 +28,7 @@ counter = 1.0
 unitShape = 1.0
 player0 = {
 "aggression": 6.0,
-"agility": 9.5,
+"agility": 9.0,
 "curl": 5.0,
 "facehair": 0,
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
@@ -36,7 +36,7 @@ player0 = {
 "name": "J Oblak",
 "shoot": 4.0,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
-"smart": 10.0,
+"smart": 9.5,
 "speed": 5.5
 }
 player1 = {
@@ -89,7 +89,7 @@ player4 = {
 "name": "Koke",
 "shoot": 7.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 10.0,
+"smart": 9.5,
 "speed": 6.5
 }
 player5 = {
@@ -126,9 +126,9 @@ player7 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 6,
 "name": "J Alvarez",
-"shoot": 9.5,
+"shoot": 10.0,
 "skin": Color( 0.780, 0.570, 0.450, 1 ),
-"smart": 9.5,
+"smart": 10.0,
 "speed": 9.0
 }
 player8 = {

@@ -106,7 +106,7 @@ player5 = {
 }
 player6 = {
 "aggression": 5.0,
-"agility": 10.0,
+"agility": 10.5,
 "curl": 10.0,
 "facehair": 0,
 "hair": Color( 0.050, 0.040, 0.030, 1 ),
