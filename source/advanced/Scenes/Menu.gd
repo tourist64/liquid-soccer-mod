@@ -196,6 +196,9 @@ func _on_MultiplayerButton_pressed():
 	yield(trans.tween, "tween_completed")
 	# The Multiplayer button now opens the 8v8 mode.
 	Global.setEightMode(true)
+	# You are always the left-hand team here; a New UCL away game leaves you on the right.
+	Global.p1human = true
+	Global.p2human = false
 	Global.isPenalties = false
 	Global.tournament = null
 	Global.doShootout = false
