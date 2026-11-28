@@ -98,7 +98,7 @@ player5 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 4,
 "name": "M Olise",
-"shoot": 9.5,
+"shoot": 10.0,
 "skin": Color( 0.620, 0.420, 0.300, 1 ),
 "smart": 10.0,
 "speed": 9.0
@@ -111,7 +111,7 @@ player6 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 4,
 "name": "L Diaz",
-"shoot": 8.5,
+"shoot": 9.0,
 "skin": Color( 0.620, 0.420, 0.300, 1 ),
 "smart": 9.0,
 "speed": 10.0
@@ -125,7 +125,7 @@ player7 = {
 "hair": Color( 0.550, 0.380, 0.200, 1 ),
 "hairtype": 4,
 "name": "H Kane",
-"shoot": 10.0,
+"shoot": 9.5,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
 "smart": 10.0,
 "speed": 7.5

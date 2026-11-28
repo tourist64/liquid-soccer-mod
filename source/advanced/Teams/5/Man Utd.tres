@@ -23,7 +23,7 @@ approach = 5.0
 league = "Eng"
 player0 = {
 "aggression": 5.5,
-"agility": 8.5,
+"agility": 8.0,
 "curl": 5.5,
 "facehair": 0,
 "hair": Color( 0.300, 0.200, 0.110, 1 ),
@@ -72,7 +72,7 @@ player3 = {
 "name": "H Maguire",
 "shoot": 5.5,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 8.5,
+"smart": 8.0,
 "speed": 6.0
 }
 player4 = {
@@ -98,7 +98,7 @@ player5 = {
 "name": "B Fernandes",
 "shoot": 9.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 10.0,
+"smart": 9.5,
 "speed": 8.0
 }
 player6 = {
@@ -109,7 +109,7 @@ player6 = {
 "hair": Color( 0.050, 0.040, 0.030, 1 ),
 "hairtype": 1,
 "name": "B Mbeumo",
-"shoot": 9.0,
+"shoot": 8.5,
 "skin": Color( 0.420, 0.270, 0.190, 1 ),
 "smart": 9.0,
 "speed": 9.0
@@ -162,7 +162,7 @@ player10 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 1,
 "name": "M Cunha",
-"shoot": 9.0,
+"shoot": 8.5,
 "skin": Color( 0.700, 0.480, 0.360, 1 ),
 "smart": 9.0,
 "speed": 9.0
