@@ -26,7 +26,6 @@ approach = 9.0
 League = 0
 pepLine = 1.0
 counterPress = 1.0
-counterPressers = 3
 anchorId = 4
 unitShape = 1.0
 player0 = {
