@@ -1295,7 +1295,6 @@ func _boxDropSprint(pl):
 # --- Guardiola-style defending (pepLine, counterPress, anchorId) ---------------------------
 const ANCHOR_HALF_WIDTH = 12.0      # anchor stays within 12 units (~3.5 m) of the centre
 const COUNTER_PRESS_FRAMES = 360    # 6 seconds at 60 physics frames a second
-const COUNTER_PRESSERS = 3          # the three nearest players swarm the carrier
 const PEP_MAX_GAP = 75.0            # back line no more than ~22 m (75 units) behind the midfield line
 const PEP_DROP = 26.0               # drop ~8 m (26 units) when the carrier has clean time in midfield
 const PEP_PRESSURE_RADIUS = 10.0    # "pressured" = one of ours within 10 units (~3 m) of the carrier
@@ -1310,7 +1309,7 @@ func _counterPressing():
 		return false
 	return Engine.get_physics_frames() - lostBallFrame < COUNTER_PRESS_FRAMES
 
-# One of the three outfield players nearest the ball (the anchor holds his screen instead).
+# One of the counterPressers outfield players nearest the ball (the anchor holds his screen instead).
 func _counterPresser(p):
 	if p.myID == tdata.anchorId:
 		return false
@@ -1320,7 +1319,7 @@ func _counterPresser(p):
 		var mate = players[i]
 		if mate != p and i != tdata.anchorId and mate.translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
-	return nearer < COUNTER_PRESSERS
+	return nearer < tdata.counterPressers
 
 func _pepLine(line, ids):
 	# Vertical compactness: never more than PEP_MAX_GAP behind the midfield line.

@@ -26,6 +26,7 @@ approach = 9.0
 League = 7
 offsideTrap = 1.0
 counterPress = 1.0
+counterPressers = 3
 unitShape = 1.0
 anchorId = 4
 crossing = 0.8

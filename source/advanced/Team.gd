@@ -43,8 +43,10 @@ export (float) var offsideTrap = 0.0
 export (float) var pepLine = 0.0
 # Without the ball, how hard the whole team falls back into its own box when attacked (0-1).
 export (float) var boxDrop = 0.0
-# Counter-press (0-1): for 6 seconds after losing the ball the three nearest players swarm the carrier.
+# Counter-press (0-1): for 6 seconds after losing the ball the nearest players swarm the carrier.
 export (float) var counterPress = 0.0
+# How many of the nearest players swarm the carrier while counter-pressing.
+export (int) var counterPressers = 2
 # Holding midfielder who screens centrally and never man-marks wide (player number, 0 = none).
 export (int) var anchorId = 0
 # Keeper comes out to sweep loose balls in his box in normal matches too (0-1).
