@@ -72,7 +72,7 @@ player2 = {
 "name": "F Valverde",
 "shoot": 10.0,
 "skin": Color( 0.780, 0.570, 0.450, 1 ),
-"smart": 9.0,
+"smart": 9.5,
 "speed": 8.5
 }
 player3 = {
@@ -134,7 +134,7 @@ player6 = {
 "name": "K Mbappe",
 "shoot": 10.0,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
-"smart": 9.0,
+"smart": 9.5,
 "speed": 11.5
 }
 player7 = {

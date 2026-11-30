@@ -408,6 +408,9 @@ func playingState():
 		elif myPlayer.myID == myTeam.tdata.anchorId:
 			# The anchor keeps screening; he doesn't follow a man wide.
 			t = target
+		elif myTeam._isPoacher(myPlayer.myID):
+			# Poachers stay up on the line; they don't track a runner back.
+			t = target
 		else:
 			t = findMarker()
 	
@@ -416,7 +419,7 @@ func playingState():
 	
 	
 	elif marking:
-		if myTeam.momentum:
+		if myTeam.momentum and not myTeam._isPoacher(myPlayer.myID):
 			t = findMarker()
 		else:
 			marking.marked = false
@@ -1202,7 +1205,7 @@ func _tryHeader():
 			
 		else:
 			
-			myPlayer.ball._tapBall((myGoal - translation).normalized() * 50.0 + Vector3(0, 25, 0), self)
+			myPlayer.ball._tapBall((myGoal - translation).normalized() * 50.0 + Vector3(0, 25, 0), myPlayer)
 func _tryBicycleKick():
 	
 	if not myPlayer.ball._canHead():
@@ -2185,7 +2188,7 @@ func _firstTimeClearance():
 		if _moving():
 			
 			var sdir = sign( - myPlayer.transform.basis.z.z)
-			myPlayer.ball._tapBall((Vector3(0, 0.5, 0) + (sdir * myPlayer.transform.basis.x * rand_range(0.5, 1.0))) * 40, self)
+			myPlayer.ball._tapBall((Vector3(0, 0.5, 0) + (sdir * myPlayer.transform.basis.x * rand_range(0.5, 1.0))) * 40, myPlayer)
 			
 			
 			changeState(pstate.PRESS)

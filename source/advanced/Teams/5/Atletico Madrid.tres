@@ -53,7 +53,7 @@ player1 = {
 "name": "D Hancko",
 "shoot": 6.0,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
-"smart": 9.0,
+"smart": 9.5,
 "speed": 8.5
 }
 player2 = {
@@ -67,7 +67,7 @@ player2 = {
 "name": "R Le Normand",
 "shoot": 5.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 9.0,
+"smart": 9.5,
 "speed": 7.5
 }
 player3 = {
@@ -80,7 +80,7 @@ player3 = {
 "name": "M Llorente",
 "shoot": 7.5,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 9.0,
+"smart": 9.5,
 "speed": 10.0
 }
 player4 = {

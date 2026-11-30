@@ -1171,7 +1171,7 @@ func _looseBall():
 	return not posession and passto == null and not opponent.posession and opponent.passto == null
 
 func _getPlayPos(pid):
-	var p = _holdForCross(_holdLine(_keepOnside(_overlapRun(_getPlayPosRaw(pid), pid), pid), pid), pid)
+	var p = _holdForCross(_holdLine(_keepOnside(_poacherPos(_overlapRun(_getPlayPosRaw(pid), pid), pid), pid), pid), pid)
 	# The anchor screens the middle without the ball instead of drifting wide.
 	if tdata.anchorId == pid and not _onTheBall():
 		p.z = clamp(p.z, - ANCHOR_HALF_WIDTH * Global.ps, ANCHOR_HALF_WIDTH * Global.ps)
@@ -2546,6 +2546,24 @@ func _counterBonus():
 		return 0.0
 	return counter * 2.5
 
+# --- Poachers -----------------------------------------------------------------------------
+# Vini and Mbappe don't track back: without the ball they sit right on the other side's last
+# line (just onside) in their own channel, waiting to pounce
+# on a ball over the top. Only the last-two-minutes lockdown when winning brings them back.
+const POACHERS = ["Vini Jr", "K Mbappe"]
+var outletLockdown = false
+
+func _isPoacher(pid):
+	if pid == 0 or outletLockdown:
+		return false
+	var p = players[pid]
+	return _playerName(p.get_meta("squadSlot") if p.has_meta("squadSlot") else pid) in POACHERS
+
+func _poacherPos(p, pid):
+	if not Global.gameOn or isCorner or _onTheBall() or not _isPoacher(pid):
+		return p
+	return Vector3((_onsideLine() - ONSIDE_MARGIN) * playDir, p.y, p.z)
+
 # --- Outlet winger -------------------------------------------------------------------------
 # Diomande is Madrid's counter outlet: he stays high on the right (still behind the last defender)
 # whatever the score, and only drops back in the last-two-minutes lockdown when winning.
@@ -2571,6 +2589,7 @@ func _setOutlet(margin, lastMinute = false):
 	if tdata == null or formation.size() < 2 * Global.squad:
 		return
 	var lockdown = lastMinute and margin >= 1
+	outletLockdown = lockdown
 	for pid in range(1, Global.squad):
 		var pp = tdata.get("player" + str(pid))
 		if typeof(pp) != TYPE_DICTIONARY:
