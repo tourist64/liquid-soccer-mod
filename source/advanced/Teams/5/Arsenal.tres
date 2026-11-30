@@ -93,7 +93,7 @@ player3 = {
 "name": "Gabriel",
 "shoot": 7.0,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
-"smart": 10.5,
+"smart": 10.0,
 "speed": 8.0
 }
 player4 = {
@@ -110,7 +110,7 @@ player4 = {
 "name": "W Saliba",
 "shoot": 4.5,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
-"smart": 10.5,
+"smart": 10.0,
 "speed": 9.5
 }
 player5 = {
@@ -125,7 +125,7 @@ player5 = {
 "name": "D Rice",
 "shoot": 9.5,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
-"smart": 10.5,
+"smart": 10.0,
 "speed": 8.5
 }
 player6 = {
@@ -152,7 +152,7 @@ player7 = {
 "name": "M Odegaard",
 "shoot": 8.5,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
-"smart": 10.5,
+"smart": 10.0,
 "speed": 7.5
 }
 player8 = {

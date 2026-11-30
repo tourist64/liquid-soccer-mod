@@ -90,7 +90,7 @@ player4 = {
 "name": "Pedri",
 "shoot": 8.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 10.5,
+"smart": 10.0,
 "speed": 8.0
 }
 player5 = {
@@ -155,7 +155,7 @@ player9 = {
 "name": "F de Jong",
 "shoot": 7.0,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 10.5,
+"smart": 10.0,
 "speed": 8.5
 }
 player10 = {
