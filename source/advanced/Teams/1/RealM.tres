@@ -98,7 +98,7 @@ player4 = {
 "ballWin": 0.6,
 "aerial": 11.0,
 "aggression": 9.0,
-"agility": 10.5,
+"agility": 10.0,
 "curl": 9.5,
 "facehair": 0,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
@@ -138,7 +138,7 @@ player6 = {
 }
 player7 = {
 "aggression": 6.5,
-"agility": 10.5,
+"agility": 10.0,
 "curl": 8.5,
 "facehair": 0,
 "hair": Color( 0.050, 0.040, 0.030, 1 ),
@@ -151,7 +151,7 @@ player7 = {
 }
 player8 = {
 "aggression": 7.0,
-"agility": 10.5,
+"agility": 10.0,
 "curl": 11.5,
 "facehair": 0,
 "hair": Color( 0.550, 0.380, 0.200, 1 ),

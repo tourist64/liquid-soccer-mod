@@ -114,7 +114,7 @@ player5 = {
 player6 = {
 "strength": 10.0,
 "aggression": 8.0,
-"agility": 12.0,
+"agility": 10.0,
 "aerial": 12.0,
 "curl": 11.5,
 "facehair": 0,

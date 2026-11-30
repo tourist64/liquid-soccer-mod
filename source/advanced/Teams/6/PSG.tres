@@ -42,7 +42,7 @@ player0 = {
 }
 player1 = {
 "aggression": 10.5,
-"agility": 11.5,
+"agility": 10.0,
 "curl": 9.0,
 "facehair": 1,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
@@ -55,7 +55,7 @@ player1 = {
 }
 player2 = {
 "aggression": 10.5,
-"agility": 11.5,
+"agility": 10.0,
 "curl": 9.0,
 "facehair": 1,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
