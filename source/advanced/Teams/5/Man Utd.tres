@@ -35,7 +35,7 @@ player0 = {
 "name": "S Lammens",
 "shoot": 4.5,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 8.0,
+"smart": 7.5,
 "speed": 6.0
 }
 player1 = {
@@ -48,7 +48,7 @@ player1 = {
 "name": "D Dalot",
 "shoot": 6.5,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 8.0,
+"smart": 7.0,
 "speed": 9.0
 }
 player2 = {
@@ -62,7 +62,7 @@ player2 = {
 "name": "L Yoro",
 "shoot": 5.0,
 "skin": Color( 0.420, 0.270, 0.190, 1 ),
-"smart": 8.5,
+"smart": 7.5,
 "speed": 9.0
 }
 player3 = {
@@ -76,7 +76,7 @@ player3 = {
 "name": "H Maguire",
 "shoot": 5.5,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 8.0,
+"smart": 7.0,
 "speed": 6.0
 }
 player4 = {
@@ -89,7 +89,7 @@ player4 = {
 "name": "Y Tielemans",
 "shoot": 8.5,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 9.5,
+"smart": 8.5,
 "speed": 7.0
 }
 player5 = {
@@ -102,7 +102,7 @@ player5 = {
 "name": "B Fernandes",
 "shoot": 9.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 9.5,
+"smart": 9.0,
 "speed": 8.0
 }
 player6 = {
@@ -115,7 +115,7 @@ player6 = {
 "name": "B Mbeumo",
 "shoot": 8.5,
 "skin": Color( 0.420, 0.270, 0.190, 1 ),
-"smart": 9.0,
+"smart": 8.5,
 "speed": 9.0
 }
 player7 = {
@@ -129,7 +129,7 @@ player7 = {
 "name": "B Sesko",
 "shoot": 8.5,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 8.0,
+"smart": 7.0,
 "speed": 9.0
 }
 player8 = {
@@ -142,7 +142,7 @@ player8 = {
 "name": "L Shaw",
 "shoot": 6.0,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 8.5,
+"smart": 7.5,
 "speed": 8.0
 }
 player9 = {
@@ -155,7 +155,7 @@ player9 = {
 "name": "K Mainoo",
 "shoot": 7.5,
 "skin": Color( 0.420, 0.270, 0.190, 1 ),
-"smart": 9.0,
+"smart": 8.0,
 "speed": 7.5
 }
 player10 = {
@@ -168,7 +168,7 @@ player10 = {
 "name": "M Cunha",
 "shoot": 8.5,
 "skin": Color( 0.700, 0.480, 0.360, 1 ),
-"smart": 9.0,
+"smart": 8.0,
 "speed": 9.0
 }
 player11 = {
@@ -182,7 +182,7 @@ player11 = {
 "name": "C Baleba",
 "shoot": 7.5,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
-"smart": 8.5,
+"smart": 7.5,
 "speed": 8.5
 }
 def = [ Vector2( 0.8, 0.8 ), Vector2( 0.38, 0.87 ), Vector2( 0.62, 0.87 ), Vector2( 0.5, 0.74 ), Vector2( 0.38, 0.66 ), Vector2( 0.76, 0.56 ), Vector2( 0.5, 0.52 ) ]
