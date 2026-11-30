@@ -89,7 +89,7 @@ player4 = {
 "name": "Vitinha",
 "shoot": 8.5,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 11.0,
+"smart": 12.0,
 "speed": 8.5
 }
 player5 = {
