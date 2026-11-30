@@ -1171,7 +1171,7 @@ func _looseBall():
 	return not posession and passto == null and not opponent.posession and opponent.passto == null
 
 func _getPlayPos(pid):
-	var p = _holdForCross(_holdLine(_keepOnside(_poacherPos(_overlapRun(_getPlayPosRaw(pid), pid), pid), pid), pid), pid)
+	var p = _holdForCross(_holdLine(_keepOnside(_crashPos(_poacherPos(_overlapRun(_getPlayPosRaw(pid), pid), pid), pid), pid), pid), pid)
 	# The anchor screens the middle without the ball instead of drifting wide.
 	if tdata.anchorId == pid and not _onTheBall():
 		p.z = clamp(p.z, - ANCHOR_HALF_WIDTH * Global.ps, ANCHOR_HALF_WIDTH * Global.ps)
@@ -1451,7 +1451,7 @@ func _getPlayPosRaw(pid):
 		return pp1
 
 func _getSupportPos(pid):
-	return _holdForCross(_keepOnside(_getSupportPosRaw(pid), pid), pid)
+	return _holdForCross(_keepOnside(_crashPos(_getSupportPosRaw(pid), pid), pid), pid)
 
 # A wide team-mate carrying the ball inside the last two grass stripes (the final ~29 units
 # before the goal line) is about to cross: everyone else may run in, but only up to 12 units
@@ -2549,6 +2549,54 @@ func _counterBonus():
 # --- Poachers -----------------------------------------------------------------------------
 # Vini and Mbappe don't track back: without the ball they sit right on the other side's last
 # line (just onside) in their own channel, waiting to pounce
+
+# --- Crashing the box (8v8) ----------------------------------------------------------------
+# When a team-mate carries the ball wide near the byline, these forwards sprint into the box
+# instead of drifting in: the one on the ball's side attacks the near post, the one from the
+# far flank arrives at the back post for the tap-in.
+const BOX_CRASHERS = ["O Dembele", "K Kvaratskhelia", "D Doue"]
+const CRASH_DEPTH = 70.0        # carrier within this of the byline...
+const CRASH_WIDE = 26.0         # ...and this far out wide
+const CRASH_NEAR = [13.0, 7.0]  # [distance off the goal line, towards the ball's side]
+const CRASH_FAR = [12.0, - 11.0]
+var crashSide = 0.0
+
+func _isCrasher(pid):
+	if pid == 0 or Global.elevenMode or players.size() <= pid or players[pid] == ball.player:
+		return false
+	var pl = players[pid]
+	var slot = pl.get_meta("squadSlot") if pl.has_meta("squadSlot") else pid
+	return _playerName(slot) in BOX_CRASHERS
+
+func _crashActive():
+	if not Global.gameOn or isCorner or not posession:
+		return false
+	var c = ball.player
+	if c != null and c.get("myTeam") == self:
+		var toLine = 140.0 * Global.ps - c.translation.x * playDir
+		if toLine < CRASH_DEPTH * Global.ps and abs(c.translation.z) > CRASH_WIDE * Global.ps:
+			crashSide = sign(c.translation.z)
+			return true
+		crashSide = 0.0
+		return false
+	# Keep attacking the box while the cross is in the air.
+	return crashSide != 0.0 and ball._isCrossing()
+
+func _boxCrashing(pl):
+	return _isCrasher(pl.myID) and _crashActive()
+
+func _crashPos(p, pid):
+	if not _isCrasher(pid) or not _crashActive():
+		return p
+	var pl = players[pid]
+	# Near post for the runner furthest towards the ball's side, back post for the others.
+	var near = true
+	for i in range(1, Global.squad):
+		if i != pid and _isCrasher(i) and players[i].translation.z * crashSide > pl.translation.z * crashSide:
+			near = false
+	var slot = CRASH_NEAR if near else CRASH_FAR
+	return Vector3((140.0 - slot[0]) * Global.ps * playDir, p.y, crashSide * slot[1] * Global.ps)
+
 # on a ball over the top. Only the last-two-minutes lockdown when winning brings them back.
 const POACHERS = ["Vini Jr", "K Mbappe"]
 var outletLockdown = false

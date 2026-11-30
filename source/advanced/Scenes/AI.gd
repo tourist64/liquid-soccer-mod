@@ -424,7 +424,7 @@ func playingState():
 		else:
 			marking.marked = false
 			marking = null
-	elif (myTeam.zone == 3) and myTeam.momentum and myTeam.tdata.unitShape <= 0.0:
+	elif (myTeam.zone == 3) and myTeam.momentum and myTeam.tdata.unitShape <= 0.0 and not myTeam._boxCrashing(myPlayer):
 		t = (t * 0.7 + (Global.ballpos + Global.ballvel * 0.3) * 0.3)
 	# Counter-press: straight after losing the ball, the nearest players swarm the carrier.
 	if myTeam._counterPressing() and myTeam._counterPresser(myPlayer):
@@ -450,6 +450,9 @@ func playingState():
 	# Overlapping full-backs sprint past the winger.
 	elif _close > 6.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._overlapping(myPlayer):
 		myPlayer._burst()
+	# Forwards crashing the box sprint to get there before the cross.
+	elif _close > 4.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._boxCrashing(myPlayer):
+		myPlayer._burst()
 
 
 func supportState():
@@ -459,7 +462,7 @@ func supportState():
 	var t = target
 	if myPlayer.ball._isCrossing():
 		t = Global.ballpos + Global.ballvel * 0.3
-	elif (myTeam.zone == 3):
+	elif (myTeam.zone == 3) and not myTeam._boxCrashing(myPlayer):
 		t = (t * 0.7 + (Global.ballpos + Global.ballvel * 0.3) * 0.3)
 	
 	
@@ -471,6 +474,8 @@ func supportState():
 	
 	atarget = t
 	var _close = seek(t)
+	if _close > 4.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._boxCrashing(myPlayer):
+		myPlayer._burst()
 
 
 
