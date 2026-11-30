@@ -31,6 +31,7 @@ cornerLockdown = 1.0
 midBlock = 1.0
 boxDrop = 1.0
 counterPress = 1.0
+setPieceTaker = "D Rice"
 player0 = {
 "aggression": 6.0,
 "agility": 10.5,
@@ -116,13 +117,13 @@ player5 = {
 "ballWin": 0.8,
 "aggression": 9.5,
 "agility": 8.5,
-"curl": 10.0,
+"curl": 12.0,
 "facehair": 1,
 "hair": Color( 0.550, 0.380, 0.200, 1 ),
 "hairtype": 1,
 "aerial": 10.0,
 "name": "D Rice",
-"shoot": 8.5,
+"shoot": 9.5,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
 "smart": 10.0,
 "speed": 8.5

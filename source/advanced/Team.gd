@@ -55,6 +55,8 @@ export (float) var sweeperKeeper = 0.0
 export (float) var crossPace = 1.0
 # Comeback (0-1): the further behind, the harder the team presses, tackles and counters.
 export (float) var comeback = 0.0
+# Name of the player who takes every corner and free kick when he's on the pitch ("" = none).
+export (String) var setPieceTaker = ""
 
 
 export var player0 = {

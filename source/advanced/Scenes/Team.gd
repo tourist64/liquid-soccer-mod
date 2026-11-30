@@ -2065,6 +2065,9 @@ func _fouled( var position):
 	# gets set up. Fall back to our closest available outfield player.
 	if not _isValidKickTaker(Game.kickTaker):
 		Game.kickTaker = _closestFreeKickTaker()
+	var specialist = _setPieceSpecialist()
+	if specialist:
+		Game.kickTaker = specialist
 	Game.kickTaker.AI.isSP = true
 	Game.kickTaker.AI.setTarget(position + dGoal * 0.06)
 	state = teamState.LINEUP
@@ -2179,6 +2182,9 @@ func _corner( var side, var e):
 	# 11v11 sides and strong set-piece sides send their best crosser of the ball to the flag.
 	if Global.elevenMode or tdata.setPieces > 0.5:
 		Game.kickTaker = _bestCornerTaker(Game.kickTaker)
+	var specialist = _setPieceSpecialist()
+	if specialist:
+		Game.kickTaker = specialist
 	
 	Game.kickTaker.AI.setTarget(posi + posi * 0.04)
 	state = teamState.LINEUP
@@ -2498,6 +2504,16 @@ func _isValidKickTaker(p):
 		return false
 	return p.carded < 2
 
+# The team's named set-piece taker, if he is on the pitch and not sent off.
+func _setPieceSpecialist():
+	if tdata.setPieceTaker == "":
+		return null
+	for i in range(1, Global.squad):
+		var p = players[i]
+		if p.carded < 2 and _playerName(p.get_meta("squadSlot") if p.has_meta("squadSlot") else i) == tdata.setPieceTaker:
+			return p
+	return null
+
 func _closestFreeKickTaker():
 	var best = null
 	var dist = INF
@@ -2714,6 +2730,10 @@ func _crossTarget(crosser, low = false, setPiece = false):
 	# Set pieces are rehearsed: even ordinary sides find their man most of the time.
 	if setPiece:
 		quality = max(quality, lerp(0.65, 0.95, tdata.setPieces))
+	# The set-piece specialist finds his man nearly every time, right on his head.
+	var specialist = setPiece and crosser == _setPieceSpecialist()
+	if specialist:
+		quality = max(quality, 0.99)
 	if randf() > quality:
 		return null
 	var best = null
@@ -2731,6 +2751,8 @@ func _crossTarget(crosser, low = false, setPiece = false):
 	if best == null:
 		return null
 	var miss = lerp(9.0, 2.5, max(tdata.crossing, tdata.setPieces))
+	if specialist:
+		miss = min(miss, 1.0)
 	return best.translation + Vector3(rand_range( - miss, miss), 0.0, rand_range( - miss, miss))
 
 # --- 11v11 offside --------------------------------------------------------------------
