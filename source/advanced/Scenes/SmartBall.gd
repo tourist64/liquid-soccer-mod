@@ -544,8 +544,11 @@ func _recordOffside(kicker):
 	# Only a player actually at the ball can play it: a stray call from someone far away (an AI
 	# acting on a stale possession) must not wipe the snapshot taken when the ball was played.
 	var kn = kicker.get("myPlayer") if kicker != null and kicker.get("myPlayer") != null else kicker
-	if kn != null and kn is Spatial and (kn.global_transform.origin - global_transform.origin).length() > OFFSIDE_KICK_REACH:
-		return
+	# Measured along the ground: a header meets the ball well above his feet.
+	if kn != null and kn is Spatial:
+		var gap = kn.global_transform.origin - global_transform.origin
+		if Vector2(gap.x, gap.z).length() > OFFSIDE_KICK_REACH:
+			return
 	offsideFlags.clear()
 	if kicker == null or kicker.get("myTeam") == null:
 		return
