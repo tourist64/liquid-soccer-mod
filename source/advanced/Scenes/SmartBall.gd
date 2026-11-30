@@ -263,7 +263,7 @@ func _shootBall( var shootr, var direction, var curldirection):
 	passGuard = false
 	if state == bstate.CAUGHT or _callOffside(shootr):
 		return
-	_recordOffside(shootr)
+	_recordOffside(shootr, direction)
 	state = bstate.SHOOTING
 	linear_velocity *= 0.25
 	linear_velocity.y = 0.01
@@ -294,7 +294,7 @@ func _passBall( var direction, var passer, var maxSpeed = 0.0):
 		passer = passer.myPlayer
 	if _callOffside(passer):
 		return
-	_recordOffside(passer)
+	_recordOffside(passer, direction)
 	
 	
 	
@@ -367,7 +367,7 @@ func _tapBall( var direction, var passer):
 	passGuard = false
 	if _callOffside(passer):
 		return
-	_recordOffside(passer)
+	_recordOffside(passer, direction)
 	
 	
 	oob = false
@@ -540,7 +540,22 @@ func _on_Ball_input_event(_camera, _event, _click_position, _click_normal, _shap
 # Offside is judged the moment the ball is played and called if a flagged player touches it.
 # Corners, throw-ins and goal kicks set offsideExempt so their first kick cannot be offside.
 const OFFSIDE_KICK_REACH = 10.0
-func _recordOffside(kicker):
+# A defender's header that only flicks a ball on towards his own goal (a lob over the line,
+# say) is a deflection: the attackers' offside snapshot stands. A real clearance back upfield
+# is a deliberate play and resets it.
+const DEFLECT_HEIGHT = 4.0
+func _isDeflection(kicker, direction):
+	if offsideFlags.size() == 0 or kicker == null or kicker.get("myTeam") == null or translation.y < DEFLECT_HEIGHT:
+		return false
+	var attackers = offsideFlags.keys()[0].myTeam
+	if kicker.myTeam == attackers:
+		return false
+	return direction.x * attackers.playDir > 0.0
+
+func _recordOffside(kicker, direction = null):
+	var kp = kicker.get("myPlayer") if kicker != null and kicker.get("myPlayer") != null else kicker
+	if direction != null and _isDeflection(kp, direction):
+		return
 	# Only a player actually at the ball can play it: a stray call from someone far away (an AI
 	# acting on a stale possession) must not wipe the snapshot taken when the ball was played.
 	var kn = kicker.get("myPlayer") if kicker != null and kicker.get("myPlayer") != null else kicker
