@@ -67,7 +67,7 @@ player2 = {
 "shoot": 5.0,
 "skin": Color( 0.780, 0.570, 0.450, 1 ),
 "smart": 9.5,
-"speed": 6.0
+"speed": 5.0
 }
 player3 = {
 "aggression": 9.0,
@@ -93,7 +93,7 @@ player4 = {
 "shoot": 8.5,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 9.0,
-"speed": 7.0
+"speed": 6.5
 }
 player5 = {
 "aggression": 7.0,
@@ -172,7 +172,7 @@ player10 = {
 "shoot": 7.5,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
 "smart": 8.5,
-"speed": 7.0
+"speed": 6.5
 }
 player11 = {
 "aggression": 6.0,
