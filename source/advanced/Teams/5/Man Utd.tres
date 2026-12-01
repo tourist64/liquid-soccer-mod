@@ -35,7 +35,7 @@ player0 = {
 "name": "S Lammens",
 "shoot": 4.5,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 9.0,
+"smart": 7.5,
 "speed": 6.0
 }
 player1 = {
@@ -76,7 +76,7 @@ player3 = {
 "name": "H Maguire",
 "shoot": 6.0,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 8.0,
+"smart": 7.0,
 "speed": 3.0
 }
 player4 = {
@@ -89,7 +89,7 @@ player4 = {
 "name": "Y Tielemans",
 "shoot": 8.5,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 9.0,
+"smart": 8.5,
 "speed": 4.0
 }
 player5 = {
@@ -102,7 +102,7 @@ player5 = {
 "name": "B Fernandes",
 "shoot": 9.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 10.0,
+"smart": 9.0,
 "speed": 6.0
 }
 player6 = {
@@ -129,7 +129,7 @@ player7 = {
 "name": "B Sesko",
 "shoot": 9.0,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 8.0,
+"smart": 7.0,
 "speed": 11.0
 }
 player8 = {
@@ -168,7 +168,7 @@ player10 = {
 "name": "M Cunha",
 "shoot": 9.0,
 "skin": Color( 0.700, 0.480, 0.360, 1 ),
-"smart": 8.5,
+"smart": 8.0,
 "speed": 8.5
 }
 player11 = {
