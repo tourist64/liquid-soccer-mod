@@ -1049,8 +1049,7 @@ func _on_TrapArea_body_entered(body):
 				for b in bods:
 					if b != ball:
 						if b != myCollider and b.get_parent() != null and b.get_parent().get("AI") != null and b.get_parent().AI._hasBall():
-							var slideRes = b.get_parent().get("pPressRes")
-							if slideRes and randf() < slideRes * 0.85 * (1.0 - pBallWin * 0.25):
+							if _slideRidden(b.get_parent()):
 								continue
 							b.get_parent().AI._tackled()
 							
@@ -1061,6 +1060,8 @@ func _on_TrapArea_body_entered(body):
 		else:
 			var pp = body.get_parent()
 			if pp.myTeam.teamID != myTeam.teamID:
+				if _contactChallenge(pp):
+					return
 				_push(body.get_parent().velocity)
 				
 				
@@ -1084,6 +1085,46 @@ func _holdScore(holder):
 	# Nobody is untackleable: press resistance only lowers the chance to about one in eight.
 	var chance = lerp(0.25, 0.12, res)
 	return min(hold, TACKLE_ROLL * (1.0 - chance)) - pBallWin * BALL_WIN_BONUS
+
+# Any challenge with contact can win the ball, not just slides and toe-pokes: bumping into the
+# man on the ball rolls the same tackle, scaled by how aggressive the challenger is. Good
+# dribblers (high agility) still ride most of them.
+const CONTACT_COOLDOWN = 450    # ms between contact challenges by the same player
+const CONTACT_AGG_MIN = 0.6     # least aggressive challenger: 60% of the normal tackle chance
+const CONTACT_AGG_MAX = 1.2     # most aggressive: 120%
+var lastContact = 0
+
+func _contactChallenge(holder):
+	if holder.get("AI") == null or not holder.AI._hasBall() or ball.player != holder or not ball._isTrapped():
+		return false
+	if AI.state == AI.pstate.SLIDE or OS.get_ticks_msec() - lastContact < CONTACT_COOLDOWN:
+		return false
+	lastContact = OS.get_ticks_msec()
+	var keep = clamp(_holdScore(holder) / TACKLE_ROLL, 0.0, 1.0)
+	var win = (1.0 - keep) * lerp(CONTACT_AGG_MIN, CONTACT_AGG_MAX, clamp(pAggression, 0.0, 1.0))
+	if randf() >= win:
+		return false
+	if holder.has_method("_push"):
+		holder._push(velocity)
+	ball._tapBall((Vector3(0, 0.5, 0) + (- transform.basis.z + rand_range(- 0.5, 0.5) * transform.basis.x)) * 30, self)
+	myTeam.opponent._lostPosession(myTeam.opponent.zone > 2)
+	tackledBall = true
+	_briefNoControl()
+	return true
+
+func _briefNoControl():
+	canControl = false
+	yield(get_tree().create_timer(0.1), "timeout")
+	canControl = true
+
+# A slide wins the ball off almost anyone; only agile dribblers sometimes ride it
+# (agility 10 keeps it about 30% of the time, 9 about 25%, 7.5 about 15%, 6.5 and below never).
+const SLIDE_RIDE_FROM = 4.0
+const SLIDE_RIDE_SCALE = 0.7
+
+func _slideRidden(holder):
+	var hold = _holdScore(holder)
+	return randf() < clamp((hold - SLIDE_RIDE_FROM) / TACKLE_ROLL * SLIDE_RIDE_SCALE, 0.0, 0.35)
 
 const ONSIDE_HARD_MARGIN = 1.0
 const ONSIDE_RETREAT_PACE = 0.6
