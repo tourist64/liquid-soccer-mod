@@ -41,7 +41,7 @@ player0 = {
 "speed": 6.5
 }
 player1 = {
-"aggression": 10.0,
+"aggression": 10.5,
 "agility": 9.5,
 "curl": 9.0,
 "facehair": 1,
