@@ -62,20 +62,6 @@ player1 = {
 "speed": 9.0
 }
 player2 = {
-"longShot": 1.0,
-"aggression": 9.5,
-"agility": 9.0,
-"curl": 9.0,
-"facehair": 2,
-"hair": Color( 0.250, 0.150, 0.080, 1 ),
-"hairtype": 2,
-"name": "F Valverde",
-"shoot": 9.0,
-"skin": Color( 0.780, 0.570, 0.450, 1 ),
-"smart": 9.5,
-"speed": 13.0
-}
-player3 = {
 "aggression": 7.5,
 "agility": 9.5,
 "curl": 10.5,
@@ -87,6 +73,25 @@ player3 = {
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
 "smart": 9.5,
 "speed": 8.5
+}
+player3 = {
+"strength": 8.5,
+"ballWin": 0.6,
+"pressRes": 0.6,
+"block": 0.5,
+"aerial": 10.0,
+"hitbox": 1.1,
+"aggression": 9.5,
+"agility": 8.5,
+"curl": 9.0,
+"facehair": 0,
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 0,
+"name": "A Tchouameni",
+"shoot": 7.5,
+"skin": Color( 0.330, 0.210, 0.140, 1 ),
+"smart": 8.5,
+"speed": 7.5
 }
 player4 = {
 "hitbox": 1.25,
@@ -145,23 +150,18 @@ player7 = {
 "speed": 14.5
 }
 player8 = {
-"strength": 8.5,
-"ballWin": 0.6,
-"pressRes": 0.6,
-"block": 0.5,
-"aerial": 10.0,
-"hitbox": 1.1,
+"longShot": 1.0,
 "aggression": 9.5,
-"agility": 8.5,
+"agility": 9.0,
 "curl": 9.0,
-"facehair": 0,
-"hair": Color( 0.080, 0.050, 0.040, 1 ),
-"hairtype": 0,
-"name": "A Tchouameni",
-"shoot": 7.5,
-"skin": Color( 0.330, 0.210, 0.140, 1 ),
-"smart": 8.5,
-"speed": 7.5
+"facehair": 2,
+"hair": Color( 0.250, 0.150, 0.080, 1 ),
+"hairtype": 2,
+"name": "F Valverde",
+"shoot": 9.0,
+"skin": Color( 0.780, 0.570, 0.450, 1 ),
+"smart": 9.5,
+"speed": 13.0
 }
 player9 = {
 "aggression": 10.0,
