@@ -244,7 +244,125 @@ func penaltyState():
 	view.y = 0.25
 
 
+# --- Keeper with his feet ------------------------------------------------------------------
+# Passes back to him: he reads them early and steps up to meet them, but no further than the
+# edge of the six-yard box. Loose balls in the box he can reach first: he sweeps them, never
+# leaving the penalty box. With the ball at his feet or in his hands he plays it short to a
+# free team-mate, and only boots it long when everyone is marked or the lane is blocked.
+const MEET_PASS_TIME = 3000     # ms he keeps tracking a pass to him
+const MEET_PASS_LEAD = 0.35     # aims this far ahead along the ball's path
+const MEET_PASS_PACE = 1.4      # moves this much quicker when meeting a pass or sweeping
+const GOALBOX_DEPTH = 20.0      # meeting a pass: no further out than this from the line
+const BOX_DEPTH_LIMIT = 46.0    # sweeping: always just inside the 49-deep penalty box
+const BOX_HALF_LIMIT = 42.0     # ...and its 45-wide half
+const SWEEP_EDGE = 0.85         # sweeps when he is this much closer to the ball than any attacker
+const SWEEP_MAX_PACE = 120.0
+const SHORT_OPTION_MAX = 75.0   # a team-mate this close...
+const SHORT_OPTION_FREE = 12.0  # ...with no opponent this near him...
+const SHORT_LANE_WIDTH = 4.0    # ...and nobody this close to the line of the pass
+var meetUntil = 0
+
+func _receivePass(_ppos, _dir, _ptype):
+	meetUntil = OS.get_ticks_msec() + MEET_PASS_TIME
+
+func _inOwnBox(p):
+	return sign(p.x) == sign(dGoal.x) and abs(p.x) > 91 * Global.ps and abs(p.z) < 45 * Global.ps
+
+func _clampToBox(p, depthLimit):
+	var line = 140.0 * Global.ps
+	var side = sign(dGoal.x)
+	var depth = clamp(line - p.x * side, 1.0 * Global.ps, depthLimit * Global.ps)
+	p.x = (line - depth) * side
+	p.z = clamp(p.z, - BOX_HALF_LIMIT * Global.ps, BOX_HALF_LIMIT * Global.ps)
+	p.y = 0
+	return p
+
+func _runAt(spot, depthLimit):
+	target = _clampToBox(spot, depthLimit)
+	var _close = seek()
+	vel *= MEET_PASS_PACE
+	view = Global.ballpos
+
+func _meetingPass():
+	if OS.get_ticks_msec() >= meetUntil:
+		return false
+	if not ball._isFree() or myTeam.passto != myPlayer or _diving():
+		meetUntil = 0
+		return false
+	_runAt(Global.ballpos + Global.ballvel * MEET_PASS_LEAD, GOALBOX_DEPTH)
+	return true
+
+func _sweeping(db):
+	if not ball._isFree() or myTeam.posession or db < BOX_CLAIM_DIST or Global.ballvel.length() > SWEEP_MAX_PACE:
+		return false
+	var spot = Global.ballpos + Global.ballvel * MEET_PASS_LEAD
+	if not _inOwnBox(spot) or not _inOwnBox(Global.ballpos):
+		return false
+	var nearest = 1e9
+	for i in range(0, Global.squad):
+		nearest = min(nearest, (myTeam.opponent.players[i].translation - Global.ballpos).length())
+	for i in range(1, Global.squad):
+		if (myTeam.players[i].translation - Global.ballpos).length() < db:
+			return false     # a team-mate is nearer: leave it to him
+	if db > nearest * SWEEP_EDGE:
+		return false
+	_runAt(spot, BOX_DEPTH_LIMIT)
+	return true
+
+func _laneClear(from, to):
+	var d = to - from
+	d.y = 0
+	var l = d.length()
+	if l < 0.1:
+		return true
+	d /= l
+	for j in range(0, Global.squad):
+		var o = myTeam.opponent.players[j].translation - from
+		o.y = 0
+		var along = o.dot(d)
+		if along > 0.0 and along < l and (o - d * along).length() < SHORT_LANE_WIDTH * Global.ps:
+			return false
+	return true
+
+func _openShortOption():
+	var best = null
+	var bestd = 1e12
+	for i in range(1, Global.squad):
+		var p = myTeam.players[i]
+		if p.carded > 1:
+			continue
+		var dl = (p.translation - Global.ballpos).length()
+		if dl > SHORT_OPTION_MAX * Global.ps or dl < 5.0:
+			continue
+		var free = true
+		for j in range(0, Global.squad):
+			if (myTeam.opponent.players[j].translation - p.translation).length() < SHORT_OPTION_FREE * Global.ps:
+				free = false
+				break
+		if free and _laneClear(Global.ballpos, p.translation) and dl < bestd:
+			best = p
+			bestd = dl
+	return best
+
+func _shortPass(mate):
+	var d = (mate.translation + mate.velocity * 0.3) - Global.ballpos
+	d.y = 0
+	myTeam._passTo(mate)
+	myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 0
+	var dir = d
+	d.y += 2
+	myPlayer.ball._passBall(d, self)
+	if mate.AI.has_method("_receivePass"):
+		mate.AI._receivePass(Global.ballpos, dir, 0)
+	myTeam.posession = false
+	myTeam.momentum = true
+	myTeam.opponent.momentum = false
+	if Global.pswitch == 1:
+		myTeam._switchPControl(mate)
+
 func activeState():
+	if _meetingPass():
+		return
 	
 	if ( not Global.gameOn) or ( not myPlayer.canControl):
 		view = Global.ballpos
@@ -259,6 +377,8 @@ func activeState():
 
 
 
+	if not _diving() and _sweeping(db):
+		return
 	if not _diving():
 		
 		# Loose balls in the box: claim them from further away and at a higher pace than before.
@@ -329,12 +449,16 @@ func activeState():
 			view.y = 0.25
 
 func supportState():
+	if _meetingPass():
+		return
 	
 	moveKeeper()
 	seek()
 	view = Global.ballpos
 
 func defendState():
+	if _meetingPass():
+		return
 	
 	moveKeeper()
 	seek()
@@ -416,7 +540,7 @@ func caughtState():
 	if not _diving() and ball._isCaught():
 		var close = seek()
 		if (close < 8):
-			if rand_range(0.0, 1.0) > myTeam.tictacs and not _goesLong():
+			if _openShortOption() != null and not _goesLong():
 				
 				_throwOut()
 			else:
@@ -1248,7 +1372,11 @@ func _bootBall():
 	
 	divevel = myPlayer.velocity * 0.5
 	_losePosession()
-	tryLongPass()
+	var mate = _openShortOption()
+	if mate != null and not _goesLong():
+		_shortPass(mate)
+	else:
+		tryLongPass()
 	yield(get_tree().create_timer(0.3), "timeout")
 	myPlayer.canControl = true
 func _throwBall():
@@ -1441,9 +1569,6 @@ func _onField():
 	return true
 
 func _penaltyTaker():
-	pass
-
-func _receivePass(_ppos, _dir, _ptype):
 	pass
 
 func _sentOff():

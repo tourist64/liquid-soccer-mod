@@ -1426,15 +1426,53 @@ func findPass():
 		
 		
 	else:
-		
-		
-		
+		if _backPassToKeeper():
+			return
 		
 		if myPlayer.pSpeed <= myPlayer.pDSpeed:
 			myPlayer._burst()
 			myPlayer.myfx.emitting = Global.doParticles
-		
-		
+
+# Pressed in our own half with every team-mate blocked off: roll it back to the keeper, who
+# comes to meet it and boots it clear first time.
+const BACKPASS_PRESSURE = 14.0  # an opponent this close counts as pressure
+const BACKPASS_OWN_HALF = 10.0  # only from no further upfield than just past halfway
+const BACKPASS_MIN = 15.0
+const BACKPASS_MAX = 110.0
+
+func _backPassToKeeper():
+	var k = myTeam.players[0]
+	if k == null or k.get("AI") == null:
+		return false
+	if pos.x * myTeam.playDir > BACKPASS_OWN_HALF * Global.ps:
+		return false
+	var pressed = false
+	for i in range(0, Global.squad):
+		var o = myTeam.opponent.players[i]
+		if (o.translation - pos).length() < BACKPASS_PRESSURE * Global.ps:
+			pressed = true
+			break
+	if not pressed:
+		return false
+	var dp = k.translation - pos
+	dp.y = 0.0
+	var dl = dp.length_squared()
+	if dl < pow(BACKPASS_MIN * Global.ps, 2) or dl > pow(BACKPASS_MAX * Global.ps, 2):
+		return false
+	if not myTeam._checkPass(dp.normalized(), myPlayer, dl):
+		return false
+	myTeam._passTo(k)
+	myPlayer.canControl = false
+	myPlayer.passBall(dp * 0.8)
+	if k.AI.has_method("_receivePass"):
+		k.AI._receivePass(pos, dp, 0)
+	_afterBackPass()
+	return true
+
+func _afterBackPass():
+	yield(get_tree().create_timer(0.25), "timeout")
+	myPlayer.canControl = true
+	changeState(pstate.PLAYING)
 
 func _updatePosition():
 	if not (myPlayer.isAI):
