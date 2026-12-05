@@ -44,6 +44,7 @@ var fkcurl = Vector3.ZERO
 var fkai = false
 var fkteam = 1
 var shootoutCount = 0
+var firstLegAdded = false
 var fkshoot = "p1_shoot"
 var fkpass = "p1_pass"
 var fkchip = "p1_chip"
@@ -2265,7 +2266,10 @@ func _halfOver():
 		
 		var pts = 0
 		
-		if Global.tournament and Global.tournament.leg == 2:
+		# Add the first leg once: after a shootout this runs again, and adding it twice could
+		# hand the tie to the side that lost the shootout.
+		if Global.tournament and Global.tournament.leg == 2 and not firstLegAdded:
+			firstLegAdded = true
 			score.x += Global.tournament.aggscore.y
 			score.y += Global.tournament.aggscore.x
 
