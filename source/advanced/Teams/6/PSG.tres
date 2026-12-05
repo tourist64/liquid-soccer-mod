@@ -168,7 +168,7 @@ player10 = {
 "shoot": 8.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 9.5,
-"speed": 7.0
+"speed": 8.5
 }
 player11 = {
 "aggression": 5.5,
