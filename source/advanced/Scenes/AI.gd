@@ -377,6 +377,49 @@ func _closeToLooseBall():
 			nearer += 1
 	return nearer < LOOSE_BALL_CHASERS
 
+const MAN_MARK_RANGE = 90.0       # picks a man within this distance of him
+const MAN_MARK_GOALSIDE = 5.0     # and stands this far goal-side of him
+const MAN_MARK_DEPTH = 160.0      # never follows a man further upfield than this from our goal
+
+func _dropMark():
+	if marking:
+		marking.marked = false
+	marking = null
+
+# Man-marking sides: a back-line player picks up an attacker whenever the other team has the ball
+# and tracks him goal-side. Returns the spot to stand on, or null when he isn't marking.
+func _manMarkSpot():
+	if myTeam.tdata.manMark <= 0.0 or myTeam.posession or myTeam.momentum or not Global.gameOn:
+		return null
+	if not myTeam._markerIds().has(myPlayer.myID) or myTeam._isPoacher(myPlayer.myID):
+		_dropMark()
+		return null
+	var carrier = myTeam.opponent.pplayer
+	if marking and (marking == carrier or marking.carded > 1 or abs(marking.translation.x - myTeam.dGoal.x) > MAN_MARK_DEPTH * Global.ps or (marking.translation - myPlayer.translation).length() > MAN_MARK_RANGE * Global.ps * 1.5):
+		_dropMark()
+	if not marking:
+		var best = null
+		var bd = MAN_MARK_RANGE * Global.ps
+		for i in range(1, Global.squad):
+			var o = myTeam.opponent.players[i]
+			if o == carrier or o.carded > 1 or o.marked:
+				continue
+			if abs(o.translation.x - myTeam.dGoal.x) > MAN_MARK_DEPTH * Global.ps:
+				continue
+			var d = (o.translation - myPlayer.translation).length()
+			if d < bd:
+				bd = d
+				best = o
+		if best:
+			marking = best
+			best.marked = true
+	if not marking:
+		return null
+	var spot = marking.translation + marking.velocity * 0.2
+	spot.x -= myTeam.playDir * MAN_MARK_GOALSIDE * Global.ps
+	spot.y = 0.0
+	return spot
+
 func playingState():
 	
 	target = myTeam._getPlayPos(myPlayer.myID)
@@ -426,6 +469,9 @@ func playingState():
 			marking = null
 	elif (myTeam.zone == 3) and myTeam.momentum and myTeam.tdata.unitShape <= 0.0 and not myTeam._boxCrashing(myPlayer):
 		t = (t * 0.7 + (Global.ballpos + Global.ballvel * 0.3) * 0.3)
+	var markSpot = _manMarkSpot()
+	if markSpot != null and not myPlayer.ball._isCrossing():
+		t = markSpot
 	# Counter-press: straight after losing the ball, the nearest players swarm the carrier.
 	if myTeam._counterPressing() and myTeam._counterPresser(myPlayer):
 		var carrier = myTeam.opponent.pplayer

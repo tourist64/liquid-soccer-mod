@@ -55,6 +55,9 @@ export (float) var sweeperKeeper = 0.0
 export (float) var crossPace = 1.0
 # Comeback (0-1): the further behind, the harder the team presses, tackles and counters.
 export (float) var comeback = 0.0
+# Man-marking back line (0-1): whenever the other team has the ball, each defender picks up a man
+# (not the carrier) and tracks him goal-side instead of holding a zonal spot.
+export (float) var manMark = 0.0
 # Name of the player who takes every corner and free kick when he's on the pitch ("" = none).
 export (String) var setPieceTaker = ""
 

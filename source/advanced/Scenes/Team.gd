@@ -1388,6 +1388,21 @@ func _lineIds():
 			line.append(id)
 	return line
 
+# The defenders who man-mark (manMark teams): the deepest three (four in 9v9) in the shape, with a
+# looser depth band than the offside line so a full-back sitting a touch higher still counts.
+const MARK_DEPTH_BAND = 0.1
+func _markerIds():
+	var ids = []
+	for i in range(1, Global.squad):
+		ids.append(i)
+	ids.sort_custom(self, "_deeperInShape")
+	var deepest = tdata.def[ids[0] - 1].y
+	var res = []
+	for id in ids.slice(0, (3 if Global.squad < 9 else 4) - 1):
+		if deepest - tdata.def[id - 1].y <= MARK_DEPTH_BAND:
+			res.append(id)
+	return res
+
 func _deeperInShape(a, b):
 	return tdata.def[a - 1].y > tdata.def[b - 1].y
 

@@ -258,7 +258,7 @@ const NET_GUARD_DEPTH = 3.0     # ...he stands this far out on its path, never b
 const GOALBOX_DEPTH = 20.0      # meeting a pass: no further out than this from the line
 const BOX_DEPTH_LIMIT = 46.0    # sweeping: always just inside the 49-deep penalty box
 const BOX_HALF_LIMIT = 42.0     # ...and its 45-wide half
-const SWEEP_EDGE = 0.85         # sweeps when he is this much closer to the ball than any attacker
+const SWEEP_EDGE = 1.0          # sweeps when he is no further from the ball than any attacker
 const SWEEP_MAX_PACE = 120.0
 const SHORT_OPTION_MAX = 75.0   # a team-mate this close...
 const SHORT_OPTION_FREE = 12.0  # ...with no opponent this near him...
@@ -325,8 +325,15 @@ func _meetingPass():
 	view = Global.ballpos
 	return true
 
+# A team-mate only keeps a loose ball from him if he is clearly nearer to it.
+const SWEEP_YIELD = 0.6
+
 func _sweeping(db):
-	if not ball._isFree() or myTeam.posession or db < BOX_CLAIM_DIST or Global.ballvel.length() > SWEEP_MAX_PACE:
+	if not ball._isFree() or myTeam.posession or Global.ballvel.length() > SWEEP_MAX_PACE:
+		return false
+	# A slow ball right by him is claimed by the dive-and-collect below; a ball rolling past him
+	# faster than that used to fall through both and he stayed on his line.
+	if db < BOX_CLAIM_DIST and Global.ballvel.length() < BOX_CLAIM_PACE:
 		return false
 	var spot = Global.ballpos + Global.ballvel * MEET_PASS_LEAD
 	if not _inOwnBox(spot) or not _inOwnBox(Global.ballpos):
@@ -335,8 +342,8 @@ func _sweeping(db):
 	for i in range(0, Global.squad):
 		nearest = min(nearest, (myTeam.opponent.players[i].translation - Global.ballpos).length())
 	for i in range(1, Global.squad):
-		if (myTeam.players[i].translation - Global.ballpos).length() < db:
-			return false     # a team-mate is nearer: leave it to him
+		if (myTeam.players[i].translation - Global.ballpos).length() < db * SWEEP_YIELD:
+			return false     # a team-mate is clearly nearer: leave it to him
 	if db > nearest * SWEEP_EDGE:
 		return false
 	_runAt(spot, BOX_DEPTH_LIMIT)
@@ -484,6 +491,8 @@ func activeState():
 func supportState():
 	if _meetingPass():
 		return
+	if not _diving() and _sweeping((Global.ballpos + (Global.ballvel * 0.1) - pos).length()):
+		return
 	
 	moveKeeper()
 	seek()
@@ -491,6 +500,8 @@ func supportState():
 
 func defendState():
 	if _meetingPass():
+		return
+	if not _diving() and _sweeping((Global.ballpos + (Global.ballvel * 0.1) - pos).length()):
 		return
 	
 	moveKeeper()
