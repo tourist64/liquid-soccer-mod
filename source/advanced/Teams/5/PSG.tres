@@ -21,12 +21,15 @@ shirtType = 4
 shirt2Type = 4
 level = 0.0
 tictacs = 1.0
-aggression = 6.0
+aggression = 9
 approach = 1.0
 League = 2
 counterPress = 1.0
-offsideTrap = 0.8
+offsideTrap = 1.0
 anchorId = 4
+counterPressers = 3
+sweeperKeeper = 0.5
+comeback = 0.6
 player0 = {
 "aggression": 7.0,
 "agility": 9.5,

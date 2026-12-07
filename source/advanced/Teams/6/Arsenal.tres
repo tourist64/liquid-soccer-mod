@@ -20,19 +20,21 @@ sponsor = "pvc"
 shirtType = 6
 shirt2Type = 0
 level = 0.0
-tictacs = 4.0
-aggression = 8.0
+tictacs = 3.0
+aggression = 9
 approach = 5.0
 League = 0
 unitShape = 1.0
 crossing = 1.2
-setPieces = 1.2
+setPieces = 1.5
 cornerLockdown = 1.0
 midBlock = 1.0
 boxDrop = 1.0
 counterPress = 1.0
 setPieceTaker = "D Rice"
 anchorId = 4
+counterPressers = 3
+counter = 0.3
 player0 = {
 "aggression": 6.0,
 "agility": 10.5,

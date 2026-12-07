@@ -20,14 +20,16 @@ sponsor = "unicef"
 shirtType = 2
 shirt2Type = 0
 level = 0
-tictacs = 2.0
-aggression = 8
+tictacs = 3.0
+aggression = 9
 approach = 2.0
 League = 1
 offsideTrap = 1.0
-boxDrop = 1.0
+boxDrop = 0.0
 counterPress = 1.0
 anchorId = 3
+counterPressers = 3
+sweeperKeeper = 1.0
 player0 = {
 "aggression": 6.0,
 "agility": 10.0,

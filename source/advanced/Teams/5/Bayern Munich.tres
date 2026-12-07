@@ -20,8 +20,8 @@ sponsor = "beamer"
 shirtType = 1
 shirt2Type = 0
 level = 1
-tictacs = 4.0
-aggression = 8
+tictacs = 5.0
+aggression = 9
 approach = 9.0
 League = 7
 offsideTrap = 1.0
@@ -30,6 +30,9 @@ counterPressers = 3
 unitShape = 1.0
 anchorId = 4
 crossing = 0.8
+sweeperKeeper = 0.8
+midBlock = 1.0
+boxDrop = 0.6
 player0 = {
 "aggression": 8.0,
 "agility": 8.5,

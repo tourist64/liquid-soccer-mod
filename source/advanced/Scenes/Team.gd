@@ -1038,6 +1038,19 @@ func _closestSPToBall():
 			dist = d
 	return CP
 	
+# The back line never steps up to press once the ball is out of our half: the forwards and
+# midfielders press (together on the carrier, or man to man), the defenders mark their man and
+# hold their space. A defender the ball runs right into still goes for it.
+const DEF_PRESS_DEPTH = 125.0
+const DEF_PRESS_CLOSE = 9.0
+
+func _backLineHolds(P):
+	if Global.ballpos.y > 6.0 or abs(Global.ballpos.x - dGoal.x) <= DEF_PRESS_DEPTH * Global.ps:
+		return false
+	if P.translation.distance_to(Global.ballpos) < DEF_PRESS_CLOSE * Global.ps:
+		return false
+	return _lineIds().has(P.myID)
+
 func _closestDPToBall():
 	var dist = 200000
 	var d2g = 200000
@@ -1048,8 +1061,8 @@ func _closestDPToBall():
 	
 	for i in range(1, Global.squad):
 		var P = players[i]
-		
-		
+		if _backLineHolds(P):
+			continue
 		var lookP = (Global.ballpos + Global.ballvel * 0.3)
 		lookP.y = 0.2
 		var d = (P.translation - lookP).length_squared()
@@ -1311,13 +1324,13 @@ func _counterPressing():
 
 # One of the counterPressers outfield players nearest the ball (the anchor holds his screen instead).
 func _counterPresser(p):
-	if p.myID == tdata.anchorId:
+	if p.myID == tdata.anchorId or _backLineHolds(p):
 		return false
 	var mine = p.translation.distance_squared_to(Global.ballpos)
 	var nearer = 0
 	for i in range(1, Global.squad):
 		var mate = players[i]
-		if mate != p and i != tdata.anchorId and mate.translation.distance_squared_to(Global.ballpos) < mine:
+		if mate != p and i != tdata.anchorId and not _backLineHolds(mate) and mate.translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
 	return nearer < tdata.counterPressers
 

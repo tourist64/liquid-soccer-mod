@@ -20,14 +20,17 @@ sponsor = "dosh"
 shirtType = 0
 shirt2Type = 0
 level = 1
-tictacs = 2.0
-aggression = 7
+tictacs = 3.0
+aggression = 8
 approach = 9.0
 League = 0
 pepLine = 1.0
 counterPress = 1.0
 anchorId = 4
 unitShape = 1.0
+crossing = 0.8
+counter = 0.5
+counterPressers = 3
 player0 = {
 "aggression": 6.5,
 "agility": 11.0,

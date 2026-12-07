@@ -17,14 +17,14 @@ numberColor = Color( 0, 0, 0, 1 )
 sponsor = "dollar"
 shirtType = 0
 level = 2
-tictacs = 5.0
+tictacs = 3.0
 aggression = 5
 approach = 5.0
 league = "Eng"
 unitShape = 1.0
 counterPress = 0.8
-counter = 1.0
-crossing = 0.7
+counter = 0.5
+crossing = 0.5
 player0 = {
 "aggression": 5.5,
 "agility": 9.0,
