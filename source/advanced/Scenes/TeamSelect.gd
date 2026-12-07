@@ -16,7 +16,7 @@ var p1alt = false
 var p2alt = false
 var t1level = 0
 var t2level = 0
-var lc = [0, 0, 0, 0, 0, 0]
+var lc = [0, 0, 0, 0, 0, 0, 0, 0]
 var gogoGame = false
 var mp_host = false
 var mp_elapsed = 0.0
@@ -56,7 +56,15 @@ func _ready():
 	$TextureRect / T1Levels / T1Level.select(ll)
 	_on_T1Level_item_selected(ll)
 	_on_T2Level_item_selected(ll)
-	if Global.eightMode:
+	if Global.nineMode:
+		# 9v9: only the 9-a-side squads in Teams/7.
+		t1level = 7
+		t2level = 7
+		_addTeams1(7)
+		_addTeams2(7)
+		$TextureRect / T1Levels.visible = false
+		$TextureRect / T2Levels.visible = false
+	elif Global.eightMode:
 		# 8v8: only the 8-a-side squads in Teams/5.
 		t1level = 5
 		t2level = 5
@@ -364,6 +372,11 @@ func _readTeams():
 	lc[4] = teams.size()
 	readLevel(5)
 	lc[5] = teams.size()
+	# Level 6 is the Champions League copy of the 8v8 squads; level 7 is 9v9.
+	readLevel(6)
+	lc[6] = teams.size()
+	readLevel(7)
+	lc[7] = teams.size()
 	
 func _addTeams1( var level):
 	var from = 0

@@ -2134,7 +2134,7 @@ func _penaltyTaker():
 func _setBenched( var i):
 	state = pstate.BENCH
 	prevstate = pstate.BENCH
-	var pli = i - 7
+	var pli = i - Global.squad
 	myPlayer.canControl = false
 	myPlayer.set_physics_process(false)
 	myPlayer.set_process(false)
@@ -2155,7 +2155,7 @@ func _subOff( var pid):
 		offset = - 1
 	
 	changeState(pstate.IDLE)
-	var pli = pid - 7
+	var pli = pid - Global.squad
 	
 	target = Vector3((15 * offset) + offset * (pli * 4), 0, - 98)
 	

@@ -1,0 +1,210 @@
+[gd_resource type="Resource" load_steps=2 format=2]
+
+[ext_resource path="res://Team.gd" type="Script" id=1]
+
+[resource]
+script = ExtResource( 1 )
+teamname = "Real Madrid"
+shortname = "MAD"
+Shirt1Color = Color( 0.956863, 0.956863, 0.956863, 1 )
+Shirt2Color = Color( 0.772549, 0.552941, 0.129412, 1 )
+Shirt3Color = Color( 0, 0, 0, 1 )
+ShortColor = Color( 0.894118, 0.894118, 0.894118, 1 )
+KeeperColor = Color( 0.215686, 0.803922, 0.164706, 1 )
+altShirt1Color = Color( 0.141176, 0.137255, 0.137255, 1 )
+altShirt2Color = Color( 0.12549, 0.12549, 0.121569, 1 )
+altShirt3Color = Color( 0, 0, 0, 1 )
+altShortColor = Color( 0.152941, 0.152941, 0.156863, 1 )
+numberColor = Color( 0.772461, 0.552734, 0.129395, 1 )
+sponsor = "blancos"
+shirtType = 0
+shirt2Type = 0
+level = 1
+tictacs = 8.0
+aggression = 2
+approach = 5.0
+League = 1
+comeback = 1.0
+counter = 2.0
+unitShape = 1.0
+midBlock = 0.2
+setPieces = 1.3
+cornerLockdown = 1.0
+anchorId = 2
+offsideTrap = 0.2
+boxDrop = 0.6
+cornerOutlets = 2
+player0 = {
+"aggression": 6.0,
+"agility": 10.5,
+"curl": 5.0,
+"facehair": 2,
+"hair": Color( 0.550, 0.380, 0.200, 1 ),
+"hairtype": 3,
+"name": "T Courtois",
+"shoot": 5.0,
+"skin": Color( 0.880, 0.670, 0.550, 1 ),
+"smart": 11.0,
+"speed": 5.0
+}
+player1 = {
+"aerial": 10.0,
+"hitbox": 1.1,
+"block": 0.6,
+"aggression": 10.0,
+"agility": 8.0,
+"curl": 7.0,
+"facehair": 1,
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 4,
+"name": "E Militao",
+"shoot": 6.0,
+"skin": Color( 0.450, 0.290, 0.200, 1 ),
+"smart": 8.5,
+"speed": 9.0
+}
+player2 = {
+"aggression": 7.5,
+"agility": 9.5,
+"curl": 11.5,
+"facehair": 0,
+"hair": Color( 0.550, 0.380, 0.200, 1 ),
+"hairtype": 0,
+"name": "A Guler",
+"shoot": 9.0,
+"skin": Color( 0.960, 0.800, 0.690, 1 ),
+"smart": 11.0,
+"speed": 8.5
+}
+player3 = {
+"strength": 8.5,
+"ballWin": 0.6,
+"pressRes": 0.6,
+"block": 0.5,
+"aerial": 10.0,
+"hitbox": 1.1,
+"aggression": 9.5,
+"agility": 8.5,
+"curl": 9.0,
+"facehair": 0,
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 0,
+"name": "A Tchouameni",
+"shoot": 7.5,
+"skin": Color( 0.330, 0.210, 0.140, 1 ),
+"smart": 8.5,
+"speed": 7.5
+}
+player4 = {
+"hitbox": 1.25,
+"ballWin": 0.6,
+"aerial": 11.0,
+"aggression": 9.5,
+"agility": 9.5,
+"curl": 9.0,
+"facehair": 0,
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 1,
+"name": "J Bellingham",
+"shoot": 9.0,
+"skin": Color( 0.620, 0.420, 0.300, 1 ),
+"smart": 10.0,
+"speed": 9.0
+}
+player5 = {
+"aggression": 4.5,
+"agility": 10.0,
+"curl": 9.5,
+"facehair": 0,
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 3,
+"name": "Vini Jr",
+"shoot": 9.0,
+"skin": Color( 0.450, 0.290, 0.200, 1 ),
+"smart": 10.0,
+"speed": 14.5
+}
+player6 = {
+"aggression": 4.5,
+"aerial": 8.0,
+"agility": 10.0,
+"curl": 9.5,
+"facehair": 0,
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 3,
+"name": "K Mbappe",
+"shoot": 9.5,
+"skin": Color( 0.450, 0.290, 0.200, 1 ),
+"smart": 10.0,
+"speed": 17.0
+}
+player7 = {
+"aggression": 6.0,
+"agility": 9.5,
+"curl": 8.5,
+"facehair": 0,
+"hair": Color( 0.050, 0.040, 0.030, 1 ),
+"hairtype": 2,
+"name": "Y Diomande",
+"shoot": 8.5,
+"skin": Color( 0.420, 0.270, 0.190, 1 ),
+"smart": 8.5,
+"speed": 14.5
+}
+player8 = {
+"longShot": 1.0,
+"aggression": 9.5,
+"agility": 9.0,
+"curl": 9.0,
+"facehair": 2,
+"hair": Color( 0.250, 0.150, 0.080, 1 ),
+"hairtype": 2,
+"name": "F Valverde",
+"shoot": 9.0,
+"skin": Color( 0.780, 0.570, 0.450, 1 ),
+"smart": 9.5,
+"speed": 13.0
+}
+player9 = {
+"aggression": 10.0,
+"agility": 8.5,
+"curl": 9.0,
+"facehair": 1,
+"hair": Color( 0.250, 0.150, 0.080, 1 ),
+"hairtype": 1,
+"name": "M Cucurella",
+"shoot": 7.0,
+"skin": Color( 0.780, 0.570, 0.450, 1 ),
+"smart": 9.0,
+"speed": 8.0
+}
+player10 = {
+"aggression": 9.0,
+"agility": 9.0,
+"curl": 10.5,
+"facehair": 0,
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 5,
+"name": "T Alexander-Arnold",
+"shoot": 8.0,
+"skin": Color( 0.620, 0.420, 0.300, 1 ),
+"smart": 8.5,
+"speed": 8.0
+}
+player11 = {
+"aggression": 5.0,
+"agility": 9.5,
+"curl": 9.5,
+"facehair": 0,
+"hair": Color( 0.050, 0.040, 0.030, 1 ),
+"hairtype": 2,
+"name": "Rodrygo",
+"shoot": 8.5,
+"skin": Color( 0.420, 0.270, 0.190, 1 ),
+"smart": 8.5,
+"speed": 12.0
+}
+def = [ Vector2( 0.38, 0.74 ), Vector2( 0.5, 0.6 ), Vector2( 0.62, 0.74 ), Vector2( 0.4, 0.5 ), Vector2( 0.22, 0.36 ), Vector2( 0.6, 0.34 ), Vector2( 0.74, 0.56 ), Vector2( 0.82, 0.72 ) ]
+mid = [ Vector2( 0.38, 0.62 ), Vector2( 0.5, 0.48 ), Vector2( 0.62, 0.62 ), Vector2( 0.42, 0.34 ), Vector2( 0.18, 0.24 ), Vector2( 0.6, 0.2 ), Vector2( 0.8, 0.38 ), Vector2( 0.84, 0.58 ) ]
+att = [ Vector2( 0.38, 0.6 ), Vector2( 0.5, 0.42 ), Vector2( 0.62, 0.6 ), Vector2( 0.42, 0.27 ), Vector2( 0.18, 0.14 ), Vector2( 0.62, 0.08 ), Vector2( 0.82, 0.14 ), Vector2( 0.82, 0.46 ) ]
+cor = [ Vector2( 0.62, 0.08 ), Vector2( 0.47, 0.24 ), Vector2( 0.5, 0.1 ), Vector2( 0.52, 0.09 ), Vector2( 0.4, 0.06 ), Vector2( 0.53, 0.12 ), Vector2( 0.45, 0.16 ), Vector2( 0.55, 0.3 ) ]

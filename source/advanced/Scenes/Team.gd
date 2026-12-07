@@ -1382,7 +1382,8 @@ func _lineIds():
 	ids.sort_custom(self, "_deeperInShape")
 	var deepest = tdata.def[ids[0] - 1].y
 	var line = []
-	for id in ids.slice(0, LINE_DEFENDERS - 1):
+	# 9v9 sides can hold a back four; the depth band still keeps midfielders out of the line.
+	for id in ids.slice(0, (LINE_DEFENDERS if Global.squad < 9 else LINE_DEFENDERS + 1) - 1):
 		if deepest - tdata.def[id - 1].y <= LINE_DEPTH_BAND:
 			line.append(id)
 	return line

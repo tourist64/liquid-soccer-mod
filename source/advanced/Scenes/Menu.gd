@@ -57,11 +57,12 @@ func _ready():
 func setButtons():
 	
 	$TextureRect / TextureButton.text = Global.ll.menus[0]
-	$TextureRect / P1P2Button.text = Global.ll.menus[1]
+	# The old Penalties button now opens 9v9.
+	$TextureRect / P1P2Button.text = "9v9"
 	$TextureRect / CupButton.text = Global.ll.menus[2]
 	# The old Womens World Cup button opens the new Champions League.
 	$TextureRect / WCButton.text = "New UCL"
-	$TextureRect / MultiplayerButton.text = "11v11"
+	$TextureRect / MultiplayerButton.text = "8v8"
 	
 	$TextureRect / HelpButton.text = "?"
 	$TextureRect / PracticeButton.text = Global.ll.menus[6]
@@ -137,16 +138,16 @@ func _on_ButtonItch_pressed():
 
 
 func _on_P1P2Button_pressed():
-	
-	Global.isPenalties = true
-	
-	Global.p1human = true
-	Global.p2human = false
-	
-	Global.toLoad = 2
 	trans._wipeOff()
 	yield(trans.tween, "tween_completed")
-	var _foo = get_tree().change_scene("res://Scenes/Loading.tscn")
+	# 9v9: the same flow as 8v8 with one more player a side and the squads in Teams/7.
+	Global.setNineMode(true)
+	Global.p1human = true
+	Global.p2human = false
+	Global.isPenalties = false
+	Global.tournament = null
+	Global.doShootout = false
+	var _foo = get_tree().change_scene("res://Scenes/TeamSelect.tscn")
 
 
 

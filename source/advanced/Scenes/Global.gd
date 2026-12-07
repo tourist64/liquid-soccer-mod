@@ -814,15 +814,26 @@ var elevenPrevCamtype = null
 
 # 8v8: the normal game and pitch with one more player a side, for the curated squads in Teams/5.
 var eightMode = false
+# 9v9: the same pitch with two more players a side than the default, for the curated squads in Teams/7.
+# It counts as an 8v8-style mode too (eightMode stays true), so the stadium and crowd match.
+var nineMode = false
 
 func setEightMode(on):
 	setElevenMode(false)
 	eightMode = on
+	nineMode = false
 	squad = 8 if on else 7
+
+func setNineMode(on):
+	setElevenMode(false)
+	eightMode = on
+	nineMode = on
+	squad = 9 if on else 7
 
 func setElevenMode(on):
 	elevenMode = on
 	eightMode = false
+	nineMode = false
 	squad = 11 if on else 7
 	ps = ELEVEN_PITCH_SCALE if on else 1.0
 	if on and ELEVEN_CUSTOM_CAMERAS:

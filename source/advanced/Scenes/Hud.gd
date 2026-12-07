@@ -14,7 +14,7 @@ var pnames = []
 var ballspeed
 var game = null
 var cplayer = 1
-var splayer = 7
+var splayer = 7     # reset to the first bench slot (Global.squad) when picking a replacement
 var cplayerS = ""
 var doSubs = false
 var pickReplacement = false
@@ -111,9 +111,10 @@ func _process(_delta):
 			return
 		if canChange <= 0:
 			if not pickReplacement:
-				cplayer = pickPlayer(1, 6, cplayer)
+				# Everyone on the pitch (but the keeper) can come off; everyone on the bench can go on.
+				cplayer = pickPlayer(1, Global.squad - 1, cplayer)
 			else:
-				splayer = pickPlayer(7, 11, splayer)
+				splayer = pickPlayer(Global.squad, 11, splayer)
 			
 		canChange -= 1
 		if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("p1_pass"):
@@ -122,6 +123,9 @@ func _process(_delta):
 				pickReplacement = true
 				canChange = 30
 				cplayerS = pnames[cplayer] + " <<<< "
+				# Start on the first bench player: slot 7 is a starter in 8v8 and 9v9.
+				splayer = Global.squad
+				last = splayer
 				game._pickSub(splayer)
 				$goalscorer.text = cplayerS + pnames[splayer]
 				$goalscorer.visible = true
