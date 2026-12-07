@@ -252,6 +252,9 @@ func penaltyState():
 const MEET_PASS_TIME = 3000     # ms he keeps tracking a pass to him
 const MEET_PASS_LEAD = 0.35     # aims this far ahead along the ball's path
 const MEET_PASS_PACE = 1.4      # moves this much quicker when meeting a pass or sweeping
+const BACKPASS_PACE = 1.9       # ...and this much quicker for a pass back to him (auto-assist, like the players)
+const NET_GUARD_HALF = 16.0     # a ball heading across the line within this much of the centre is covered
+const NET_GUARD_DEPTH = 3.0     # ...he stands this far out on its path, never behind the line
 const GOALBOX_DEPTH = 20.0      # meeting a pass: no further out than this from the line
 const BOX_DEPTH_LIMIT = 46.0    # sweeping: always just inside the 49-deep penalty box
 const BOX_HALF_LIMIT = 42.0     # ...and its 45-wide half
@@ -289,7 +292,37 @@ func _meetingPass():
 	if not ball._isFree() or myTeam.passto != myPlayer or _diving():
 		meetUntil = 0
 		return false
-	_runAt(Global.ballpos + Global.ballvel * MEET_PASS_LEAD, GOALBOX_DEPTH)
+	var bp = Global.ballpos
+	var bv = Global.ballvel
+	# Auto-assist: head straight for the ball at full pace, steering by where it will be.
+	var spot = bp + bv * MEET_PASS_LEAD
+	# A ball rolling towards his own net (a hard pass back, a miscontrol): get in its path just in
+	# front of the line, so it can't carry on into the goal.
+	var line = 140.0 * Global.ps
+	var side = sign(dGoal.x)
+	var toLine = line - bp.x * side
+	var vx = bv.x * side
+	if vx > 1.0 and toLine > 0.0:
+		var cross = bp.z + bv.z * (toLine / vx)
+		if abs(cross) < NET_GUARD_HALF * Global.ps:
+			var gx = line - NET_GUARD_DEPTH * Global.ps
+			var t = max((gx * side - bp.x * side) / vx, 0.0)
+			spot = Vector3(gx * side, 0.0, bp.z + bv.z * t)
+	# A pass that dies short still gets claimed, up to the edge of the box, when nobody is nearer.
+	var depth = GOALBOX_DEPTH
+	if _inOwnBox(bp):
+		var mine = (bp - pos).length()
+		var free = true
+		for i in range(0, Global.squad):
+			if (myTeam.opponent.players[i].translation - bp).length() < mine * SWEEP_EDGE:
+				free = false
+				break
+		if free:
+			depth = BOX_DEPTH_LIMIT
+	target = _clampToBox(spot, depth)
+	var _close = seek()
+	vel *= BACKPASS_PACE
+	view = Global.ballpos
 	return true
 
 func _sweeping(db):
