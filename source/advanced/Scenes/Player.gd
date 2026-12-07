@@ -398,6 +398,17 @@ func shoot( var targ):
 	canControl = true
 	
 		
+# A free kick is tuned to reach the top corner from just outside the box. From further out it is hit
+# harder in proportion to the distance, so it covers the extra ground in the same flight time and
+# still arrives at the aimed height (it used to dip and bounce short of the goal).
+const FK_REF_RANGE = 60.0
+const FK_MAX_POWER = 1.7
+func _fkPower():
+	if not AI.isFK or myGoal == null:
+		return 1.0
+	var d = Vector2(myGoal.x - Global.ballpos.x, myGoal.z - Global.ballpos.z).length()
+	return clamp(d / (FK_REF_RANGE * Global.ps), 1.0, FK_MAX_POWER)
+
 func setPieceShoot( var targ):
 	
 	var shotV = targ
@@ -405,7 +416,7 @@ func setPieceShoot( var targ):
 	myTeam.posession = false
 	shotV = shotV.normalized()
 	shotV += Vector3(0, 0.1 * (1.0 - shotcharge), 0)
-	shotV = shotV * lerp(120, 150, 1.0 - shotcharge)
+	shotV = shotV * lerp(120, 150, 1.0 - shotcharge) * _fkPower()
 	
 	ball._shootBall(self, shotV, shotcurl)
 	myTeam._pshot(myID, shotV, shotcurl * 2.0, 2, AI.isFK)
