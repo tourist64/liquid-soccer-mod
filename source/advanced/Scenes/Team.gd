@@ -686,6 +686,7 @@ const THRU_LEADS = [24.0, 18.0, 13.0, 8.0, 4.0, 0.0]
 const THRU_LEADS_DEEP = [56.0, 48.0, 40.0, 32.0]
 const VERTICAL_DOT = 0.8     # how straight towards the goal end the pass must go (1 = dead straight)
 const THRU_SIDES = [0.0, - 6.0, 6.0]
+const FLANK_WIDE = 38.0     # a runner this far out is on the flank
 const RUN_SPEED = 30.0       # a runner's sprint speed in units a second
 const DEF_SPEED = 34.0
 const DEF_REACH = 3.0        # a defender's legs reach this far
@@ -715,12 +716,25 @@ func _thruSpot(r):
 	# Defenders merely level with him still have to turn and chase, so a ball in behind stays
 	# on (the deep leads have their own, stricter check); only the short leads give way.
 	var leads = THRU_LEADS_DEEP + ([0.0] if crowd >= CROWD_COUNT else THRU_LEADS)
+	# A runner already out wide: if the ball inside isn't safe it can go straight down the flank
+	# instead (vertical, drifting a touch to the line), as long as it stays in play.
+	var wide = abs(r.translation.z) > FLANK_WIDE * Global.ps
+	var flankDir = Vector3(playDir, 0.0, sign(r.translation.z) * 0.12).normalized()
+	var cands = []
 	for lead in leads:
 		for off in THRU_SIDES:
-			var spot = r.translation + ahead * lead + side * off
+			cands.append([lead, off, r.translation + ahead * lead + side * off, false])
+		if wide:
+			cands.append([lead, 0.0, r.translation + flankDir * lead, true])
+	for c in cands:
+		var lead = c[0]
+		var off = c[1]
+		var fl = c[3]
+		if true:
+			var spot = c[2]
 			spot.y = 0.0
 			# Stay well inside the lines: the ball rolls on past the spot.
-			if abs(spot.z) > 70.0 * Global.ps or spot.x * playDir > 105.0 * Global.ps:
+			if abs(spot.z) > (64.0 if fl else 70.0) * Global.ps or spot.x * playDir > 105.0 * Global.ps:
 				continue
 			var deep = lead > THRU_LEADS[0]
 			if deep:
@@ -743,6 +757,8 @@ func _thruSpot(r):
 			var gain = (spot.x - Global.ballpos.x) * playDir
 			# Drawing him out towards the touchline counts against a spot.
 			var outward = max(0.0, abs(spot.z) - abs(r.translation.z)) + max(0.0, abs(spot.z) - 50.0 * Global.ps)
+			if fl:
+				outward = max(0.0, abs(spot.z) - 60.0 * Global.ps)
 			var sc = gain * 0.5 + lead * 0.3 - abs(off) * 0.2 - outward * 0.6 - risk * 40.0
 			if sc > bestScore:
 				bestScore = sc
