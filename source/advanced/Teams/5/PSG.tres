@@ -188,5 +188,5 @@ player11 = {
 }
 def = [ Vector2( 0.41, 0.8 ), Vector2( 0.59, 0.8 ), Vector2( 0.5, 0.54 ), Vector2( 0.5, 0.66 ), Vector2( 0.36, 0.5 ), Vector2( 0.64, 0.5 ), Vector2( 0.5, 0.83 ) ]
 mid = [ Vector2( 0.32, 0.52 ), Vector2( 0.68, 0.56 ), Vector2( 0.5, 0.34 ), Vector2( 0.5, 0.46 ), Vector2( 0.36, 0.26 ), Vector2( 0.64, 0.26 ), Vector2( 0.5, 0.62 ) ]
-att = [ Vector2( 0.12, 0.18 ), Vector2( 0.84, 0.42 ), Vector2( 0.5, 0.24 ), Vector2( 0.5, 0.36 ), Vector2( 0.38, 0.1 ), Vector2( 0.62, 0.1 ), Vector2( 0.5, 0.52 ) ]
+att = [ Vector2( 0.12, 0.18 ), Vector2( 0.86, 0.16 ), Vector2( 0.5, 0.24 ), Vector2( 0.5, 0.36 ), Vector2( 0.14, 0.14 ), Vector2( 0.5, 0.07 ), Vector2( 0.5, 0.52 ) ]
 cor = [ Vector2( 0.62, 0.08 ), Vector2( 0.47, 0.1 ), Vector2( 0.5, 0.24 ), Vector2( 0.56, 0.22 ), Vector2( 0.4, 0.06 ), Vector2( 0.53, 0.12 ), Vector2( 0.45, 0.16 ) ]
