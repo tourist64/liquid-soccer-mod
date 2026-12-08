@@ -128,8 +128,14 @@ const BALL_STATES = [pstate.POSESSION, pstate.PCOLLECT, pstate.PRESS, pstate.INT
 # May he cross the onside line right now? Only when he's going for the ball itself (receiving
 # a pass meant for him, or winning a ball that's right there). Pressing or cutting out a pass far
 # from the ball doesn't count.
+# Ball states a player may be in while chasing a loose ball. Far from the ball they don't earn
+# the right to stand beyond the line.
+const CHASE_STATES = [pstate.PCOLLECT, pstate.PRESS, pstate.INTERCEPT, pstate.HEAD, pstate.PICKUP, pstate.SLIDE, pstate.SHOOT, pstate.BIKE]
+
 func _offsideFree():
-	if myTeam.passto == myPlayer:
+	# Only the receiver of a pass still travelling to him: passto is never cleared, so an old
+	# receiver used to stay free to roam beyond the line for the rest of the move.
+	if myTeam.passto == myPlayer and myPlayer.ball._isFree():
 		return true
 	# A team-mate has the ball (or his pass is going to someone else): nobody else may be
 	# beyond the line, whatever he's doing, or the next pass is offside.
@@ -137,7 +143,7 @@ func _offsideFree():
 		return false
 	if not (state in BALL_STATES):
 		return false
-	if (state == pstate.PRESS or state == pstate.INTERCEPT) and myPlayer.translation.distance_to(Global.ballpos) > PRESS_OFFSIDE_FREE:
+	if (state in CHASE_STATES) and myPlayer.translation.distance_to(Global.ballpos) > PRESS_OFFSIDE_FREE:
 		return false
 	return true
 
