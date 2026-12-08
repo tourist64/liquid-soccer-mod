@@ -26,7 +26,7 @@ approach = 1.0
 League = 2
 counterPress = 1.0
 offsideTrap = 1.0
-anchorId = 8
+anchorId = 4
 counterPressers = 4
 sweeperKeeper = 0.5
 comeback = 0.6
@@ -186,7 +186,7 @@ player11 = {
 "smart": 8.5,
 "speed": 12.5
 }
-def = [ Vector2( 0.41, 0.8 ), Vector2( 0.59, 0.8 ), Vector2( 0.74, 0.6 ), Vector2( 0.36, 0.66 ), Vector2( 0.24, 0.56 ), Vector2( 0.5, 0.52 ), Vector2( 0.5, 0.83 ), Vector2( 0.5, 0.66 ) ]
-mid = [ Vector2( 0.32, 0.52 ), Vector2( 0.68, 0.56 ), Vector2( 0.78, 0.36 ), Vector2( 0.36, 0.48 ), Vector2( 0.22, 0.28 ), Vector2( 0.5, 0.26 ), Vector2( 0.5, 0.62 ), Vector2( 0.5, 0.46 ) ]
-att = [ Vector2( 0.12, 0.18 ), Vector2( 0.84, 0.42 ), Vector2( 0.72, 0.12 ), Vector2( 0.36, 0.4 ), Vector2( 0.28, 0.12 ), Vector2( 0.5, 0.08 ), Vector2( 0.5, 0.52 ), Vector2( 0.5, 0.36 ) ]
-cor = [ Vector2( 0.62, 0.08 ), Vector2( 0.47, 0.1 ), Vector2( 0.5, 0.24 ), Vector2( 0.5, 0.3 ), Vector2( 0.4, 0.06 ), Vector2( 0.53, 0.12 ), Vector2( 0.45, 0.16 ), Vector2( 0.56, 0.22 ) ]
+def = [ Vector2( 0.41, 0.8 ), Vector2( 0.59, 0.8 ), Vector2( 0.74, 0.6 ), Vector2( 0.5, 0.66 ), Vector2( 0.24, 0.56 ), Vector2( 0.5, 0.52 ), Vector2( 0.5, 0.83 ), Vector2( 0.36, 0.66 ) ]
+mid = [ Vector2( 0.32, 0.52 ), Vector2( 0.68, 0.56 ), Vector2( 0.78, 0.36 ), Vector2( 0.5, 0.46 ), Vector2( 0.22, 0.28 ), Vector2( 0.5, 0.26 ), Vector2( 0.5, 0.62 ), Vector2( 0.36, 0.48 ) ]
+att = [ Vector2( 0.12, 0.18 ), Vector2( 0.84, 0.42 ), Vector2( 0.72, 0.12 ), Vector2( 0.5, 0.36 ), Vector2( 0.28, 0.12 ), Vector2( 0.5, 0.08 ), Vector2( 0.5, 0.52 ), Vector2( 0.36, 0.4 ) ]
+cor = [ Vector2( 0.62, 0.08 ), Vector2( 0.47, 0.1 ), Vector2( 0.5, 0.24 ), Vector2( 0.56, 0.22 ), Vector2( 0.4, 0.06 ), Vector2( 0.53, 0.12 ), Vector2( 0.45, 0.16 ), Vector2( 0.5, 0.3 ) ]
