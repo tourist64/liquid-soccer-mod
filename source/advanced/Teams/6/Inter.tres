@@ -24,6 +24,11 @@ tictacs = 1.0
 aggression = 5.0
 approach = 5.0
 League = 1
+anchorId = 4
+unitShape = 1.0
+midBlock = 1.0
+boxDrop = 0.6
+counter = 2.0
 player0 = {
 "aggression": 6.5,
 "agility": 9.0,
@@ -51,32 +56,19 @@ player1 = {
 "speed": 8.0
 }
 player2 = {
-"aggression": 9.0,
-"agility": 7.5,
-"curl": 6.0,
-"facehair": 0,
-"hair": Color( 0.080, 0.050, 0.040, 1 ),
-"hairtype": 0,
-"name": "M Akanji",
+"aggression": 8.0,
+"agility": 8.0,
+"curl": 7.0,
+"facehair": 1,
+"hair": Color( 0.250, 0.150, 0.080, 1 ),
+"hairtype": 2,
+"name": "J Stones",
 "shoot": 5.0,
-"skin": Color( 0.450, 0.290, 0.200, 1 ),
+"skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 9.5,
-"speed": 8.5
+"speed": 7.5
 }
 player3 = {
-"aggression": 7.5,
-"agility": 8.5,
-"curl": 10.0,
-"facehair": 3,
-"hair": Color( 0.250, 0.150, 0.080, 1 ),
-"hairtype": 0,
-"name": "H Calhanoglu",
-"shoot": 9.0,
-"skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 10.0,
-"speed": 7.0
-}
-player4 = {
 "aggression": 9.5,
 "agility": 9.5,
 "curl": 9.0,
@@ -89,18 +81,31 @@ player4 = {
 "smart": 9.5,
 "speed": 8.5
 }
-player5 = {
+player4 = {
 "aggression": 7.5,
-"agility": 9.5,
-"curl": 9.0,
+"agility": 8.5,
+"curl": 10.0,
+"facehair": 3,
+"hair": Color( 0.250, 0.150, 0.080, 1 ),
+"hairtype": 0,
+"name": "H Calhanoglu",
+"shoot": 9.0,
+"skin": Color( 0.880, 0.670, 0.550, 1 ),
+"smart": 10.0,
+"speed": 7.0
+}
+player5 = {
+"aggression": 10.0,
+"agility": 8.5,
+"curl": 6.5,
 "facehair": 0,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
-"hairtype": 1,
-"name": "L Martinez",
-"shoot": 10.0,
-"skin": Color( 0.780, 0.570, 0.450, 1 ),
-"smart": 9.5,
-"speed": 9.0
+"hairtype": 0,
+"name": "D Frattesi",
+"shoot": 8.5,
+"skin": Color( 0.750, 0.550, 0.420, 1 ),
+"smart": 8.5,
+"speed": 11.0
 }
 player6 = {
 "aggression": 6.0,
@@ -116,32 +121,19 @@ player6 = {
 "speed": 10.0
 }
 player7 = {
-"aggression": 7.0,
-"agility": 9.0,
-"curl": 9.5,
+"aggression": 7.5,
+"agility": 9.5,
+"curl": 9.0,
 "facehair": 0,
-"hair": Color( 0.250, 0.150, 0.080, 1 ),
-"hairtype": 4,
-"name": "P Zielinski",
-"shoot": 8.0,
-"skin": Color( 0.880, 0.670, 0.550, 1 ),
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 1,
+"name": "L Martinez",
+"shoot": 10.0,
+"skin": Color( 0.780, 0.570, 0.450, 1 ),
 "smart": 9.5,
-"speed": 7.5
+"speed": 9.0
 }
 player8 = {
-"aggression": 8.0,
-"agility": 8.0,
-"curl": 7.0,
-"facehair": 1,
-"hair": Color( 0.250, 0.150, 0.080, 1 ),
-"hairtype": 2,
-"name": "J Stones",
-"shoot": 5.0,
-"skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 9.5,
-"speed": 7.5
-}
-player9 = {
 "aggression": 7.5,
 "agility": 8.5,
 "curl": 10.0,
@@ -154,18 +146,31 @@ player9 = {
 "smart": 9.0,
 "speed": 8.5
 }
+player9 = {
+"aggression": 7.0,
+"agility": 9.0,
+"curl": 9.5,
+"facehair": 0,
+"hair": Color( 0.250, 0.150, 0.080, 1 ),
+"hairtype": 4,
+"name": "P Zielinski",
+"shoot": 8.0,
+"skin": Color( 0.880, 0.670, 0.550, 1 ),
+"smart": 9.5,
+"speed": 7.5
+}
 player10 = {
-"aggression": 8.0,
-"agility": 8.5,
-"curl": 8.0,
+"aggression": 9.0,
+"agility": 7.5,
+"curl": 6.0,
 "facehair": 0,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
-"hairtype": 5,
-"name": "C Jones",
-"shoot": 7.0,
+"hairtype": 0,
+"name": "M Akanji",
+"shoot": 5.0,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
-"smart": 9.0,
-"speed": 8.0
+"smart": 9.5,
+"speed": 8.5
 }
 player11 = {
 "aerial": 10.0,
@@ -182,7 +187,7 @@ player11 = {
 "smart": 8.5,
 "speed": 8.5
 }
-def = [ Vector2( 0.35, 0.82743 ), Vector2( 0.592117, 0.834043 ), Vector2( 0.470552, 0.769525 ), Vector2( 0.301458, 0.68602 ), Vector2( 0.534688, 0.513662 ), Vector2( 0.619963, 0.683642 ), Vector2( 0.44, 0.64 ) ]
-mid = [ Vector2( 0.3, 0.68 ), Vector2( 0.65, 0.68 ), Vector2( 0.56573, 0.545717 ), Vector2( 0.25, 0.35 ), Vector2( 0.7, 0.35 ), Vector2( 0.384668, 0.545014 ), Vector2( 0.46, 0.47 ) ]
-att = [ Vector2( 0.3, 0.46 ), Vector2( 0.65, 0.5 ), Vector2( 0.467177, 0.290079 ), Vector2( 0.30101, 0.152624 ), Vector2( 0.470595, 0.146494 ), Vector2( 0.635529, 0.151934 ), Vector2( 0.42, 0.33 ) ]
-cor = [ Vector2( 0.451, 0.258 ), Vector2( 0.472, 0.456 ), Vector2( 0.456144, 0.259935 ), Vector2( 0.308, 0.155 ), Vector2( 0.462209, 0.144758 ), Vector2( 0.587819, 0.133348 ), Vector2( 0.5, 0.3 ) ]
+def = [ Vector2( 0.37, 0.82 ), Vector2( 0.63, 0.82 ), Vector2( 0.26, 0.66 ), Vector2( 0.5, 0.68 ), Vector2( 0.74, 0.66 ), Vector2( 0.4, 0.42 ), Vector2( 0.6, 0.42 ) ]
+mid = [ Vector2( 0.35, 0.7 ), Vector2( 0.65, 0.64 ), Vector2( 0.24, 0.48 ), Vector2( 0.5, 0.54 ), Vector2( 0.76, 0.48 ), Vector2( 0.38, 0.24 ), Vector2( 0.62, 0.24 ) ]
+att = [ Vector2( 0.34, 0.62 ), Vector2( 0.66, 0.54 ), Vector2( 0.24, 0.3 ), Vector2( 0.5, 0.46 ), Vector2( 0.74, 0.26 ), Vector2( 0.38, 0.11 ), Vector2( 0.62, 0.09 ) ]
+cor = [ Vector2( 0.62, 0.08 ), Vector2( 0.47, 0.1 ), Vector2( 0.5, 0.24 ), Vector2( 0.56, 0.22 ), Vector2( 0.4, 0.06 ), Vector2( 0.53, 0.12 ), Vector2( 0.45, 0.16 ) ]
