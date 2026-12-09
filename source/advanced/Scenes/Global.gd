@@ -801,6 +801,7 @@ func exitFullWindow(scene):
 # --- 11v11 mode -------------------------------------------------------------------
 # squad = players on the pitch per team (keeper included); ps = pitch scale.
 const ELEVEN_PITCH_SCALE = 1.2
+const NINE_PITCH_SCALE = 1.1
 # 11v11 uses the standard camera options; true restores the tele broadcast, co-op and classic views.
 const ELEVEN_CUSTOM_CAMERAS = false
 # 11v11 uses the standard ball, stadium and scoreboard; true restores the custom versions.
@@ -814,7 +815,7 @@ var elevenPrevCamtype = null
 
 # 8v8: the normal game and pitch with one more player a side, for the curated squads in Teams/5.
 var eightMode = false
-# 9v9: the same pitch with two more players a side than the default, for the curated squads in Teams/7.
+# 9v9: a 10% bigger pitch with two more players a side than the default, for the curated squads in Teams/7.
 # It counts as an 8v8-style mode too (eightMode stays true), so the stadium and crowd match.
 var nineMode = false
 
@@ -829,6 +830,7 @@ func setNineMode(on):
 	eightMode = on
 	nineMode = on
 	squad = 9 if on else 7
+	ps = NINE_PITCH_SCALE if on else 1.0
 
 func setElevenMode(on):
 	elevenMode = on

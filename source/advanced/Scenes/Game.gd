@@ -262,18 +262,18 @@ func initStadium():
 	var gs = load(stad).instance()
 	gs.name = "Stadium"
 	$VPC / VP / GameGroup.add_child(gs)
-	if Global.elevenMode:
-		# 11v11: a bigger pitch (stadium, lines and zones scale; goals move out).
+	if Global.ps != 1.0:
+		# 11v11 and 9v9: a bigger pitch (stadium, lines and zones scale; goals move out).
 		# Only stretch length/width: scaling height raised the grass above the players' feet.
 		gs.scale *= Vector3(Global.ps, 1.0, Global.ps)
 		$VPC / VP / GameGroup / Goal.translation.x *= Global.ps
 		$VPC / VP / GameGroup / Goal2.translation.x *= Global.ps
+		$Zones.scale *= Vector3(Global.ps, 1.0, Global.ps)
+	if Global.elevenMode:
 		# The goal model is 9.7 m x 3.2 m at this pitch scale; bring it to a real 7.32 m x 2.44 m.
 		if Global.ELEVEN_CUSTOM_PRESENTATION:
 			$VPC / VP / GameGroup / Goal.scale = ELEVEN_GOAL_SCALE
 			$VPC / VP / GameGroup / Goal2.scale = ELEVEN_GOAL_SCALE
-		$Zones.scale *= Vector3(Global.ps, 1.0, Global.ps)
-		if Global.ELEVEN_CUSTOM_PRESENTATION:
 			_useBowlStadium(gs)
 	elif Global.eightMode:
 		# 8v8 is played in a packed Bernabeu. In New UCL only Real Madrid's home games are; every
