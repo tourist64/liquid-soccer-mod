@@ -1292,6 +1292,9 @@ func _boxDropWeight():
 	var ballDepth = abs(Global.ballpos.x - dGoal.x)
 	return (1.0 - smoothstep(BOX_DROP_FULL * Global.ps, BOX_DROP_FROM * Global.ps, ballDepth)) * tdata.boxDrop
 
+func _packingBox():
+	return tdata.packBox > 0.0 and _boxDropWeight() > 0.6
+
 func _boxDropPos(p, pid):
 	if pid == 0:
 		return p

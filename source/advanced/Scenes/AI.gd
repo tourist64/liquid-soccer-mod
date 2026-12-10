@@ -147,6 +147,20 @@ func _offsideFree():
 		return false
 	return true
 
+const PACK_DEPTH = 38.0     # packing the box: nobody follows a man further out than this
+const PACK_WIDTH = 50.0
+
+# Falling back as a whole side: all but the two nearest the ball get into the box and stay there,
+# marking only men who come inside it.
+func _packBox(t):
+	if not myTeam._packingBox() or _closeToLooseBall():
+		return t
+	if abs(t.x - myTeam.dGoal.x) <= PACK_DEPTH * Global.ps and abs(t.z) <= PACK_WIDTH * Global.ps:
+		return t
+	if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(target) > 10.0:
+		myPlayer._burst()
+	return myTeam._getPlayPos(myPlayer.myID)
+
 const LINE_STATES = [pstate.PLAYING, pstate.DEFEND, pstate.SUPPORT, pstate.MARK]
 func seek( var t):
 	
@@ -498,6 +512,7 @@ func playingState():
 		t = trapSpot
 		if myPlayer.pSpeed <= myPlayer.pOSpeed:
 			myPlayer._burst()
+	t = _packBox(t)
 	var boxMan = myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
 		t = boxMan
@@ -563,6 +578,7 @@ func defendState():
 			diff = diff - target
 			diff.z *= 0.15
 			t = target + diff.normalized() * 25
+	t = _packBox(t)
 	var boxMan = myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
 		t = boxMan

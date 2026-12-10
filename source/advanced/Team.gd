@@ -58,6 +58,8 @@ export (float) var comeback = 0.0
 # Man-marking back line (0-1): whenever the other team has the ball, each defender picks up a man
 # (not the carrier) and tracks him goal-side instead of holding a zonal spot.
 export (float) var manMark = 0.0
+# Once fallen back (boxDrop), everyone but the two on the ball stays inside the box.
+export (float) var packBox = 0.0
 # Jumps into a man-to-man trap when their man on the ball is out wide or facing his own goal.
 export (float) var pressTrap = 0.0
 # Defending a cross, every attacker in the box gets his own marker instead of everyone ball-watching.
