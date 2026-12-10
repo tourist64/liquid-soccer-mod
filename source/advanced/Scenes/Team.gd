@@ -1540,6 +1540,38 @@ func _holdLine(p, pid):
 		lineX = dGoal.x - sign(dGoal.x) * line
 	return Vector3(lineX, p.y, p.z)
 
+# --- A level back line ------------------------------------------------------------------------
+# While the other side has the ball upfield, every defender stands at the same depth, whoever
+# he is marking: one man dropping off on his own plays every attacker onside. They are free to
+# drop once the pass is played, near their own box, or to engage a carrier right on them.
+const LINE_FREE_DEPTH = 60.0
+const LINE_ENGAGE = 15.0
+var flatFrame = - 1
+var flatDepth = 0.0
+
+func _flatLine(t, p):
+	if Global.elevenMode or not Global.gameOn or isCorner or posession or not opponent.posession or opponent.pplayer == null:
+		return t
+	var ids = _markerIds()
+	if not ids.has(p.myID):
+		return t
+	var ballDepth = abs(Global.ballpos.x - dGoal.x)
+	if ballDepth < LINE_FREE_DEPTH * Global.ps or _crossThreat():
+		return t
+	if p.translation.distance_to(opponent.pplayer.translation) < LINE_ENGAGE * Global.ps:
+		return t
+	if Engine.get_physics_frames() != flatFrame:
+		flatFrame = Engine.get_physics_frames()
+		var depths = []
+		for id in ids:
+			depths.append(abs(_getPlayPos(id).x - dGoal.x))
+		depths.sort()
+		# The middle one (of two, the higher), so one deep spot can't drag the line back.
+		flatDepth = depths[int(depths.size() * 0.5)]
+		flatDepth = max(min(flatDepth, ballDepth - LINE_BALL_GAP), LINE_MIN_DEPTH)
+	t.x = dGoal.x - sign(dGoal.x) * flatDepth
+	return t
+
 func _getPlayPosRaw(pid):
 	if Global.elevenMode:
 		var boxRun = _boxRun(pid)

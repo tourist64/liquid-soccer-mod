@@ -147,8 +147,11 @@ func _offsideFree():
 		return false
 	return true
 
+const LINE_STATES = [pstate.PLAYING, pstate.DEFEND, pstate.SUPPORT, pstate.MARK]
 func seek( var t):
 	
+	if state in LINE_STATES:
+		t = myTeam._flatLine(t, myPlayer)
 	# Off the ball everyone stays strictly onside (and drops back if caught offside). Only
 	# going for the ball itself - receiving a pass, pressing, intercepting, heading - may cross it.
 	if not _offsideFree():
