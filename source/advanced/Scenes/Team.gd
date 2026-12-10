@@ -1500,6 +1500,53 @@ func _crossMarkSpot(p):
 	toGoal.y = 0.0
 	return spot + toGoal.normalized() * CROSS_MARK_GOALSIDE
 
+# --- The touchline trap (pressTrap) -----------------------------------------------------------
+# The block holds its shape until their man on the ball, in their own half, is out wide or
+# turned towards his own goal. Then the striker curves in to shut the way back and across,
+# the nearest player behind goes tight and the next one closes the inside.
+const PRESS_TRAP_WIDE = 45.0
+const PRESS_TRAP_TURNED = 3.0     # carrying it back towards his own goal at least this fast
+const PRESS_TRAP_CURVE = 10.0
+
+func _pressTrapOn():
+	if tdata.pressTrap <= 0.0 or not Global.gameOn or isCorner or posession or not opponent.posession:
+		return false
+	var c = opponent.pplayer
+	if c == null or c.myID == 0 or abs(c.translation.x - dGoal.x) < 140.0 * Global.ps:
+		return false
+	return abs(c.translation.z) > PRESS_TRAP_WIDE * Global.ps or c.velocity.x * playDir > PRESS_TRAP_TURNED
+
+func _pressTrapSpot(p):
+	if not _pressTrapOn():
+		return null
+	var c = opponent.pplayer
+	var back = _markerIds()
+	var striker = - 1
+	for i in range(1, Global.squad):
+		if not back.has(i) and players[i].carded < 2 and (striker < 0 or tdata.def[i - 1].y < tdata.def[striker - 1].y):
+			striker = i
+	if striker < 0:
+		return null
+	var at = c.translation + c.velocity * 0.2
+	at.y = 0.0
+	if p.myID == striker:
+		var way = opponent.players[0].translation - c.translation
+		way.y = 0.0
+		var inside = Vector3(0.0, 0.0, - sign(c.translation.z))
+		return at + (way.normalized() + inside).normalized() * PRESS_TRAP_CURVE
+	if back.has(p.myID):
+		return null
+	var mine = p.translation.distance_squared_to(c.translation)
+	var nearer = 0
+	for i in range(1, Global.squad):
+		if i != striker and i != p.myID and not back.has(i) and players[i].translation.distance_squared_to(c.translation) < mine:
+			nearer += 1
+	if nearer == 0:
+		return at
+	if nearer == 1:
+		return at + Vector3( - playDir * 8.0, 0.0, - sign(c.translation.z) * 9.0)
+	return null
+
 func _deeperInShape(a, b):
 	return tdata.def[a - 1].y > tdata.def[b - 1].y
 

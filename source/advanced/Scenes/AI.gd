@@ -493,6 +493,11 @@ func playingState():
 		t.y = 0.0
 		if myPlayer.pSpeed <= myPlayer.pOSpeed:
 			myPlayer._burst()
+	var trapSpot = myTeam._pressTrapSpot(myPlayer)
+	if trapSpot != null:
+		t = trapSpot
+		if myPlayer.pSpeed <= myPlayer.pOSpeed:
+			myPlayer._burst()
 	var boxMan = myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
 		t = boxMan

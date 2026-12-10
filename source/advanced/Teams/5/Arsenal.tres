@@ -28,15 +28,17 @@ unitShape = 1.0
 crossing = 1.2
 setPieces = 1.5
 cornerLockdown = 1.0
-midBlock = 1.0
+midBlock = 0.0
 boxDrop = 0.5
-offsideTrap = 0.4
+offsideTrap = 0.6
 counterPress = 1.0
 setPieceTaker = "D Rice"
-anchorId = 3
+anchorId = 2
 counterPressers = 2
 counter = 0.3
 manMark = 1.0
+sweeperKeeper = 1.0
+pressTrap = 1.0
 player0 = {
 "aggression": 6.0,
 "agility": 10.5,
@@ -211,7 +213,7 @@ player11 = {
 "smart": 8.5,
 "speed": 6.0
 }
-def = [ Vector2( 0.38, 0.76 ), Vector2( 0.62, 0.76 ), Vector2( 0.36, 0.62 ), Vector2( 0.64, 0.62 ), Vector2( 0.5, 0.5 ), Vector2( 0.36, 0.42 ), Vector2( 0.64, 0.42 ) ]
+def = [ Vector2( 0.27, 0.59 ), Vector2( 0.5, 0.6 ), Vector2( 0.73, 0.59 ), Vector2( 0.25, 0.47 ), Vector2( 0.5, 0.48 ), Vector2( 0.75, 0.47 ), Vector2( 0.5, 0.36 ) ]
 mid = [ Vector2( 0.34, 0.66 ), Vector2( 0.66, 0.66 ), Vector2( 0.34, 0.48 ), Vector2( 0.66, 0.48 ), Vector2( 0.5, 0.32 ), Vector2( 0.36, 0.2 ), Vector2( 0.62, 0.2 ) ]
 att = [ Vector2( 0.34, 0.58 ), Vector2( 0.66, 0.58 ), Vector2( 0.34, 0.4 ), Vector2( 0.66, 0.4 ), Vector2( 0.5, 0.24 ), Vector2( 0.32, 0.1 ), Vector2( 0.6, 0.08 ) ]
 cor = [ Vector2( 0.62, 0.08 ), Vector2( 0.47, 0.1 ), Vector2( 0.5, 0.24 ), Vector2( 0.56, 0.22 ), Vector2( 0.4, 0.06 ), Vector2( 0.53, 0.12 ), Vector2( 0.45, 0.16 ) ]
