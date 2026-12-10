@@ -1292,6 +1292,42 @@ func _boxDropWeight():
 	var ballDepth = abs(Global.ballpos.x - dGoal.x)
 	return (1.0 - smoothstep(BOX_DROP_FULL * Global.ps, BOX_DROP_FROM * Global.ps, ballDepth)) * tdata.boxDrop
 
+# Packing sides don't wait for the ball to reach them: the moment it's lost (and whenever they
+# have it in our half) two midfielders or attackers press and the rest of them sprint into the box.
+const TRACK_PRESSERS = 2
+const TRACK_FROM = 150.0
+const TRACK_DEPTH = 30.0
+
+func _trackingBack():
+	if tdata.packBox <= 0.0 or not Global.gameOn or isCorner or _onTheBall():
+		return false
+	if not (opponent.posession or opponent.passto != null):
+		return false
+	if Engine.get_physics_frames() - lostBallFrame < COUNTER_PRESS_FRAMES:
+		return true
+	return abs(Global.ballpos.x - dGoal.x) < TRACK_FROM * Global.ps
+
+# Where a midfielder or attacker goes while tracking back, or null (defenders, or not tracking).
+func _trackBackSpot(p):
+	if p.myID == 0 or not _trackingBack():
+		return null
+	var back = _markerIds()
+	if back.has(p.myID):
+		return null
+	var mine = p.translation.distance_squared_to(Global.ballpos)
+	var nearer = 0
+	for i in range(1, Global.squad):
+		if i != p.myID and not back.has(i) and players[i].carded < 2 and players[i].translation.distance_squared_to(Global.ballpos) < mine:
+			nearer += 1
+	if nearer < TRACK_PRESSERS:
+		var press = Global.ballpos + Global.ballvel * 0.2
+		press.y = 0.0
+		return press
+	var ballDepth = abs(Global.ballpos.x - dGoal.x)
+	var depth = max(min(TRACK_DEPTH * Global.ps, ballDepth - BOX_GOAL_SIDE), LINE_MIN_DEPTH)
+	var z = clamp(formation[p.myID].y * BOX_SQUEEZE + Global.ballpos.z * BOX_BALL_SHIFT, - BOX_MAX_WIDTH * Global.ps, BOX_MAX_WIDTH * Global.ps)
+	return Vector3(dGoal.x - sign(dGoal.x) * depth, 0.0, z)
+
 func _packingBox():
 	return tdata.packBox > 0.0 and _boxDropWeight() > 0.6
 

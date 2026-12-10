@@ -153,6 +153,11 @@ const PACK_WIDTH = 50.0
 # Falling back as a whole side: all but the two nearest the ball get into the box and stay there,
 # marking only men who come inside it.
 func _packBox(t):
+	var back = myTeam._trackBackSpot(myPlayer)
+	if back != null:
+		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(back) > 5.0:
+			myPlayer._burst()
+		return back
 	if not myTeam._packingBox() or _closeToLooseBall():
 		return t
 	if abs(t.x - myTeam.dGoal.x) <= PACK_DEPTH * Global.ps and abs(t.z) <= PACK_WIDTH * Global.ps:
@@ -551,7 +556,7 @@ func supportState():
 		if dp.length_squared() < 500:
 			t += (dp * (1.0 - (dp.length_squared() / 500.0))) * 30
 	
-	
+	t = _packBox(t)
 	atarget = t
 	var _close = seek(t)
 	if _close > 4.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._boxCrashing(myPlayer):
