@@ -35,6 +35,7 @@ counterPress = 1.0
 counterPressers = 2
 offsideTrap = 0.2
 boxDrop = 0.6
+setPieceOutlet = "K Mbappe"
 player0 = {
 "aggression": 6.0,
 "agility": 10.5,

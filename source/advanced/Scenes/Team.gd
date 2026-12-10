@@ -1179,6 +1179,9 @@ func setDefend():
 func _getSupportFKPos( var pid):
 	
 	if Game.fkend != 0:
+		# An attacking free kick (in their half): send everyone but the last man up.
+		if tdata.allUp != "" and pid > 0 and Game.resetPos.x * sign(goal.x) > 0.0:
+			return _allUpSpot(pid)
 		return Vector3(cformation[pid].x * Game.fkend, 0, cformation[pid].z)
 	elif Game.fkend == 0:
 		
@@ -1200,6 +1203,13 @@ func _looseBall():
 	return not posession and passto == null and not opponent.posession and opponent.passto == null
 
 func _getPlayPos(pid):
+	# While their all-up corner is live the outlet waits on halfway and our last man stays home.
+	if Global.gameOn and isCorner and _isOutlet(pid):
+		return _outletSpot()
+	if Global.gameOn and opponent.isCorner and _isLastMan(pid):
+		return _lastManSpot()
+	if Global.gameOn and not isCorner and not _onTheBall() and _isStayUp(pid):
+		return _stayUpSpot(players[pid])
 	var p = _holdForCross(_holdLine(_keepOnside(_crashPos(_poacherPos(_overlapRun(_getPlayPosRaw(pid), pid), pid), pid), pid), pid), pid)
 	# The anchor screens the middle without the ball instead of drifting wide.
 	if tdata.anchorId == pid and not _onTheBall():
@@ -1311,13 +1321,15 @@ func _trackingBack():
 func _trackBackSpot(p):
 	if p.myID == 0 or not _trackingBack():
 		return null
+	if _isStayUp(p.myID):
+		return _stayUpSpot(p)
 	var back = _markerIds()
 	if back.has(p.myID):
 		return null
 	var mine = p.translation.distance_squared_to(Global.ballpos)
 	var nearer = 0
 	for i in range(1, Global.squad):
-		if i != p.myID and not back.has(i) and players[i].carded < 2 and players[i].translation.distance_squared_to(Global.ballpos) < mine:
+		if i != p.myID and not back.has(i) and not _isStayUp(i) and players[i].carded < 2 and players[i].translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
 	if nearer < TRACK_PRESSERS:
 		var press = Global.ballpos + Global.ballvel * 0.2
@@ -1327,6 +1339,45 @@ func _trackBackSpot(p):
 	var depth = max(min(TRACK_DEPTH * Global.ps, ballDepth - BOX_GOAL_SIDE), LINE_MIN_DEPTH)
 	var z = clamp(formation[p.myID].y * BOX_SQUEEZE + Global.ballpos.z * BOX_BALL_SHIFT, - BOX_MAX_WIDTH * Global.ps, BOX_MAX_WIDTH * Global.ps)
 	return Vector3(dGoal.x - sign(dGoal.x) * depth, 0.0, z)
+
+# --- Named jobs: the outlet up front, the lone man at the back ----------------------------------
+const STAY_UP_DEPTH = 145.0       # from our own goal: just past halfway
+const ALL_UP_BACK = 14.0          # the man left back stands this far inside his own half
+const ALL_UP_SPOTS = [Vector2(14, 8), Vector2(18, - 6), Vector2(16, - 18), Vector2(25, 18), Vector2(28, 0), Vector2(33, - 20), Vector2(40, 8), Vector2(44, - 8)]
+
+func _nameOf(pid):
+	var p = players[pid]
+	return _playerName(p.get_meta("squadSlot") if p.has_meta("squadSlot") else pid)
+
+func _isStayUp(pid):
+	return pid > 0 and tdata.stayUp != "" and _nameOf(pid) == tdata.stayUp
+
+func _isOutlet(pid):
+	return pid > 0 and tdata.setPieceOutlet != "" and opponent.tdata.allUp != "" and _nameOf(pid) == tdata.setPieceOutlet
+
+func _isLastMan(pid):
+	return pid > 0 and tdata.allUp != "" and _nameOf(pid) == tdata.allUp
+
+func _stayUpSpot(p):
+	return Vector3(dGoal.x - sign(dGoal.x) * STAY_UP_DEPTH * Global.ps, 0.0, clamp(p.translation.z, - 30.0, 30.0))
+
+# On halfway, goal side of nobody: where the outlet waits to go one against one.
+func _outletSpot():
+	return Vector3(0.0, 0.0, 4.0)
+
+func _lastManSpot():
+	return Vector3( - sign(goal.x) * ALL_UP_BACK, 0.0, 0.0)
+
+# Where everyone stands for our own corner or attacking free kick when we send them all up.
+func _allUpSpot(pid):
+	if _isLastMan(pid):
+		return _lastManSpot()
+	var slot = 0
+	for i in range(1, pid):
+		if not _isLastMan(i):
+			slot += 1
+	var s = ALL_UP_SPOTS[slot % ALL_UP_SPOTS.size()]
+	return Vector3(goal.x - sign(goal.x) * s.x * Global.ps, 0.0, s.y)
 
 func _packingBox():
 	return tdata.packBox > 0.0 and _boxDropWeight() > 0.6
@@ -1842,6 +1893,12 @@ func _getDefendFKPos(pid):
 	
 	var posid = pid + (zone - 1) * Global.squad
 	
+	if opponent.tdata.allUp != "" and tdata.setPieceOutlet != "" and Game.resetPos.x * sign(dGoal.x) > 0.0:
+		if _isOutlet(pid):
+			return _outletSpot()
+		if pid != 3 and pid != 4:
+			return _lockdownMark(pid)
+	
 	if Game.fkend == playDir:
 		
 		match pid:
@@ -1920,7 +1977,7 @@ func _lockdownMark(pid):
 	var threats = []
 	for i in range(1, Global.squad):
 		var o = opponent.players[i]
-		if o != Game.kickTaker and o.carded < 2:
+		if o != Game.kickTaker and o.carded < 2 and not (tdata.setPieceOutlet != "" and opponent._isLastMan(i)):
 			threats.append(o)
 	if threats.empty():
 		return _getDefendPos(pid)
@@ -2443,6 +2500,11 @@ func _defendCorner():
 		state = teamState.LINEUP
 		return
 	for i in range(0, Global.squad):
+		if _isOutlet(i):
+			players[i].AI._kickoff()
+			players[i].AI.target = _outletSpot()
+			players[i].indicator.visible = false
+			continue
 		if i > 0 and tdata.cornerLockdown > 0.0:
 			players[i].AI._mark()
 			players[i].indicator.visible = false

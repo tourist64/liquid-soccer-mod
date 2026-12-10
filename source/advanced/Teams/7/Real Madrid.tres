@@ -34,6 +34,7 @@ anchorId = 2
 offsideTrap = 0.2
 boxDrop = 0.6
 cornerOutlets = 2
+setPieceOutlet = "K Mbappe"
 player0 = {
 "aggression": 6.0,
 "agility": 10.5,

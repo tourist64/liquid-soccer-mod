@@ -1074,6 +1074,8 @@ func _corner( var end, var side):
 		target.x *= - 1
 	if side < 1:
 		target.z *= - 1
+	if myPlayer.myID > 0 and myTeam.tdata.allUp != "":
+		target = myTeam._allUpSpot(myPlayer.myID)
 	if (target - Global.ballpos).length_squared() < 400:
 		
 		target -= Global.ballpos + (Global.ballpos - myPlayer.dGoal).normalized() * 20

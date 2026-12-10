@@ -58,6 +58,12 @@ export (float) var comeback = 0.0
 # Man-marking back line (0-1): whenever the other team has the ball, each defender picks up a man
 # (not the carrier) and tracks him goal-side instead of holding a zonal spot.
 export (float) var manMark = 0.0
+# Left up front (around halfway) as the outlet while the rest track back.
+export (String) var stayUp = ""
+# Attacking corners and free kicks, everyone goes forward except this player.
+export (String) var allUp = ""
+# Defending a set piece against a side that sends everyone up, everyone comes back except him.
+export (String) var setPieceOutlet = ""
 # Once fallen back (boxDrop), everyone but the two on the ball stays inside the box.
 export (float) var packBox = 0.0
 # Jumps into a man-to-man trap when their man on the ball is out wide or facing his own goal.

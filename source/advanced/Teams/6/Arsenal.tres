@@ -40,6 +40,8 @@ manMark = 1.0
 sweeperKeeper = 1.0
 pressTrap = 1.0
 packBox = 1.0
+stayUp = "K Havertz"
+allUp = "W Saliba"
 player0 = {
 "aggression": 6.0,
 "agility": 10.5,
