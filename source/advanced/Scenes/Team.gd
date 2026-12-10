@@ -1419,6 +1419,87 @@ func _markerIds():
 			res.append(id)
 	return res
 
+# --- Marking the box on crosses (crossMark) ---------------------------------------------------
+# While the other side shapes to cross or the cross is in the air, each attacker near our box
+# gets his own defender, most dangerous (nearest goal) first, so nobody arrives unmarked.
+const CROSS_MARK_FROM = 90.0      # a wide carrier this close to our goal line may cross
+const CROSS_MARK_CARRIER_WIDE = 35.0
+const CROSS_MARK_DEPTH = 75.0     # attackers this close to our goal line get a marker
+const CROSS_MARK_WIDTH = 60.0
+const CROSS_MARK_GOALSIDE = 3.0
+const CROSS_MARK_ATTACK = 14.0    # ball arriving this near his man: go and win it
+var crossMarkFrame = - 1
+var crossMarks = {}
+
+func _crossThreat():
+	if tdata.crossMark <= 0.0 or not Global.gameOn or isCorner or posession:
+		return false
+	if ball._isCrossing():
+		return abs(Global.ballpos.x - dGoal.x) < CROSS_MARK_FROM * 1.4 * Global.ps
+	var c = opponent.pplayer
+	if not opponent.posession or c == null:
+		return false
+	return abs(c.translation.x - dGoal.x) < CROSS_MARK_FROM * Global.ps and abs(c.translation.z) > CROSS_MARK_CARRIER_WIDE * Global.ps
+
+func _nearerOurGoal(a, b):
+	return a.translation.distance_squared_to(dGoal) < b.translation.distance_squared_to(dGoal)
+
+func _assignCrossMarks():
+	var before = crossMarks
+	crossMarks = {}
+	var carrier = opponent.pplayer if opponent.posession else null
+	var attackers = []
+	for i in range(1, Global.squad):
+		var o = opponent.players[i]
+		if o != carrier and o.carded < 2 and abs(o.translation.x - dGoal.x) < CROSS_MARK_DEPTH * Global.ps and abs(o.translation.z) < CROSS_MARK_WIDTH * Global.ps:
+			attackers.append(o)
+	attackers.sort_custom(self, "_nearerOurGoal")
+	var free = []
+	for i in range(1, Global.squad):
+		if players[i].carded < 2:
+			free.append(i)
+	# One man stays on the crosser.
+	if carrier != null:
+		var closer = - 1
+		for id in free:
+			if closer < 0 or players[id].translation.distance_squared_to(carrier.translation) < players[closer].translation.distance_squared_to(carrier.translation):
+				closer = id
+		free.erase(closer)
+	for o in attackers:
+		var best = - 1
+		var bd = 1000000.0
+		for id in free:
+			var d = players[id].translation.distance_to(o.translation)
+			# Stick with the man he already has rather than swapping every step.
+			if before.get(id) == o:
+				d *= 0.6
+			if d < bd:
+				bd = d
+				best = id
+		if best < 0:
+			break
+		crossMarks[best] = o
+		free.erase(best)
+
+func _crossMarkSpot(p):
+	if not _crossThreat():
+		return null
+	if Engine.get_physics_frames() != crossMarkFrame:
+		crossMarkFrame = Engine.get_physics_frames()
+		_assignCrossMarks()
+	var man = crossMarks.get(p.myID)
+	if man == null:
+		return null
+	var land = Global.ballpos + Global.ballvel * 0.2
+	land.y = 0.0
+	if ball._isCrossing() and Vector2(land.x - man.translation.x, land.z - man.translation.z).length() < CROSS_MARK_ATTACK * Global.ps:
+		return land
+	var spot = man.translation + man.velocity * 0.2
+	spot.y = 0.0
+	var toGoal = dGoal - spot
+	toGoal.y = 0.0
+	return spot + toGoal.normalized() * CROSS_MARK_GOALSIDE
+
 func _deeperInShape(a, b):
 	return tdata.def[a - 1].y > tdata.def[b - 1].y
 

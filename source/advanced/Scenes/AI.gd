@@ -490,6 +490,11 @@ func playingState():
 		t.y = 0.0
 		if myPlayer.pSpeed <= myPlayer.pOSpeed:
 			myPlayer._burst()
+	var boxMan = myTeam._crossMarkSpot(myPlayer)
+	if boxMan != null:
+		t = boxMan
+		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > 4.0:
+			myPlayer._burst()
 	atarget = t
 	
 	var _close = seek(t)
@@ -550,6 +555,9 @@ func defendState():
 			diff = diff - target
 			diff.z *= 0.15
 			t = target + diff.normalized() * 25
+	var boxMan = myTeam._crossMarkSpot(myPlayer)
+	if boxMan != null:
+		t = boxMan
 	
 	atarget = t
 	var _close = seek(t)

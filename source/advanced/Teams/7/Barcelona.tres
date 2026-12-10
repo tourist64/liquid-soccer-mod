@@ -30,6 +30,7 @@ counterPress = 1.0
 anchorId = 3
 counterPressers = 4
 sweeperKeeper = 1.0
+crossMark = 1.0
 player0 = {
 "aggression": 6.0,
 "agility": 10.0,
