@@ -281,7 +281,7 @@ func initStadium():
 		# The UCL final is always played at the Bernabeu.
 		# The other big clubs play at home in their own grounds (BowlStadium.GROUNDS).
 		var ground = _homeGround(Global.t1)
-		if (_inUCL() and Global.final) or ground == "bernabeu" or (ground == "" and not _inUCL()):
+		if (_inUCL() and Global.final) or ground == "bernabeu" or (ground == "" and not _inUCL() and not _inCareer()):
 			_useBowlStadium(gs, "bernabeu")
 			atBernabeu = true
 		elif ground != "":
@@ -1620,6 +1620,8 @@ func goalScored():
 				goalscorer = ball.lastPlayer
 				gs = goalscorer
 	mainCam.shake = 10
+	if _inCareer():
+		Global.tournament._goalBy(goalscorer, team1Scored)
 	hud._checkGoal(ball, gs)
 	$Sounds / NetSounds.play()
 	$Sounds / GoalSounds.play()
@@ -1757,6 +1759,9 @@ func _fadeCrowdTension(delta):
 func _approachDb(cur, target, delta):
 	var rate = 10.0 if target > cur else 4.0
 	return cur + clamp(target - cur, - rate * delta, rate * delta)
+
+func _inCareer():
+	return Global.tType == 7 and Global.tournament != null and Global.tournament.has_method("buildTeam")
 
 # A New UCL match (the menu clears the tournament, so 8v8 friendlies afterwards don't count).
 func _inUCL():
@@ -2326,6 +2331,9 @@ func _halfOver():
 				Global.stats.stats_dict.draws += 1
 				
 			Global.stats.stats_dict.games_completed += 1
+			# A career match counts the moment it ends; quitting early doesn't count.
+			if _inCareer():
+				Global.tournament._gamePlayed(score)
 			
 			if Global.final:
 				# The final ends in the trophy ceremony and then the menu, never back at the New UCL

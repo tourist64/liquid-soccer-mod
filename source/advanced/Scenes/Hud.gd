@@ -507,8 +507,11 @@ func _on_exit_pressed():
 		var _foo = get_tree().change_scene("res://Scenes/Menu.tscn")
 	else:
 		
-		Global.tournament._gamePlayed(game.score)
-		if Global.tType == 0:
+		if Global.tType != 7:
+			Global.tournament._gamePlayed(game.score)
+		if Global.tType == 7:
+			var _foo = get_tree().change_scene("res://Scenes/CareerViewer.tscn")
+		elif Global.tType == 0:
 			var _foo = get_tree().change_scene("res://Scenes/CupViewer.tscn")
 		elif Global.tType == 1:
 			var _foo = get_tree().change_scene("res://Scenes/LeagueViewer.tscn")

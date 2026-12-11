@@ -66,9 +66,37 @@ func setButtons():
 	
 	$TextureRect / HelpButton.text = "?"
 	$TextureRect / PracticeButton.text = Global.ll.menus[6]
+	_addCareerButton()
 	
 	
 	
+# The career button sits bottom left, built here so the menu scene is unchanged.
+func _addCareerButton():
+	if $TextureRect.has_node("CareerButton"):
+		return
+	var like = $TextureRect / MultiplayerButton
+	var b = like.duplicate(0)
+	b.name = "CareerButton"
+	b.text = "Career"
+	b.anchor_left = 0.04
+	b.anchor_right = 0.27
+	b.anchor_top = 0.855
+	b.anchor_bottom = 0.975
+	for m in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		b.set(m, 0.0)
+	b.focus_neighbour_right = NodePath("../TextureButton")
+	$TextureRect.add_child(b)
+	$TextureRect.move_child(b, $TextureRect / Transition.get_index())
+	var _c = b.connect("pressed", self, "_on_CareerButton_pressed")
+
+func _on_CareerButton_pressed():
+	Global.isPenalties = false
+	Global.tournament = null
+	Global.doShootout = false
+	trans._wipeOff()
+	yield(trans.tween, "tween_completed")
+	var _foo = get_tree().change_scene("res://Scenes/CareerViewer.tscn")
+
 func setStats():
 	$TextureRect / Stats.text = "Your Stats: "
 	$TextureRect / Stats.text += " Played: " + str(Global.stats.stats_dict.games_played)

@@ -160,6 +160,16 @@ const SHARP_KEEPER_RATING = 8.5
 const ELITE_KEEPER_RATING = 11.5
 const ELITE_FINGER_REACH = 9.0
 const LONG_KEEPERS = ["T Courtois"]
+# A taller (or shorter) model; only players with a "height" entry differ from 1.
+func _setHeight(p, h):
+	var mesh = p.get_node_or_null("PlayerMesh")
+	if mesh == null:
+		return
+	if not mesh.has_meta("baseScale"):
+		mesh.set_meta("baseScale", mesh.scale)
+	var wide = 1.0 + (h - 1.0) * 0.4
+	mesh.scale = mesh.get_meta("baseScale") * Vector3(wide, h, wide)
+
 func setPlayerParams( var p, var i):
 	# Remember which squad entry this player came from (subs reorder the players array).
 	p.set_meta("squadSlot", i)
@@ -224,6 +234,7 @@ func setPlayerParams( var p, var i):
 		p.myHeadArea.scale = Vector3.ONE * reach * hitbox
 	if p.has_node("BallCollider/CollisionShape"):
 		p.get_node("BallCollider/CollisionShape").scale = Vector3.ONE * hitbox
+	_setHeight(p, pp.get("height", 1.0))
 	p.set("pLongShot", pp.get("longShot", 0.0))
 	p.set("pPressRes", pp.get("pressRes", 0.0))
 	p.set("pBallWin", pp.get("ballWin", 0.0))
