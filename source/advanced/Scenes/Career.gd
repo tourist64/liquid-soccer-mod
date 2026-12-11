@@ -36,6 +36,8 @@ const TITLES = [[0, "Rookie"], [1100, "Rising Star"], [1250, "Established"], [14
 # Every second or third match is a big game against a giant.
 const BIG_RATING = 89           # clubs rated this high count as giants
 const SIM_BOOST = 4.0           # how much your management helps a simulated result
+const SIM_PER_WIN = 0.5         # and every match you've won adds this much on top
+const SIM_WIN_CAP = 12.0        # up to this
 
 # --- Jobs ------------------------------------------------------------------------------------
 const FIRST_OFFER_AFTER = 3     # matches before anyone comes calling
@@ -163,9 +165,13 @@ func buildTeam():
 func startMatch():
 	pending = true
 
-# Skip playing: the result comes from the two clubs' strength, with a nudge for your management.
+# The more you've won, the better your side does when you simulate.
+func simBoost():
+	return SIM_BOOST + min(data["wins"] * SIM_PER_WIN, SIM_WIN_CAP)
+
+# Skip playing: the result comes from the two clubs' strength, with a boost for your management.
 func simulate():
-	var gap = clubRating(data["club"]) + SIM_BOOST - clubRating(data["opponent"])
+	var gap = clubRating(data["club"]) + simBoost() - clubRating(data["opponent"])
 	var mine = _poisson(clamp(UCL.BASE_GOALS * exp(UCL.GAP_FACTOR * gap), 0.25, 4.5))
 	var theirs = _poisson(clamp(UCL.BASE_GOALS * exp(- UCL.GAP_FACTOR * gap), 0.25, 4.5))
 	startMatch()
