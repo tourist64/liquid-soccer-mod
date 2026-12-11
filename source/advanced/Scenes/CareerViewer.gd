@@ -130,7 +130,7 @@ func _careerTab():
 	_rect(page, Vector2(22, 112), Vector2(480, 386), PANEL)
 	_label(page, str(d["elo"]), Vector2(40, 124), Vector2(200, 70), fHuge, GOLD)
 	_label(page, d["name"], Vector2(240, 132), Vector2(250, 30), fBig, WHITE)
-	_label(page, "Manager  -  " + d["club"], Vector2(240, 164), Vector2(250, 24), fMed, DIM)
+	_label(page, "Out of work" if d.get("sacked", false) else "Manager  -  " + d["club"], Vector2(240, 164), Vector2(250, 24), fMed, DIM)
 	_label(page, "MANAGER RATING", Vector2(40, 192), Vector2(200, 20), fSmall, DIM)
 	_label(page, career.title(), Vector2(40, 228), Vector2(440, 30), fBig, GOLD)
 	var up = career.nextTitle()
@@ -153,6 +153,12 @@ func _careerTab():
 	_label(page, "Clubs: " + PoolStringArray(d["clubs"]).join(" > "), Vector2(40, 448), Vector2(450, 24), fSmall, DIM)
 
 	_rect(page, Vector2(522, 112), Vector2(487, 220), PANEL)
+	if d.get("sacked", false):
+		_label(page, "YOU'VE BEEN SACKED", Vector2(522, 136), Vector2(487, 30), fBig, RED, Label.ALIGN_CENTER)
+		_label(page, "Take a new job to carry on.", Vector2(532, 182), Vector2(467, 24), fMed, WHITE, Label.ALIGN_CENTER)
+		_button(page, "see offers", Vector2(645, 240), Vector2(240, 62), "_setTab", [1], fBig).grab_focus()
+		_newsPanel()
+		return
 	var big = d.get("big", false)
 	_label(page, "BIG GAME" if big else "NEXT MATCH", Vector2(522, 122), Vector2(487, 28), fBig if big else fMed, GOLD if big else DIM, Label.ALIGN_CENTER)
 	_label(page, d["club"] + "  v  " + d["opponent"], Vector2(532, 156), Vector2(467, 32), fBig, WHITE, Label.ALIGN_CENTER)
@@ -162,10 +168,13 @@ func _careerTab():
 	var b = _button(page, "play match", Vector2(550, 240), Vector2(240, 62), "_play", [], fBig)
 	b.grab_focus()
 	_button(page, "simulate", Vector2(810, 240), Vector2(170, 62), "_simulate", [], fMed)
+	_newsPanel()
 
+func _newsPanel():
 	_rect(page, Vector2(522, 346), Vector2(487, 152), PANEL)
-	var news = _label(page, d["news"], Vector2(540, 360), Vector2(450, 124), fMed, GOLD)
+	var news = _label(page, career.data["news"], Vector2(540, 360), Vector2(450, 124), fMed, GOLD)
 	news.autowrap = true
+	news.rect_size = Vector2(450, 124)
 	_button(page, "sure? erase" if confirmNew else "new career", Vector2(809, 510), Vector2(200, 50), "_newCareer", [], fMed)
 
 func _newCareer():
@@ -192,7 +201,10 @@ func _offersTab():
 		_offerRow(y, surprise["club"], "SURPRISE JOB:  " + surprise["club"], surprise["why"] + " Gone after your next match.", GOLD)
 		y += 96
 	for club in offers:
-		_offerRow(y, club, club, "want you as their manager   -   club rating %d (yours: %d)" % [career.clubRating(club), career.clubRating(career.data["club"])], WHITE)
+		var line = "want you as their manager   -   club rating %d (yours: %d)" % [career.clubRating(club), career.clubRating(career.data["club"])]
+		if career.data.get("sacked", false):
+			line = "will give you another chance   -   club rating %d" % career.clubRating(club)
+		_offerRow(y, club, club, line, WHITE)
 		y += 96
 
 func _offerRow(y, club, heading, line, col):
@@ -200,7 +212,8 @@ func _offerRow(y, club, heading, line, col):
 	_label(page, heading, Vector2(44, y + 12), Vector2(580, 32), fBig, col)
 	_label(page, line, Vector2(44, y + 52), Vector2(590, 26), fSmall, DIM)
 	_button(page, "sign", Vector2(650, y + 16), Vector2(160, 56), "_accept", [club], fBig)
-	_button(page, "turn down", Vector2(826, y + 16), Vector2(160, 56), "_reject", [club], fMed)
+	if not career.data.get("sacked", false):
+		_button(page, "turn down", Vector2(826, y + 16), Vector2(160, 56), "_reject", [club], fMed)
 
 func _accept(club):
 	career.accept(club)
@@ -292,7 +305,7 @@ func _setTab(i):
 	_show()
 
 func _play():
-	if busy:
+	if busy or career.data.get("sacked", false):
 		return
 	busy = true
 	Global.tType = 7

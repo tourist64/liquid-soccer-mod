@@ -43,6 +43,14 @@ const SIM_PER_GOAL = 0.1        # and every goal your side has scored adds this
 const BIG_GOAL_WORTH = 3        # a goal against a big team counts as this many
 const SIM_FORM_CAP = 12.0       # wins and goals together add up to this
 
+# --- The sack ----------------------------------------------------------------------------------
+# The board looks at what your last few matches did to your rating. Losing to giants costs
+# little, so it takes a real run of bad results.
+const FORM_MATCHES = 5
+const SACK_AFTER = 4            # matches at a club before they'll judge you
+const WARN_AT = -35
+const SACK_AT = -60
+
 # --- Jobs ------------------------------------------------------------------------------------
 const FIRST_OFFER_AFTER = 3     # matches before anyone comes calling
 const MAX_OFFERS = 3
@@ -76,7 +84,7 @@ var pending = false      # a career match is being played and hasn't been counte
 func create(managerName, club):
 	randomize()
 	data = {"name": managerName, "club": club, "elo": START_ELO, "best": START_ELO, "matches": 0, "wins": 0,
-		"draws": 0, "losses": 0, "scored": 0, "goalsFor": 0, "goalsAgainst": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
+		"draws": 0, "losses": 0, "scored": 0, "stint": 0, "sacked": false, "goalsFor": 0, "goalsAgainst": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
 		"clubs": [club], "opponent": "", "newOffers": 0, "bigIn": _bigGap(), "big": false,
 		"news": "You're the new manager of " + club + ". Time to make a name for yourself."}
 	_pickOpponent()
@@ -169,7 +177,7 @@ func buildTeam():
 	return td
 
 func startMatch():
-	pending = true
+	pending = not data.get("sacked", false)
 
 # The more you've won and scored, the better your side does when you simulate.
 func simBoost():
@@ -177,6 +185,8 @@ func simBoost():
 
 # Skip playing: the result comes from the two clubs' strength, with a boost for your management.
 func simulate():
+	if data.get("sacked", false):
+		return
 	var gap = clubRating(data["club"]) + simBoost() - clubRating(data["opponent"])
 	var mine = _poisson(clamp(UCL.BASE_GOALS * exp(UCL.GAP_FACTOR * gap), 0.25, 4.5))
 	var theirs = _poisson(clamp(UCL.BASE_GOALS * exp(- UCL.GAP_FACTOR * gap), 0.25, 4.5))
@@ -205,6 +215,7 @@ func _gamePlayed(score, simulated = false):
 	data["elo"] = int(max(data["elo"] + change, MIN_ELO))
 	data["best"] = int(max(data.get("best", START_ELO), data["elo"]))
 	data["matches"] += 1
+	data["stint"] = data.get("stint", 0) + 1
 	data["goalsFor"] += mine
 	data["goalsAgainst"] += theirs
 	data["scored"] += mine * (BIG_GOAL_WORTH if big else 1)
@@ -224,16 +235,52 @@ func _gamePlayed(score, simulated = false):
 		news += " You're now %s!" % title()
 	# A surprise job is only on the table until your next match.
 	data["surprise"] = {}
-	if _makeOffers(change):
-		news += " You have a new offer."
-	if _makeSurprise():
-		news += " A SURPRISE job has come in!"
+	if data["stint"] >= SACK_AFTER and change < 0 and recentForm() <= SACK_AT:
+		_sack()
+		news += " %s have SACKED you. Other clubs have been in touch." % data["club"]
+	else:
+		if data["stint"] >= SACK_AFTER - 1 and recentForm() <= WARN_AT:
+			news += " WARNING: the board is losing patience."
+		if _makeOffers(change):
+			news += " You have a new offer."
+		if _makeSurprise():
+			news += " A SURPRISE job has come in!"
 	data["news"] = news
 	if big:
 		data["lastGiant"] = data["opponent"]
 	data["bigIn"] = _bigGap() if big else data.get("bigIn", 2) - 1
 	_pickOpponent()
 	saveState()
+
+# --- The sack ----------------------------------------------------------------------------------
+
+# Rating won or lost over your last few matches in this job.
+func recentForm():
+	var total = 0
+	for i in range(int(min(min(data.get("stint", 0), FORM_MATCHES), data["history"].size()))):
+		total += data["history"][i].get("change", 0)
+	return total
+
+# Out of work: three clubs no bigger than the one that let you go want you. At the very bottom
+# it's the three smallest others.
+func _sack():
+	data["sacked"] = true
+	var mine = clubRating(data["club"])
+	var others = UCL.RATINGS.keys()
+	others.erase(data["club"])
+	others.sort_custom(self, "_byRating")
+	var pool = []
+	for c in others:
+		if UCL.RATINGS[c] <= mine:
+			pool.append(c)
+	if pool.size() < 3:
+		pool = others.slice(others.size() - 3, others.size() - 1)
+	# Pick from the best of what's left, so it isn't always a drop to the bottom.
+	pool = pool.slice(0, int(min(pool.size(), 6)) - 1)
+	pool.shuffle()
+	data["offers"] = pool.slice(0, MAX_OFFERS - 1)
+	data["newOffers"] = data["offers"].size()
+	data["turnedDown"] = []
 
 # --- Jobs --------------------------------------------------------------------------------------
 
@@ -311,6 +358,8 @@ func accept(club):
 		return
 	data["club"] = club
 	data["clubs"].append(club)
+	data["stint"] = 0
+	data["sacked"] = false
 	data["elo"] += bonus
 	data["best"] = int(max(data.get("best", START_ELO), data["elo"]))
 	data["offers"] = []
@@ -324,6 +373,9 @@ func accept(club):
 	saveState()
 
 func reject(club):
+	# Out of work you have to take one of them.
+	if data.get("sacked", false):
+		return
 	if data.get("surprise", {}).get("club", "") == club:
 		data["surprise"] = {}
 	else:
