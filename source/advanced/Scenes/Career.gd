@@ -76,7 +76,7 @@ var pending = false      # a career match is being played and hasn't been counte
 func create(managerName, club):
 	randomize()
 	data = {"name": managerName, "club": club, "elo": START_ELO, "best": START_ELO, "matches": 0, "wins": 0,
-		"draws": 0, "losses": 0, "scored": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
+		"draws": 0, "losses": 0, "scored": 0, "goalsFor": 0, "goalsAgainst": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
 		"clubs": [club], "opponent": "", "newOffers": 0, "bigIn": _bigGap(), "big": false,
 		"news": "You're the new manager of " + club + ". Time to make a name for yourself."}
 	_pickOpponent()
@@ -205,6 +205,8 @@ func _gamePlayed(score, simulated = false):
 	data["elo"] = int(max(data["elo"] + change, MIN_ELO))
 	data["best"] = int(max(data.get("best", START_ELO), data["elo"]))
 	data["matches"] += 1
+	data["goalsFor"] += mine
+	data["goalsAgainst"] += theirs
 	data["scored"] += mine * (BIG_GOAL_WORTH if big else 1)
 	if mine > theirs:
 		data["wins"] += 1
@@ -387,6 +389,12 @@ func loadState():
 		return false
 	data = d
 	# Saves from before goals were counted: add them up from the match list.
+	if not data.has("goalsFor"):
+		data["goalsFor"] = 0
+		data["goalsAgainst"] = 0
+		for m in data.get("history", []):
+			data["goalsFor"] += int(m["us"])
+			data["goalsAgainst"] += int(m["them"])
 	if not data.has("scored"):
 		data["scored"] = 0
 		for m in data.get("history", []):

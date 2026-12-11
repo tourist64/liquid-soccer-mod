@@ -147,8 +147,10 @@ func _careerTab():
 		_rect(page, Vector2(40, 268), Vector2(420 * done, 14), BAR)
 		_label(page, "%d more for %s" % [up[0] - d["elo"], up[1]], Vector2(40, 288), Vector2(440, 22), fMed, DIM)
 	_label(page, "Played %d    Won %d    Drew %d    Lost %d" % [d["matches"], d["wins"], d["draws"], d["losses"]], Vector2(40, 346), Vector2(440, 24), fMed, WHITE)
-	_label(page, "Best rating: %d" % d.get("best", d["elo"]), Vector2(40, 380), Vector2(440, 24), fMed, WHITE)
-	_label(page, "Clubs: " + PoolStringArray(d["clubs"]).join(" > "), Vector2(40, 414), Vector2(450, 24), fSmall, DIM)
+	var diff = d["goalsFor"] - d["goalsAgainst"]
+	_label(page, "Goals scored %d    Conceded %d    Difference %s" % [d["goalsFor"], d["goalsAgainst"], _signed(diff)], Vector2(40, 380), Vector2(450, 24), fMed, WHITE)
+	_label(page, "Best rating: %d" % d.get("best", d["elo"]), Vector2(40, 414), Vector2(440, 24), fMed, WHITE)
+	_label(page, "Clubs: " + PoolStringArray(d["clubs"]).join(" > "), Vector2(40, 448), Vector2(450, 24), fSmall, DIM)
 
 	_rect(page, Vector2(522, 112), Vector2(487, 220), PANEL)
 	var big = d.get("big", false)
