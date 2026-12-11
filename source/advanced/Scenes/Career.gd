@@ -37,6 +37,8 @@ const TITLES = [[0, "Rookie"], [1100, "Rising Star"], [1250, "Established"], [14
 # --- Matches ---------------------------------------------------------------------------------
 # Every second or third match is a big game against a giant.
 const BIG_RATING = 89           # clubs rated this high count as giants
+const ANY_OPPONENT = 0.6        # share of other matches against any club, whatever its size
+const UNDERDOG_GAP = 12         # facing a club this much better than yours is a big game too
 const SIM_BOOST = 4.0           # how much your management helps a simulated result
 # Simulations also go by the team's form: its last few matches since you took over.
 const SIM_WIN = 2.4             # what each of those results adds
@@ -144,30 +146,33 @@ func eloChange(mine, theirs):
 func _bigGap():
 	return 2 + randi() % 2
 
-# Opponents are clubs about as good as yours, so the matches get harder as you move up. Big
-# games are against one of the giants.
+# Every second or third match is against a giant. The rest can be anyone below that, big or
+# small, whatever size your club is: sometimes a side at your level, more often any of them.
 func _pickOpponent():
-	data["big"] = data.get("bigIn", 2) <= 1
-	if data["big"]:
-		var giants = []
-		for c in UCL.RATINGS:
-			if c != data["club"] and c != data["opponent"] and c != data.get("lastGiant", "") and UCL.RATINGS[c] >= BIG_RATING:
-				giants.append(c)
-		data["opponent"] = giants[randi() % giants.size()]
-		return
 	var mine = clubRating(data["club"])
-	var pool = []
-	var reach = 5
-	while pool.size() < 4:
-		pool = []
-		for c in UCL.RATINGS:
-			if c != data["club"] and abs(UCL.RATINGS[c] - mine) <= reach:
-				pool.append(c)
-		reach += 2
 	var last = data["opponent"]
-	if pool.has(last):
-		pool.erase(last)
+	var scheduled = data.get("bigIn", 2) <= 1
+	var pool = []
+	if scheduled:
+		for c in UCL.RATINGS:
+			if c != data["club"] and c != last and c != data.get("lastGiant", "") and UCL.RATINGS[c] >= BIG_RATING:
+				pool.append(c)
+	else:
+		for c in UCL.RATINGS:
+			if c != data["club"] and c != last and UCL.RATINGS[c] < BIG_RATING:
+				pool.append(c)
+		if randf() >= ANY_OPPONENT:
+			var level = []
+			var reach = 5
+			while level.size() < 4:
+				level = []
+				for c in pool:
+					if abs(UCL.RATINGS[c] - mine) <= reach:
+						level.append(c)
+				reach += 2
+			pool = level
 	data["opponent"] = pool[randi() % pool.size()]
+	data["big"] = scheduled or clubRating(data["opponent"]) - mine >= UNDERDOG_GAP
 
 # Your club for this match: only a copy, the club file is never changed.
 func buildTeam():
