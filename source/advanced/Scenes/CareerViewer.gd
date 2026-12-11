@@ -1,6 +1,6 @@
 extends Control
 
-# Career screen: create your striker, then My Player / Offers / Matches tabs.
+# Career screen: create your striker, then My Player / Offers / Matches / Squads tabs.
 # Everything is built in code on top of the shared UI theme, like the New UCL screen.
 
 const Career = preload("res://Scenes/Career.gd")
@@ -20,6 +20,7 @@ var busy = false
 var nameBox = null
 var typedName = "A Striker"
 var confirmNew = false
+var squadClub = ""
 var fTitle
 var fHuge
 var fBig
@@ -59,8 +60,8 @@ func _show():
 		career.seenOffers()
 	var offers = career.data["offers"].size()
 	var fresh = career.data["newOffers"]
-	var labels = ["my player", "offers" + (" (%d)" % offers if offers > 0 else "") + (" NEW" if fresh > 0 else ""), "matches"]
-	for i in range(3):
+	var labels = ["my player", "offers" + (" (%d)" % offers if offers > 0 else "") + (" NEW" if fresh > 0 else ""), "matches", "squads"]
+	for i in range(4):
 		var b = _button(page, labels[i], Vector2(22 + i * 200, 60), Vector2(190, 40), "_setTab", [i], fMed)
 		if i == tab:
 			b.modulate = GOLD
@@ -68,8 +69,10 @@ func _show():
 		_playerTab()
 	elif tab == 1:
 		_offersTab()
-	else:
+	elif tab == 2:
 		_matchesTab()
+	else:
+		_squadTab()
 	_button(page, "menu", Vector2(22, 510), Vector2(150, 50), "_menu", [], fBig)
 
 # --- New career --------------------------------------------------------------------------------
@@ -135,19 +138,25 @@ func _playerTab():
 		_rect(page, Vector2(176, y + 6), Vector2(220, 12), BAR_BACK)
 		_rect(page, Vector2(176, y + 6), Vector2(220 * v / 99.0, 12), BAR)
 		_label(page, str(v), Vector2(406, y), Vector2(36, 24), fMed, WHITE)
-		var up = d["gains"].get(k, 0.0) * 9.0
+		var gain = d["gains"].get(k, 0.0)
+		var up = Career.rateExact(k, d["stats"][k]) - Career.rateExact(k, d["stats"][k] - gain)
 		if up >= 0.05:
 			_label(page, "+%.1f" % up, Vector2(446, y), Vector2(50, 24), fSmall, BAR)
 		y += 33
 
 	_rect(page, Vector2(522, 112), Vector2(487, 190), PANEL)
-	_label(page, "NEXT MATCH", Vector2(522, 124), Vector2(487, 24), fMed, DIM, Label.ALIGN_CENTER)
+	var big = d.get("big", false)
+	_label(page, "BIG GAME" if big else "NEXT MATCH", Vector2(522, 122), Vector2(487, 28), fBig if big else fMed, GOLD if big else DIM, Label.ALIGN_CENTER)
 	_label(page, d["club"] + "  v  " + d["opponent"], Vector2(532, 156), Vector2(467, 32), fBig, WHITE, Label.ALIGN_CENTER)
-	var b = _button(page, "play match", Vector2(646, 214), Vector2(240, 64), "_play", [], fBig)
+	if big:
+		_label(page, "Improve faster: draw x1.5, win x2, plus x0.5 per goal (up to x4)", Vector2(532, 190), Vector2(467, 20), fSmall, GOLD, Label.ALIGN_CENTER)
+	var b = _button(page, "play match", Vector2(550, 212), Vector2(240, 62), "_play", [], fBig)
 	b.grab_focus()
+	_button(page, "simulate", Vector2(810, 212), Vector2(170, 62), "_simulate", [], fMed)
+	_label(page, "Simulating gives 80% of the improvement.", Vector2(532, 287), Vector2(467, 15), fSmall, DIM, Label.ALIGN_CENTER)
 
 	_rect(page, Vector2(522, 316), Vector2(487, 182), PANEL)
-	var news = _label(page, d["news"], Vector2(540, 326), Vector2(450, 56), fMed, GOLD)
+	var news = _label(page, d["news"], Vector2(540, 324), Vector2(450, 68), fMed, GOLD)
 	news.autowrap = true
 	_label(page, "Played %d    Won %d    Drew %d    Lost %d" % [d["matches"], d["wins"], d["draws"], d["losses"]], Vector2(540, 396), Vector2(450, 24), fMed, WHITE)
 	_label(page, "Career goals: %d" % d["goals"], Vector2(540, 426), Vector2(450, 24), fMed, WHITE)
@@ -203,14 +212,71 @@ func _matchesTab():
 		_rect(page, Vector2(22, y), Vector2(987, 27), PANEL)
 		var res = "W" if m["us"] > m["them"] else ("D" if m["us"] == m["them"] else "L")
 		_label(page, res, Vector2(36, y + 2), Vector2(30, 24), fMed, GOLD)
-		_label(page, "%s  %d - %d  %s" % [m["club"], m["us"], m["them"], m["vs"]], Vector2(80, y + 2), Vector2(640, 24), fMed, WHITE)
+		_label(page, "%s  %d - %d  %s" % [m["club"], m["us"], m["them"], m["vs"]], Vector2(80, y + 2), Vector2(470, 24), fMed, WHITE)
+		var tags = ("BIG GAME  " if m.get("big", false) else "") + ("simulated" if m.get("sim", false) else "")
+		_label(page, tags, Vector2(560, y + 2), Vector2(220, 24), fMed, GOLD if m.get("big", false) else DIM)
 		_label(page, "you scored %d" % m["goals"], Vector2(790, y + 2), Vector2(200, 24), fMed, DIM)
 
+# --- Squads ------------------------------------------------------------------------------------
+
+const COLUMNS = [["OVR", ""], ["PAC", "speed"], ["FIN", "shoot"], ["AGI", "agility"], ["TEC", "curl"], ["IQ", "smart"], ["WRK", "aggression"]]
+
+# Every player of one club, rated out of 99.
+func _squadTab():
+	var mine = career.data["club"]
+	var club = squadClub if squadClub != "" else mine
+	_button(page, "<", Vector2(22, 112), Vector2(60, 36), "_stepSquad", [-1], fBig)
+	_label(page, club, Vector2(90, 120), Vector2(300, 30), fBig, GOLD, Label.ALIGN_CENTER)
+	_button(page, ">", Vector2(398, 112), Vector2(60, 36), "_stepSquad", [1], fBig)
+	_button(page, "my club", Vector2(640, 112), Vector2(160, 36), "_pickSquad", [mine], fMed)
+	_button(page, "next opponent", Vector2(816, 112), Vector2(193, 36), "_pickSquad", [career.data["opponent"]], fMed)
+	for c in range(COLUMNS.size()):
+		_label(page, COLUMNS[c][0], Vector2(400 + c * 84, 161), Vector2(60, 17), fSmall, DIM, Label.ALIGN_CENTER)
+	var td = career.buildTeam() if club == mine else load(career.clubPath(club))
+	var me = career.strikerSlot(td) if club == mine else -1
+	var y = 180
+	for i in range(12):
+		var pp = td.get("player" + str(i))
+		if typeof(pp) != TYPE_DICTIONARY:
+			continue
+		var role = career.roleOf(td, i, pp)
+		var col = GOLD if i == me else WHITE
+		_rect(page, Vector2(22, y), Vector2(987, 24), PANEL)
+		_label(page, pp["name"] + ("  (you)" if i == me else ""), Vector2(36, y + 1), Vector2(250, 24), fMed, col)
+		_label(page, role + (" sub" if i > 7 else ""), Vector2(300, y + 1), Vector2(90, 24), fMed, DIM)
+		for c in range(COLUMNS.size()):
+			var key = COLUMNS[c][1]
+			var v = 0
+			if key == "":
+				v = career.overall() if i == me else career.ratingOf(pp, role)
+			else:
+				v = Career.rate(key, pp.get(key, 5.0))
+			_label(page, str(v), Vector2(400 + c * 84, y + 1), Vector2(60, 24), fMed, GOLD if key == "" else col, Label.ALIGN_CENTER)
+		y += 26
+
+func _stepSquad(by):
+	var clubs = Career.UCL.RATINGS.keys()
+	clubs.sort_custom(career, "_byRating")
+	var now = squadClub if squadClub != "" else career.data["club"]
+	squadClub = clubs[posmod(clubs.find(now) + by, clubs.size())]
+	_show()
+
+func _pickSquad(club):
+	squadClub = club
+	_show()
+
 # --- Buttons ---------------------------------------------------------------------------------
+
+func _simulate():
+	if busy:
+		return
+	career.simulate()
+	_show()
 
 func _setTab(i):
 	tab = i
 	confirmNew = false
+	squadClub = ""
 	_show()
 
 func _play():
