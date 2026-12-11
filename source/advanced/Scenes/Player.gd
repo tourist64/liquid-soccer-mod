@@ -504,7 +504,8 @@ func checkInput():
 		if (abs(mov.x) > 0 or abs(mov.y) > 0) and Global.gameOn and assist:
 		
 		
-			if not myTeam.posession and (Global.moveAssist == 2 or Input.is_action_pressed(cpass)):
+			# Your career player never gets full assist: you're only helped to the ball while holding pass.
+			if not myTeam.posession and ((Global.moveAssist == 2 and not careerLock) or Input.is_action_pressed(cpass)):
 					
 				var db = (Global.ballpos + Global.ballvel * 0.16) - translation
 				db = db.normalized()
@@ -711,10 +712,16 @@ func checkInput():
 # The AI has your player during stoppages, set pieces and while a slide or header plays out;
 # the rest of the time he is yours.
 func _keepLock():
-	var live = Global.gameOn and Global.game.state == Global.game.gameState.GAMEON and not AI.isSP and carded < 2
+	# Only while he's actually lining up a set piece; AI.isSP stays set long after one, which
+	# would leave him on autopilot.
+	var taking = AI.state == AI.pstate.KICKER or AI.state == AI.pstate.PENALTY
+	var live = Global.gameOn and Global.game.state == Global.game.gameState.GAMEON and not taking and carded < 2
+	if live:
+		myTeam._feedStar(get_process_delta_time())
 	if not live:
 		isAI = true
 	elif isAI and AI._moving() and AI.state != AI.pstate.PICKUP and AI.state != AI.pstate.HOLDING:
+		AI.isSP = false
 		_controlMe()
 	indicator.visible = carded < 2
 

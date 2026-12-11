@@ -599,6 +599,9 @@ func _findPass(pos, lookD, id):
 					res = diff
 					dl = score
 					best = dd
+	if _starOpen(id):
+		candidate = players[lockId]
+		res = candidate.translation + candidate.velocity * candidate.dSmart - Global.ballpos
 	if (candidate):
 		
 		passDir = res
@@ -2082,11 +2085,53 @@ func _lockPlayer(playerName):
 		if _nameOf(i) == playerName:
 			lockId = i
 			players[i].careerLock = true
+			# Half move assist, whatever the setting says.
+			players[i].assist = true
+			players[i].acomp = 0.0
 			players[i].indicator.visible = true
 			Game._setCurrentPlayer(teamID, i)
 			return
 
 const CALL_LOFT_FROM = 55.0
+const CALL_LOFT_MIN = 22.0      # closer than this there's no room to lift it
+const CALL_LANE_WIDTH = 7.0
+
+# Is an opponent standing in the way of a pass from `from` along `pd`?
+func _laneBlocked(from, pd):
+	var dir = Vector2(pd.x, pd.z)
+	var length = dir.length()
+	dir /= length
+	for i in range(0, Global.squad):
+		var o = opponent.players[i]
+		if o.carded > 1:
+			continue
+		var to = Vector2(o.translation.x - from.x, o.translation.z - from.z)
+		var along = to.dot(dir)
+		if along > 3.0 and along < length - 3.0 and abs(to.cross(dir)) < CALL_LANE_WIDTH:
+			return true
+	return false
+# Player career: the whole side plays for you. A team-mate holds the ball only this long (seconds)
+# before finding you, unless you're offside.
+const FEED_AFTER = 0.2
+const FEED_THROW_RANGE = 70.0
+var feedT = 0.0
+
+# Can your player be passed to by squad id fromId right now?
+func _starOpen(fromId):
+	if lockId < 0 or fromId == lockId:
+		return false
+	var me = players[lockId]
+	return me.carded < 2 and not _isOffsidePosition(me)
+
+func _feedStar(delta):
+	var h = pplayer
+	if not (posession and h != null and h.myID > 0 and h.AI._hasBall() and _starOpen(h.myID)):
+		feedT = 0.0
+		return
+	feedT += delta
+	if feedT >= FEED_AFTER:
+		feedT = 0.0
+		_callForPass(players[lockId])
 
 # You call for the ball: whoever on your side has it plays it to you.
 func _callForPass(me):
@@ -2101,9 +2146,9 @@ func _callForPass(me):
 	passto = me
 	me.AI._receivePass(holder.translation, pd, 0)
 	opponent.pressTarget(me, false)
-	# A long way off: lift it over the defenders instead of rolling it through them.
+	# A long way off, or a defender in the way: lift it over instead of rolling it through.
 	var dist = pd.length()
-	if dist > CALL_LOFT_FROM:
+	if dist > CALL_LOFT_FROM or (dist > CALL_LOFT_MIN and _laneBlocked(holder.ball.translation, pd)):
 		holder.ball._loftBall(holder.ball._loftVelocity(pd, clamp(dist / 70.0, 1.0, 1.8)), holder)
 	else:
 		holder.ball._passBall(pd * 1.5, holder)
@@ -2832,6 +2877,8 @@ func _activateThrow( var thrower):
 			cl = d2p2b[i]
 			clp = players[i]
 	
+	if clp and _starOpen(thrower.myID) and players[lockId].translation.distance_to(thrower.translation) < FEED_THROW_RANGE:
+		clp = players[lockId]
 	if clp:
 		if not AIteam:
 			clp._controlMe()
@@ -3178,6 +3225,11 @@ func _crossTarget(crosser, low = false, setPiece = false):
 	var specialist = setPiece and crosser == _setPieceSpecialist()
 	if specialist:
 		quality = max(quality, 0.99)
+	# Career: crosses are for you whenever you're in the box.
+	if _starOpen(crosser.myID):
+		var me = players[lockId]
+		if abs(me.translation.x - goal.x) < 53.0 * Global.ps and abs(me.translation.z) < 50.0 * Global.ps:
+			return me
 	if randf() > quality:
 		return null
 	var best = null
