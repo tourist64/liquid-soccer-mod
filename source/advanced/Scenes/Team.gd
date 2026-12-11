@@ -53,6 +53,10 @@ export var teamID: int
 var vptex = null
 var passto = null
 var AIteam = true
+# Player career: the AI runs the whole side except this one player, who you control (-1 = none).
+var lockId = -1
+# This side's last few players on the ball since the other side played it: who set a goal up.
+var touches = []
 
 var pp1 = Vector3.ZERO
 
@@ -2053,7 +2057,7 @@ func _onPosession(id):
 	posession = true
 	momentum = true
 	passto = null
-	
+	_touched(id)
 	
 	Game._setCurrentPlayer(teamID, id)
 	if ( not AIteam):
@@ -2065,6 +2069,62 @@ func _onPosession(id):
 	setAttack()
 	opponent._lostPosession(false)
 	
+# Is this the one player locked to you?
+func _isLocked(p):
+	return lockId >= 0 and p != null and p.myID == lockId
+
+# You play for this side, whether you run all of it or just your own player.
+func _isHumanSide():
+	return not AIteam or lockId >= 0
+
+func _lockPlayer(playerName):
+	for i in range(1, Global.squad):
+		if _nameOf(i) == playerName:
+			lockId = i
+			players[i].careerLock = true
+			players[i].indicator.visible = true
+			Game._setCurrentPlayer(teamID, i)
+			return
+
+const CALL_LOFT_FROM = 55.0
+
+# You call for the ball: whoever on your side has it plays it to you.
+func _callForPass(me):
+	var holder = pplayer
+	if not posession or holder == null or holder == me or holder.myID == 0 or not holder.AI._hasBall():
+		return false
+	var pd = me.translation + me.velocity * me.dSmart - holder.ball.translation
+	pd.y = 0
+	posession = false
+	passDir = pd
+	pplayer = me
+	passto = me
+	me.AI._receivePass(holder.translation, pd, 0)
+	opponent.pressTarget(me, false)
+	# A long way off: lift it over the defenders instead of rolling it through them.
+	var dist = pd.length()
+	if dist > CALL_LOFT_FROM:
+		holder.ball._loftBall(holder.ball._loftVelocity(pd, clamp(dist / 70.0, 1.0, 1.8)), holder)
+	else:
+		holder.ball._passBall(pd * 1.5, holder)
+	holder.AI._losePosession()
+	return true
+
+func _touched(id):
+	if opponent:
+		opponent.touches.clear()
+	if touches.empty() or touches[-1] != id:
+		touches.append(id)
+		if touches.size() > 3:
+			touches.pop_front()
+
+# The last team-mate on the ball before the scorer, or -1 for a solo goal.
+func _assistFor(scorerId):
+	for i in range(touches.size() - 1, -1, -1):
+		if touches[i] != scorerId:
+			return touches[i]
+	return -1
+
 func _switchPControl( var p):
 
 	if AIteam or p == null:
@@ -2579,7 +2639,7 @@ func _on_AITimer_timeout():
 	stateFunc[state].call_func()
 
 func _caughtBall():
-	
+	_touched(0)
 	for i in range(1, Global.squad):
 		players[i].AI._losePosession()
 	momentum = true

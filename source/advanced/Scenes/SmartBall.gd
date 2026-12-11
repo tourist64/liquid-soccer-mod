@@ -288,6 +288,13 @@ func _shootBall( var shootr, var direction, var curldirection):
 	
 # maxSpeed: through balls may be hit up to this hard to reach a far runner (0 = the normal cap).
 # The ball's own physics do the rest, so a harder ball simply rolls on further.
+# Remember who played it, for assists.
+func _noteTouch(passer):
+	if passer.get("myPlayer") != null:
+		passer = passer.myPlayer
+	if passer.get("myTeam") != null:
+		passer.myTeam._touched(passer.myID)
+
 func _passBall( var direction, var passer, var maxSpeed = 0.0):
 	# Keepers pass themselves as their AI node; the rest of the game expects the player.
 	if passer.get("myPlayer") != null:
@@ -295,6 +302,7 @@ func _passBall( var direction, var passer, var maxSpeed = 0.0):
 	if _callOffside(passer):
 		return
 	_recordOffside(passer, direction)
+	_noteTouch(passer)
 	
 	
 	
@@ -322,6 +330,7 @@ func _crossBall( var direction, var passer, var curld, var islow):
 	if _callOffside(passer):
 		return
 	_recordOffside(passer)
+	_noteTouch(passer)
 	cornerBall = abs(translation.x) > 130.0 * Global.ps and abs(translation.z) > 75.0 * Global.ps
 	
 	linear_velocity *= 0.25
@@ -389,6 +398,7 @@ func _loftBall( var flight, var passer):
 	if _callOffside(passer):
 		return
 	_recordOffside(passer)
+	_noteTouch(passer)
 	oob = false
 	linear_velocity = Vector3.ZERO
 	state = bstate.OPEN

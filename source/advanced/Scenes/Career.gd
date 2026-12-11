@@ -25,6 +25,8 @@ const GROWTH = {"shoot": [0.11, 0.05, 0.02], "speed": [0.04, 0.04, 0.015], "agil
 	"strength": [0.03, 0.02, 0.01], "aggression": [0.02, 0.03, 0.01]}
 # Scales all growth: lower makes the climb longer.
 const GROWTH_RATE = 0.65
+# An assist is worth this much of a goal.
+const ASSIST_SHARE = 0.5
 # More than this many goals in one match doesn't add any more.
 const GOALS_COUNTED = 4
 
@@ -51,6 +53,7 @@ const BIG_RATING = 89           # clubs rated this high count as giants
 const BIG_DRAW_MULT = 1.5
 const BIG_WIN_MULT = 2.0
 const BIG_GOAL_MULT = 0.5       # added for every goal you score
+const BIG_ASSIST_MULT = 0.25    # and for every assist
 const BIG_MAX_MULT = 4.0
 const SIM_BOOST = 4.0           # how much having you in the side helps a simulated result
 const SIM_GROWTH = 0.8          # simulated matches teach you a bit less than playing them
@@ -66,6 +69,7 @@ var knockoutStage = false
 
 var data = {}
 var matchGoals = 0
+var matchAssists = 0
 var pending = false      # a career match is being played and hasn't been counted yet
 
 # --- A new career ----------------------------------------------------------------------------
@@ -73,7 +77,7 @@ var pending = false      # a career match is being played and hasn't been counte
 func create(playerName, club):
 	randomize()
 	data = {"name": playerName, "club": club, "stats": START_STATS.duplicate(), "matches": 0, "wins": 0,
-		"draws": 0, "losses": 0, "goals": 0, "history": [], "offers": [], "turnedDown": [],
+		"draws": 0, "losses": 0, "goals": 0, "assists": 0, "history": [], "offers": [], "turnedDown": [],
 		"clubs": [club], "opponent": "", "gains": {}, "newOffers": 0, "news": "You've signed for " + club + ". Time to make a name for yourself.",
 		"bigIn": _bigGap(), "big": false}
 	_pickOpponent()
@@ -189,19 +193,22 @@ func buildTeam():
 
 func startMatch():
 	matchGoals = 0
+	matchAssists = 0
 	pending = true
 
-# Called by Game.gd for every goal.
-func _goalBy(p, team1Scored):
+# Called by Game.gd for every goal, with the name of whoever assisted it ("" for none).
+func _goalBy(p, team1Scored, assistName = ""):
 	if not pending or not team1Scored or p == null or p.myTeam.teamID != 1:
 		return
 	if p.myTeam._nameOf(p.myID) == data["name"]:
 		matchGoals += 1
+	elif assistName == data["name"]:
+		matchAssists += 1
 
 # How much a big game multiplies your improvement.
-func bigMultiplier(mine, theirs, goals):
+func bigMultiplier(mine, theirs, goals, assists = 0):
 	var m = BIG_WIN_MULT if mine > theirs else (BIG_DRAW_MULT if mine == theirs else 1.0)
-	return min(m + goals * BIG_GOAL_MULT, BIG_MAX_MULT)
+	return min(m + goals * BIG_GOAL_MULT + assists * BIG_ASSIST_MULT, BIG_MAX_MULT)
 
 # Skip playing: the result comes from the two clubs' strength (yours helped by how good you
 # are), and you get a share of your side's goals.
@@ -216,6 +223,8 @@ func simulate():
 	for _i in range(mine):
 		if randf() < share:
 			matchGoals += 1
+		elif randf() < 0.3:
+			matchAssists += 1
 	_gamePlayed(Vector2(mine, theirs), true)
 
 func _poisson(lam):
@@ -237,6 +246,7 @@ func _gamePlayed(score, simulated = false):
 	var won = mine > theirs
 	data["matches"] += 1
 	data["goals"] += matchGoals
+	data["assists"] = data.get("assists", 0) + matchAssists
 	if won:
 		data["wins"] += 1
 	elif mine == theirs:
@@ -245,20 +255,20 @@ func _gamePlayed(score, simulated = false):
 		data["losses"] += 1
 	var before = overall()
 	var big = data.get("big", false)
-	var mult = bigMultiplier(mine, theirs, matchGoals) if big else 1.0
-	_grow(matchGoals, won, mult * (SIM_GROWTH if simulated else 1.0))
+	var mult = bigMultiplier(mine, theirs, matchGoals, matchAssists) if big else 1.0
+	_grow(matchGoals + matchAssists * ASSIST_SHARE, won, mult * (SIM_GROWTH if simulated else 1.0))
 	var after = overall()
-	data["history"].push_front({"club": data["club"], "vs": data["opponent"], "us": mine, "them": theirs, "goals": matchGoals, "big": big, "sim": simulated})
+	data["history"].push_front({"club": data["club"], "vs": data["opponent"], "us": mine, "them": theirs, "goals": matchGoals, "assists": matchAssists, "big": big, "sim": simulated})
 	if data["history"].size() > 40:
 		data["history"].pop_back()
-	var news = "%d-%d against %s. You scored %d." % [mine, theirs, data["opponent"], matchGoals]
+	var news = "%d-%d against %s. Goals: %d, assists: %d." % [mine, theirs, data["opponent"], matchGoals, matchAssists]
 	if after > before:
 		news += " Overall up to %d!" % after
 	if before < WORLD_CLASS and after >= WORLD_CLASS:
 		news = "You're officially a WORLD CLASS striker!"
 	if big and mult > 1.0:
 		news = "BIG GAME bonus x%.1f! " % mult + news
-	var fresh = _makeOffers(won, matchGoals)
+	var fresh = _makeOffers(won, matchGoals + matchAssists)
 	if fresh > 0:
 		news += " You have a new offer."
 	data["news"] = news

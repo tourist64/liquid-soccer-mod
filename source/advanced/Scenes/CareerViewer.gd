@@ -149,7 +149,7 @@ func _playerTab():
 	_label(page, "BIG GAME" if big else "NEXT MATCH", Vector2(522, 122), Vector2(487, 28), fBig if big else fMed, GOLD if big else DIM, Label.ALIGN_CENTER)
 	_label(page, d["club"] + "  v  " + d["opponent"], Vector2(532, 156), Vector2(467, 32), fBig, WHITE, Label.ALIGN_CENTER)
 	if big:
-		_label(page, "Improve faster: draw x1.5, win x2, plus x0.5 per goal (up to x4)", Vector2(532, 190), Vector2(467, 20), fSmall, GOLD, Label.ALIGN_CENTER)
+		_label(page, "Draw x1.5, win x2, +x0.5 a goal, +x0.25 an assist (max x4)", Vector2(532, 190), Vector2(467, 20), fSmall, GOLD, Label.ALIGN_CENTER)
 	var b = _button(page, "play match", Vector2(550, 212), Vector2(240, 62), "_play", [], fBig)
 	b.grab_focus()
 	_button(page, "simulate", Vector2(810, 212), Vector2(170, 62), "_simulate", [], fMed)
@@ -159,7 +159,7 @@ func _playerTab():
 	var news = _label(page, d["news"], Vector2(540, 324), Vector2(450, 68), fMed, GOLD)
 	news.autowrap = true
 	_label(page, "Played %d    Won %d    Drew %d    Lost %d" % [d["matches"], d["wins"], d["draws"], d["losses"]], Vector2(540, 396), Vector2(450, 24), fMed, WHITE)
-	_label(page, "Career goals: %d" % d["goals"], Vector2(540, 426), Vector2(450, 24), fMed, WHITE)
+	_label(page, "Career goals: %d    Assists: %d" % [d["goals"], d.get("assists", 0)], Vector2(540, 426), Vector2(450, 24), fMed, WHITE)
 	_label(page, "Clubs: " + PoolStringArray(d["clubs"]).join(" > "), Vector2(540, 456), Vector2(450, 24), fSmall, DIM)
 	_button(page, "sure? erase" if confirmNew else "new career", Vector2(809, 510), Vector2(200, 50), "_newCareer", [], fMed)
 
@@ -179,7 +179,7 @@ func _offersTab():
 	var offers = career.data["offers"]
 	if offers.empty():
 		_label(page, "No offers yet.", Vector2(0, 200), Vector2(1031, 34), fBig, WHITE, Label.ALIGN_CENTER)
-		_label(page, "Win matches and score goals: the higher your rating, the bigger the clubs that call.", Vector2(0, 244), Vector2(1031, 26), fMed, DIM, Label.ALIGN_CENTER)
+		_label(page, "Win matches, score and assist: the higher your rating, the bigger the clubs that call.", Vector2(0, 244), Vector2(1031, 26), fMed, DIM, Label.ALIGN_CENTER)
 		return
 	var y = 120
 	for club in offers:
@@ -215,7 +215,7 @@ func _matchesTab():
 		_label(page, "%s  %d - %d  %s" % [m["club"], m["us"], m["them"], m["vs"]], Vector2(80, y + 2), Vector2(470, 24), fMed, WHITE)
 		var tags = ("BIG GAME  " if m.get("big", false) else "") + ("simulated" if m.get("sim", false) else "")
 		_label(page, tags, Vector2(560, y + 2), Vector2(220, 24), fMed, GOLD if m.get("big", false) else DIM)
-		_label(page, "you scored %d" % m["goals"], Vector2(790, y + 2), Vector2(200, 24), fMed, DIM)
+		_label(page, "goals %d   assists %d" % [m["goals"], m.get("assists", 0)], Vector2(790, y + 2), Vector2(200, 24), fMed, DIM)
 
 # --- Squads ------------------------------------------------------------------------------------
 
@@ -289,7 +289,8 @@ func _play():
 	Global.isT2Womens = false
 	Global.final = false
 	Global.doShootout = false
-	Global.p1human = true
+	# Your side is AI-run; Game then locks your controls to your own striker.
+	Global.p1human = false
 	Global.p2human = false
 	Global.setEightMode(true)
 	Global.team1 = career.clubPath(career.data["club"])

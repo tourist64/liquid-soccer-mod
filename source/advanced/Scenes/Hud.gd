@@ -427,11 +427,13 @@ func _showFullTime( var sc, var t1AI, var wonCup):
 func _hideFullTime():
 	hideDialog($DialogLarge)
 	
-func _showScorer( var t1s, var id):
+func _showScorer( var t1s, var id, var assist = -1):
 	var i = id
 	if not t1s:
 		i += 12
 	$goalscorer.text = Global.ll.ingame[6] + pnames[i]
+	if assist >= 0:
+		$goalscorer.text += "\nAssist: " + pnames[assist if t1s else assist + 12]
 	$goalscorer.visible = true
 func _hideScorer():
 	$goalscorer.visible = false

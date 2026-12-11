@@ -35,6 +35,8 @@ var pushforce = Vector3.ZERO
 var pushcooldown = 0.97
 var myHeadFix = Vector3( - 2.3, 2.3, - 2.3)
 var isAI = true
+# Player career: you control this player and nobody else (see Team._lockPlayer).
+var careerLock = false
 var canControl = true
 var canHead = false
 
@@ -237,7 +239,7 @@ func chipPass( var human):
 			var sw = 0
 			# Strong crossing sides (crossing above 0.5) whip in many more ground crosses.
 			var crossSide = not Global.elevenMode and myTeam.tdata.crossing > 0.5
-			if myTeam.AIteam:
+			if myTeam.AIteam and not careerLock:
 				sw = sign(velocity.x) * myTeam.playDir
 				if rand_range(0, 1) > (lerp(0.8, 0.45, clamp(myTeam.tdata.crossing, 0.0, 1.0)) if crossSide else 0.8):
 					lowshot = true
@@ -610,6 +612,8 @@ func checkInput():
 			if mov.length_squared() < 0.1:
 				mov = - transform.basis.z
 			AI._slide(true, mov)
+	elif careerLock and not AI._hasBall() and (Input.is_action_just_pressed(cpass) or Input.is_action_just_pressed(cthru)) and myTeam._callForPass(self):
+		pass
 	elif (Input.is_action_just_pressed(cpass)):
 		if (AI._hasBall()):
 			shooting = false
@@ -704,9 +708,19 @@ func checkInput():
 		elif Input.is_action_just_pressed(cthru):
 			AI._celebrateAnim(3)
 
+# The AI has your player during stoppages, set pieces and while a slide or header plays out;
+# the rest of the time he is yours.
+func _keepLock():
+	var live = Global.gameOn and Global.game.state == Global.game.gameState.GAMEON and not AI.isSP and carded < 2
+	if not live:
+		isAI = true
+	elif isAI and AI._moving() and AI.state != AI.pstate.PICKUP and AI.state != AI.pstate.HOLDING:
+		_controlMe()
+	indicator.visible = carded < 2
+
 func _controlMe():
 	
-	if (myTeam.AIteam):
+	if myTeam.AIteam and not careerLock:
 		return
 	canControl = false
 	isAI = false
@@ -714,7 +728,7 @@ func _controlMe():
 	
 func _loseControl():
 	isAI = true
-	indicator.visible = false
+	indicator.visible = careerLock
 	
 
 func _burst():
@@ -738,6 +752,9 @@ func _process(delta):
 		if aiFrame > pSmart:
 			aiFrame = 0.0
 		
+		
+		if careerLock:
+			_keepLock()
 		
 		if (isAI):
 			if aiFrame < 1.0:

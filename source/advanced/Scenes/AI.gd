@@ -2157,6 +2157,8 @@ func _on_DangerZone_body_entered(body):
 		return
 	if not myTeam.AIteam and myPlayer == myTeam.cplayer:
 		return
+	if myPlayer.get("careerLock") and not myPlayer.isAI:
+		return
 	
 	var p = Global.ballpos + Global.ballvel * 0.1
 	var pd = (p - myPlayer.translation).length_squared()
@@ -2303,7 +2305,7 @@ func _firstTimeShot():
 		myPlayer.ball._tapBall(sdir, myPlayer)
 		myTeam._shot(myPlayer.myID, sdir, Vector3.ZERO, 0)
 		return true
-	elif myTeam.AIteam:
+	elif myTeam.AIteam and not myTeam._isLocked(myPlayer):
 		
 		if _moving() and sign(myPlayer.transform.basis.z.x) != sign(myTeam.playDir):
 			var pz = abs(myPlayer.translation.z)
@@ -2317,7 +2319,7 @@ func _firstTimeShot():
 			return false
 	return false
 func _firstTimeClearance():
-	if myTeam.AIteam:
+	if myTeam.AIteam and not myTeam._isLocked(myPlayer):
 		
 		if _moving():
 			

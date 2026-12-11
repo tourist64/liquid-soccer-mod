@@ -10,6 +10,7 @@ var ball
 var team1
 var team2
 var score
+var lastAssist = -1      # squad id of whoever set up the latest goal, -1 for none
 var t1scorer = []
 var t2scorer = []
 var goalscorer
@@ -698,8 +699,10 @@ func _firstHalf():
 	team2.dGoal = $VPC / VP / GameGroup / Goal2 / RefPoint.get_global_transform().origin
 	
 	team2._initializeTeam(Global.p2human)
+	if _inCareer():
+		team1._lockPlayer(Global.tournament.data["name"])
 	var _fee = $VPC / VP / GameGroup / Goal / AreaScored.connect("body_entered", self, "_on_team2_scored")
-	if Global.p1human:
+	if Global.p1human or _inCareer():
 		setControls(1)
 		
 		
@@ -1104,7 +1107,7 @@ func Goal():
 	state = gameState.CELEBRATE
 	mainCam.set_target_node(goalscorer)
 	mainCam._setCelebrate()
-	hud._showScorer(team1Scored, goalscorer.myID)
+	hud._showScorer(team1Scored, goalscorer.myID, lastAssist)
 	if team1Scored:
 		t1scorer.append(goalscorer.myID)
 	else:
@@ -1620,8 +1623,15 @@ func goalScored():
 				goalscorer = ball.lastPlayer
 				gs = goalscorer
 	mainCam.shake = 10
+	lastAssist = -1
+	var scoring = team1 if team1Scored else team2
+	# Own goals have no assist.
+	if shottype != 7 and goalscorer.myTeam == scoring:
+		lastAssist = scoring._assistFor(goalscorer.myID)
+	team1.touches.clear()
+	team2.touches.clear()
 	if _inCareer():
-		Global.tournament._goalBy(goalscorer, team1Scored)
+		Global.tournament._goalBy(goalscorer, team1Scored, scoring._nameOf(lastAssist) if lastAssist >= 0 else "")
 	hud._checkGoal(ball, gs)
 	$Sounds / NetSounds.play()
 	$Sounds / GoalSounds.play()
@@ -2157,6 +2167,8 @@ func _foul( var _position, var victim, var offender):
 	gametimer.paused = true
 	
 	hud._foul()
+	team1.touches.clear()
+	team2.touches.clear()
 	fkteam = victim.teamID
 	
 	fkai = victim.AIteam
@@ -2290,7 +2302,7 @@ func _halfOver():
 				$Sounds / GoalSounds.play()
 				team1._fullTime(true)
 				team2._fullTime(false)
-				if not team1.AIteam:
+				if team1._isHumanSide():
 					Global.stats.stats_dict.wins += 1
 					Global.stats.stats_dict.goals_for += score.x
 					Global.stats.stats_dict.goals_against += score.y
@@ -2305,7 +2317,7 @@ func _halfOver():
 				$VPC / VP / GameGroup / Stadium._awayCelebrate()
 				team1._fullTime(false)
 				team2._fullTime(true)
-				if not team1.AIteam:
+				if team1._isHumanSide():
 					Global.stats.stats_dict.defeats += 1
 					Global.stats.stats_dict.goals_against += score.y
 					Global.stats.stats_dict.goals_for += score.x
@@ -2321,7 +2333,7 @@ func _halfOver():
 				
 				team1._fullTime(false)
 				team2._fullTime(false)
-				if not team1.AIteam:
+				if team1._isHumanSide():
 					Global.stats.stats_dict.goals_against += score.y
 					Global.stats.stats_dict.goals_for += score.x
 				else:
@@ -2351,12 +2363,12 @@ func _halfOver():
 						$Timers / Timer.wait_time = 4
 						$Timers / Timer.start()
 					else:
-						hud._showFullTime(score, team1.AIteam, false)
+						hud._showFullTime(score, not team1._isHumanSide(), false)
 			else:
 				var tg = false
 				if Global.tournament:
 					tg = true
-				hud._showFullTime(score, team1.AIteam, tg)
+				hud._showFullTime(score, not team1._isHumanSide(), tg)
 		
 		else:
 			_shootout()
