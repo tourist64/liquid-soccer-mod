@@ -155,6 +155,8 @@ func _careerTab():
 	_label(page, "BIG GAME" if big else "NEXT MATCH", Vector2(522, 122), Vector2(487, 28), fBig if big else fMed, GOLD if big else DIM, Label.ALIGN_CENTER)
 	_label(page, d["club"] + "  v  " + d["opponent"], Vector2(532, 156), Vector2(467, 32), fBig, WHITE, Label.ALIGN_CENTER)
 	_label(page, "Win %s      Draw %s      Lose %s" % [_signed(career.eloChange(1, 0)), _signed(career.eloChange(0, 0)), _signed(career.eloChange(0, 1))], Vector2(532, 196), Vector2(467, 24), fMed, GOLD if big else WHITE, Label.ALIGN_CENTER)
+	if big:
+		_label(page, "Every goal you score is worth +%d, even if you lose" % Career.BIG_GOAL_ELO, Vector2(532, 218), Vector2(467, 18), fSmall, DIM, Label.ALIGN_CENTER)
 	var b = _button(page, "play match", Vector2(550, 240), Vector2(240, 62), "_play", [], fBig)
 	b.grab_focus()
 	_button(page, "simulate", Vector2(810, 240), Vector2(170, 62), "_simulate", [], fMed)

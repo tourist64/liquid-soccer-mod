@@ -28,6 +28,8 @@ const BIG_LOSS_MOST = 10
 const SMALL_LOSS_MULT = 1.5
 const SMALL_LOSS_LEAST = 15     # losing an ordinary match always costs at least this
 const WIN_LEAST = 8
+const BIG_GOAL_ELO = 8          # extra for every goal against a big team, win or lose
+const BIG_GOALS_COUNTED = 5
 
 # [rating needed, title]
 const TITLES = [[0, "Rookie"], [1100, "Rising Star"], [1250, "Established"], [1400, "Elite"], [1500, "WORLD CLASS"]]
@@ -36,8 +38,10 @@ const TITLES = [[0, "Rookie"], [1100, "Rising Star"], [1250, "Established"], [14
 # Every second or third match is a big game against a giant.
 const BIG_RATING = 89           # clubs rated this high count as giants
 const SIM_BOOST = 4.0           # how much your management helps a simulated result
-const SIM_PER_WIN = 0.5         # and every match you've won adds this much on top
-const SIM_WIN_CAP = 12.0        # up to this
+const SIM_PER_WIN = 0.4         # every match you've won adds this much on top
+const SIM_PER_GOAL = 0.1        # and every goal your side has scored adds this
+const BIG_GOAL_WORTH = 3        # a goal against a big team counts as this many
+const SIM_FORM_CAP = 12.0       # wins and goals together add up to this
 
 # --- Jobs ------------------------------------------------------------------------------------
 const FIRST_OFFER_AFTER = 3     # matches before anyone comes calling
@@ -72,7 +76,7 @@ var pending = false      # a career match is being played and hasn't been counte
 func create(managerName, club):
 	randomize()
 	data = {"name": managerName, "club": club, "elo": START_ELO, "best": START_ELO, "matches": 0, "wins": 0,
-		"draws": 0, "losses": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
+		"draws": 0, "losses": 0, "scored": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
 		"clubs": [club], "opponent": "", "newOffers": 0, "bigIn": _bigGap(), "big": false,
 		"news": "You're the new manager of " + club + ". Time to make a name for yourself."}
 	_pickOpponent()
@@ -119,6 +123,8 @@ func eloChange(mine, theirs):
 		change = clamp(change * BIG_LOSS_MULT, - BIG_LOSS_MOST, - BIG_LOSS_LEAST)
 	else:
 		change = min(change * SMALL_LOSS_MULT, - SMALL_LOSS_LEAST)
+	if big:
+		change += min(mine, BIG_GOALS_COUNTED) * BIG_GOAL_ELO
 	return int(round(change))
 
 # --- The next match ----------------------------------------------------------------------------
@@ -165,9 +171,9 @@ func buildTeam():
 func startMatch():
 	pending = true
 
-# The more you've won, the better your side does when you simulate.
+# The more you've won and scored, the better your side does when you simulate.
 func simBoost():
-	return SIM_BOOST + min(data["wins"] * SIM_PER_WIN, SIM_WIN_CAP)
+	return SIM_BOOST + min(data["wins"] * SIM_PER_WIN + data["scored"] * SIM_PER_GOAL, SIM_FORM_CAP)
 
 # Skip playing: the result comes from the two clubs' strength, with a boost for your management.
 func simulate():
@@ -199,6 +205,7 @@ func _gamePlayed(score, simulated = false):
 	data["elo"] = int(max(data["elo"] + change, MIN_ELO))
 	data["best"] = int(max(data.get("best", START_ELO), data["elo"]))
 	data["matches"] += 1
+	data["scored"] += mine * (BIG_GOAL_WORTH if big else 1)
 	if mine > theirs:
 		data["wins"] += 1
 	elif mine == theirs:
@@ -379,6 +386,11 @@ func loadState():
 	if typeof(d) != TYPE_DICTIONARY or not d.has("club") or not UCL.RATINGS.has(d.get("club", "")):
 		return false
 	data = d
+	# Saves from before goals were counted: add them up from the match list.
+	if not data.has("scored"):
+		data["scored"] = 0
+		for m in data.get("history", []):
+			data["scored"] += int(m["us"]) * (BIG_GOAL_WORTH if m.get("big", false) else 1)
 	# A save from the old player career carries on as a manager at the same club.
 	if not data.has("elo"):
 		data["elo"] = START_ELO
