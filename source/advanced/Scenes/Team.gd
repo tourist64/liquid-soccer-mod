@@ -1368,10 +1368,10 @@ func _nameOf(pid):
 	return _playerName(p.get_meta("squadSlot") if p.has_meta("squadSlot") else pid)
 
 func _isStayUp(pid):
-	return pid > 0 and tdata.stayUp != "" and _nameOf(pid) == tdata.stayUp
+	return pid > 0 and tdata.stayUp != "" and _nameOf(pid) in tdata.stayUp.split(",")
 
 func _isOutlet(pid):
-	return pid > 0 and tdata.setPieceOutlet != "" and opponent.tdata.allUp != "" and _nameOf(pid) == tdata.setPieceOutlet
+	return pid > 0 and tdata.setPieceOutlet != "" and _nameOf(pid) == tdata.setPieceOutlet
 
 func _isLastMan(pid):
 	return pid > 0 and tdata.allUp != "" and _nameOf(pid) == tdata.allUp
@@ -1911,7 +1911,7 @@ func _getDefendFKPos(pid):
 	
 	var posid = pid + (zone - 1) * Global.squad
 	
-	if opponent.tdata.allUp != "" and tdata.setPieceOutlet != "" and Game.resetPos.x * sign(dGoal.x) > 0.0:
+	if tdata.setPieceOutlet != "" and Game.resetPos.x * sign(dGoal.x) > 0.0:
 		if _isOutlet(pid):
 			return _outletSpot()
 		if pid != 3 and pid != 4:

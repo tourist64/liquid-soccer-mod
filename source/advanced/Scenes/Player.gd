@@ -1207,6 +1207,9 @@ var lastContact = 0
 func _contactChallenge(holder):
 	if holder.get("AI") == null or not holder.AI._hasBall() or ball.player != holder or not ball._isTrapped():
 		return false
+	# A human on the ball keeps the original agility-based dribbling: bumping into him won't take it.
+	if not holder.isAI:
+		return false
 	if AI.state == AI.pstate.SLIDE or OS.get_ticks_msec() - lastContact < CONTACT_COOLDOWN:
 		return false
 	lastContact = OS.get_ticks_msec()
