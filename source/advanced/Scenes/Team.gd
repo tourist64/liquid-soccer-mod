@@ -2085,31 +2085,43 @@ func _lockPlayer(playerName):
 		if _nameOf(i) == playerName:
 			lockId = i
 			players[i].careerLock = true
-			# Half move assist, whatever the setting says.
-			players[i].assist = true
-			players[i].acomp = 0.0
+			# No move assist at all, whatever the setting says.
+			players[i].assist = false
 			players[i].indicator.visible = true
 			Game._setCurrentPlayer(teamID, i)
 			return
 
-const CALL_LOFT_FROM = 55.0
 const CALL_LOFT_MIN = 22.0      # closer than this there's no room to lift it
-const CALL_LANE_WIDTH = 7.0
 
-# Is an opponent standing in the way of a pass from `from` along `pd`?
-func _laneBlocked(from, pd):
-	var dir = Vector2(pd.x, pd.z)
-	var length = dir.length()
-	dir /= length
-	for i in range(0, Global.squad):
-		var o = opponent.players[i]
-		if o.carded > 1:
-			continue
-		var to = Vector2(o.translation.x - from.x, o.translation.z - from.z)
-		var along = to.dot(dir)
-		if along > 3.0 and along < length - 3.0 and abs(to.cross(dir)) < CALL_LANE_WIDTH:
-			return true
-	return false
+# A long ball for you to run on to: at your feet if you're standing, dropped short of you so it
+# bounces into your path if you're running.
+func _lobToStar(from):
+	var me = players[lockId]
+	var spot = from._lobLanding(me) if from.has_method("_lobLanding") else _safePassSpot(me.translation + me.velocity, me)
+	var pd = spot - ball.translation
+	pd.y = 0
+	var hang = me._loftFlightTime(pd.length())
+	ball._loftBall(ball._lobVelocity(pd, hang), from)
+	# Flies like the big-pitch lobs: it clears defenders and lands where it was aimed.
+	ball.passGuard = true
+	ball.loftFlight = true
+	ball.lobbed = true
+
+# The keeper launches it straight to you. False if you're not open (he distributes as usual).
+func _keeperLob(keeper):
+	if not _starOpen(0):
+		return false
+	var me = players[lockId]
+	passto = me
+	pplayer = me
+	passDir = me.translation - ball.translation
+	me.AI._receivePass(ball.translation, passDir, 0)
+	_lobToStar(keeper)
+	opponent.pressTarget(me, true)
+	posession = false
+	momentum = true
+	opponent.momentum = false
+	return true
 # Player career: the whole side plays for you. A team-mate holds the ball only this long (seconds)
 # before finding you, unless you're offside.
 const FEED_AFTER = 0.2
@@ -2140,16 +2152,16 @@ func _callForPass(me):
 		return false
 	var pd = me.translation + me.velocity * me.dSmart - holder.ball.translation
 	pd.y = 0
+	var dist = pd.length()
 	posession = false
 	passDir = pd
 	pplayer = me
 	passto = me
 	me.AI._receivePass(holder.translation, pd, 0)
 	opponent.pressTarget(me, false)
-	# A long way off, or a defender in the way: lift it over instead of rolling it through.
-	var dist = pd.length()
-	if dist > CALL_LOFT_FROM or (dist > CALL_LOFT_MIN and _laneBlocked(holder.ball.translation, pd)):
-		holder.ball._loftBall(holder.ball._loftVelocity(pd, clamp(dist / 70.0, 1.0, 1.8)), holder)
+	# Kick and run: anything but a short one goes long, over the top.
+	if dist > CALL_LOFT_MIN:
+		_lobToStar(holder)
 	else:
 		holder.ball._passBall(pd * 1.5, holder)
 	holder.AI._losePosession()

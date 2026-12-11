@@ -385,6 +385,8 @@ func _openShortOption():
 	return best
 
 func _shortPass(mate):
+	if _launchToStar():
+		return
 	var d = (mate.translation + mate.velocity * 0.3) - Global.ballpos
 	d.y = 0
 	myTeam._passTo(mate)
@@ -516,8 +518,16 @@ func pressState():
 	if _close > 20:
 		
 		myTeam.setDefend()
+func _launchToStar():
+	if not myTeam._starOpen(0):
+		return false
+	myPlayer.canControl = false
+	myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 0
+	return myTeam._keeperLob(myPlayer)
+
 func tryPass( var isThrow):
-	
+	if not isThrow and _launchToStar():
+		return
 	
 	
 	
@@ -545,7 +555,8 @@ func _goesLong():
 	return myPlayer.has_meta("longKeeper") and myPlayer.get_meta("longKeeper")
 
 func tryLongPass():
-	
+	if _launchToStar():
+		return
 	
 	myTeam._findLongPass(pos, myPlayer.transform.basis.z, myPlayer.myID)
 	

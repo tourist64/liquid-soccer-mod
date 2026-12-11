@@ -504,8 +504,7 @@ func checkInput():
 		if (abs(mov.x) > 0 or abs(mov.y) > 0) and Global.gameOn and assist:
 		
 		
-			# Your career player never gets full assist: you're only helped to the ball while holding pass.
-			if not myTeam.posession and ((Global.moveAssist == 2 and not careerLock) or Input.is_action_pressed(cpass)):
+			if not myTeam.posession and (Global.moveAssist == 2 or Input.is_action_pressed(cpass)):
 					
 				var db = (Global.ballpos + Global.ballvel * 0.16) - translation
 				db = db.normalized()
@@ -649,7 +648,7 @@ func checkInput():
 			
 			AI._losePosession()
 				
-	elif (Input.is_action_pressed(cpass)):
+	elif Input.is_action_pressed(cpass) and not careerLock:
 		if ( not AI._hasBall()):
 			var vm = ball.translation - translation
 			mov.x = vm.x

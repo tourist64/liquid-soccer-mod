@@ -7,6 +7,8 @@ extends Node
 
 const UCL = preload("res://Scenes/UCL.gd")
 const TEAM_DIR = "res://Teams/6/"
+# Your team-mates read the game at least this well, however small the club.
+const MATE_SMART = 10.0
 const SAVE_FILE = "user://career.save"
 const START_CLUBS = ["Slovan Bratislava", "Sabah", "Viking", "LASK"]
 
@@ -188,7 +190,15 @@ func playerDict():
 # never changed.
 func buildTeam():
 	var td = load(clubPath(data["club"])).duplicate()
+	for i in range(12):
+		var pp = td.get("player" + str(i))
+		if typeof(pp) == TYPE_DICTIONARY:
+			var sharp = pp.duplicate()
+			sharp["smart"] = max(float(sharp.get("smart", 5.0)), MATE_SMART)
+			td.set("player" + str(i), sharp)
 	td.set("player" + str(strikerSlot(td)), playerDict())
+	# The side plays kick and run around you: break fast like Madrid.
+	td.counter = max(td.counter, 2.0)
 	return td
 
 func startMatch():
