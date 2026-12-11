@@ -699,10 +699,8 @@ func _firstHalf():
 	team2.dGoal = $VPC / VP / GameGroup / Goal2 / RefPoint.get_global_transform().origin
 	
 	team2._initializeTeam(Global.p2human)
-	if _inCareer() and Global.tournament.PLAYER_LOCK:
-		team1._lockPlayer(Global.tournament.data["name"])
 	var _fee = $VPC / VP / GameGroup / Goal / AreaScored.connect("body_entered", self, "_on_team2_scored")
-	if Global.p1human or _inCareer():
+	if Global.p1human:
 		setControls(1)
 		
 		
@@ -1630,8 +1628,6 @@ func goalScored():
 		lastAssist = scoring._assistFor(goalscorer.myID)
 	team1.touches.clear()
 	team2.touches.clear()
-	if _inCareer():
-		Global.tournament._goalBy(goalscorer, team1Scored, scoring._nameOf(lastAssist) if lastAssist >= 0 else "")
 	hud._checkGoal(ball, gs)
 	$Sounds / NetSounds.play()
 	$Sounds / GoalSounds.play()
