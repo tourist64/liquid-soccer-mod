@@ -1,6 +1,6 @@
 extends Control
 
-# Manager career screen: set up, then My Career / Offers / Matches / Squads tabs.
+# Manager career screen: set up, then My Career / Offers / Matches / Squads / Champions League tabs.
 # Everything is built in code on top of the shared UI theme, like the New UCL screen.
 
 const Career = preload("res://Scenes/Career.gd")
@@ -61,9 +61,9 @@ func _show():
 		career.seenOffers()
 	var offers = career.data["offers"].size() + (0 if career.data.get("surprise", {}).empty() else 1)
 	var fresh = career.data["newOffers"]
-	var labels = ["my career", "offers" + (" (%d)" % offers if offers > 0 else "") + (" NEW" if fresh > 0 else ""), "matches", "squads"]
-	for i in range(4):
-		var b = _button(page, labels[i], Vector2(22 + i * 200, 60), Vector2(190, 40), "_setTab", [i], fMed)
+	var labels = ["my career", "offers" + (" (%d)" % offers if offers > 0 else "") + (" NEW" if fresh > 0 else ""), "matches", "squads", "champions league"]
+	for i in range(5):
+		var b = _button(page, labels[i], Vector2(22 + i * 200, 60), Vector2(190, 40), "_setTab", [i], fMed if i < 4 else fSmall)
 		if i == tab:
 			b.modulate = GOLD
 	if tab == 0:
@@ -72,8 +72,10 @@ func _show():
 		_offersTab()
 	elif tab == 2:
 		_matchesTab()
-	else:
+	elif tab == 3:
 		_squadTab()
+	else:
+		_uclTab()
 	_button(page, "menu", Vector2(22, 510), Vector2(150, 50), "_menu", [], fBig)
 
 # --- New career --------------------------------------------------------------------------------
@@ -160,11 +162,12 @@ func _careerTab():
 		_newsPanel()
 		return
 	var big = d.get("big", false)
-	_label(page, "BIG GAME" if big else "NEXT MATCH", Vector2(522, 122), Vector2(487, 28), fBig if big else fMed, GOLD if big else DIM, Label.ALIGN_CENTER)
-	_label(page, d["club"] + "  v  " + d["opponent"], Vector2(532, 156), Vector2(467, 32), fBig, WHITE, Label.ALIGN_CENTER)
-	_label(page, "Win %s      Draw %s      Lose %s" % [_signed(career.eloChange(1, 0)), _signed(career.eloChange(0, 0)), _signed(career.eloChange(0, 1))], Vector2(532, 196), Vector2(467, 24), fMed, GOLD if big else WHITE, Label.ALIGN_CENTER)
+	_label(page, d["stage"] + "  -  " + ("home" if d["home"] else "away"), Vector2(522, 118), Vector2(487, 18), fSmall, DIM, Label.ALIGN_CENTER)
+	_label(page, "BIG GAME" if big else "NEXT MATCH", Vector2(522, 134), Vector2(487, 28), fBig if big else fMed, GOLD if big else DIM, Label.ALIGN_CENTER)
+	_label(page, d["club"] + "  v  " + d["opponent"], Vector2(532, 164), Vector2(467, 32), fBig, WHITE, Label.ALIGN_CENTER)
+	_label(page, "Win %s      Draw %s      Lose %s" % [_signed(career.eloChange(1, 0)), _signed(career.eloChange(0, 0)), _signed(career.eloChange(0, 1))], Vector2(532, 198), Vector2(467, 24), fMed, GOLD if big else WHITE, Label.ALIGN_CENTER)
 	if big:
-		_label(page, "Every goal you score is worth +%d, even if you lose" % Career.BIG_GOAL_ELO, Vector2(532, 218), Vector2(467, 18), fSmall, DIM, Label.ALIGN_CENTER)
+		_label(page, "Every goal you score is worth +%d, even if you lose" % Career.BIG_GOAL_ELO, Vector2(532, 222), Vector2(467, 16), fSmall, DIM, Label.ALIGN_CENTER)
 	var b = _button(page, "play match", Vector2(550, 240), Vector2(240, 62), "_play", [], fBig)
 	b.grab_focus()
 	_button(page, "simulate", Vector2(810, 240), Vector2(170, 62), "_simulate", [], fMed)
@@ -243,6 +246,59 @@ func _matchesTab():
 		if m.has("change"):
 			_label(page, "rating " + _signed(m["change"]), Vector2(790, y + 2), Vector2(200, 24), fMed, BAR if m["change"] >= 0 else RED)
 
+# --- Champions League ----------------------------------------------------------------------------
+
+func _uclTab():
+	var u = career.ucl
+	var d = career.data
+	_label(page, "Season %d  -  %s" % [d["season"], d["stage"]], Vector2(22, 112), Vector2(700, 26), fBig, GOLD)
+	var y = 150
+	if not u.knockoutStage:
+		var order = u.standings()
+		var pos = order.find(u.tTeam)
+		var first = int(clamp(pos - 5, 0, order.size() - 11))
+		_label(page, "#", Vector2(30, y), Vector2(40, 18), fSmall, DIM)
+		for k in range(8):
+			var heads = ["", "", "P", "W", "D", "L", "GD", "PTS"]
+			if heads[k] != "":
+				_label(page, heads[k], Vector2(520 + (k - 2) * 62, y), Vector2(56, 18), fSmall, DIM, Label.ALIGN_CENTER)
+		y += 22
+		for i in range(first, first + 11):
+			var c = order[i]
+			var row = u.table[c]
+			var mine = c == u.tTeam
+			_rect(page, Vector2(22, y), Vector2(987, 26), PANEL)
+			var col = GOLD if mine else WHITE
+			_label(page, str(i + 1), Vector2(30, y + 2), Vector2(40, 22), fMed, col)
+			_label(page, u.names[c], Vector2(80, y + 2), Vector2(400, 22), fMed, col)
+			var vals = [row["p"], row["w"], row["d"], row["l"], row["gf"] - row["ga"], row["pts"]]
+			for k in range(6):
+				_label(page, str(vals[k]), Vector2(520 + k * 62, y + 2), Vector2(56, 22), fMed, col, Label.ALIGN_CENTER)
+			y += 28
+		_label(page, "Top 8: straight to the last 16.   9th - 24th: knockout play-off.   25th and below: out.", Vector2(22, y + 6), Vector2(987, 20), fSmall, DIM)
+	else:
+		if u.koResults.empty():
+			_label(page, "You finished %s in the league phase. This round:" % career._ordinal(u.position(u.tTeam)), Vector2(22, y), Vector2(900, 26), fMed, WHITE)
+			y += 28
+			for t in u.ties:
+				var mine = t[0] == u.tTeam or t[1] == u.tTeam
+				_rect(page, Vector2(22, y), Vector2(987, 26), PANEL)
+				_label(page, u.names[t[0]] + "  v  " + u.names[t[1]], Vector2(40, y + 2), Vector2(900, 22), fMed, GOLD if mine else WHITE)
+				y += 28
+		else:
+			var last = u.koResults[u.koResults.size() - 1]
+			_label(page, "Last round", Vector2(22, y), Vector2(400, 22), fMed, DIM)
+			y += 28
+			for t in last:
+				var mine = t["a"] == u.tTeam or t["b"] == u.tTeam
+				_rect(page, Vector2(22, y), Vector2(987, 26), PANEL)
+				var line = "%s  %d - %d  %s%s" % [u.names[t["a"]], t["s"][0], t["s"][1], u.names[t["b"]], "  (pens)" if t["pens"] else ""]
+				_label(page, line, Vector2(40, y + 2), Vector2(900, 22), fMed, GOLD if mine else WHITE)
+				y += 28
+	if not d["seasons"].empty():
+		var s = d["seasons"][0]
+		_label(page, "Last season (%s): %s" % [s["club"], s["text"]], Vector2(190, 524), Vector2(820, 22), fSmall, DIM)
+
 # --- Squads ------------------------------------------------------------------------------------
 
 const COLUMNS = [["OVR", ""], ["PAC", "speed"], ["FIN", "shoot"], ["AGI", "agility"], ["TEC", "curl"], ["IQ", "smart"], ["WRK", "aggression"]]
@@ -312,14 +368,18 @@ func _play():
 	Global.isPenalties = false
 	Global.isT1Womens = false
 	Global.isT2Womens = false
-	Global.final = false
-	Global.doShootout = false
+	Global.final = career.isFinal()
+	Global.doShootout = career.inKnockouts()
 	Global.p1human = true
 	Global.p2human = false
 	Global.setEightMode(true)
 	Global.team1 = career.clubPath(career.data["club"])
 	Global.team2 = career.clubPath(career.data["opponent"])
 	Global._loadTeams(false, false)
+	# Knockouts: strong clubs (and anyone in the final) get the sharpest AI, on this match's copy only.
+	if career.inKnockouts() and (career.clubRating(career.data["opponent"]) >= Career.UCL.SHARP_AI_RATING or career.isFinal()):
+		Global.t2 = Global.t2.duplicate()
+		Global.t2.level = 0.0
 	Global.t1 = career.buildTeam()
 	career.startMatch()
 	Global.toLoad = 1

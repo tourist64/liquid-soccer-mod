@@ -46,6 +46,7 @@ var fkai = false
 var fkteam = 1
 var shootoutCount = 0
 var firstLegAdded = false
+var fullTimeScore = null   # the 90 minutes only, before any aggregate or shootout
 var fkshoot = "p1_shoot"
 var fkpass = "p1_pass"
 var fkchip = "p1_chip"
@@ -2279,6 +2280,8 @@ func _halfOver():
 		
 		var pts = 0
 		
+		if fullTimeScore == null:
+			fullTimeScore = Vector2(score.x, score.y)
 		# Add the first leg once: after a shootout this runs again, and adding it twice could
 		# hand the tie to the side that lost the shootout.
 		if Global.tournament and Global.tournament.leg == 2 and not firstLegAdded:
@@ -2341,7 +2344,7 @@ func _halfOver():
 			Global.stats.stats_dict.games_completed += 1
 			# A career match counts the moment it ends; quitting early doesn't count.
 			if _inCareer():
-				Global.tournament._gamePlayed(score)
+				Global.tournament._gamePlayed(score, false, fullTimeScore)
 			
 			if Global.final:
 				# The final ends in the trophy ceremony and then the menu, never back at the New UCL
