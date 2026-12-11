@@ -469,6 +469,68 @@ func volleyShoot( var ai):
 	myTeam._shot(myID, shotdir, shotcurl, 1)
 	
 		
+# Your career player is yours to move, with three bits of help: he is brought back onside while
+# somebody else has the ball, back into view if he drifts off screen (the help stops as soon as
+# he's on screen again), and when your side plays a ball forward, running roughly at it bends
+# you halfway onto its path.
+const VIEW_EDGE = 0.03       # this close to the edge of the screen (share of it) counts as gone
+const VIEW_BACK = 0.12       # ...and he has to get this far in before the help lets go
+const ONSIDE_EASE = 2.0      # stop pushing forward this far short of the line
+var returning = false
+
+func _onScreen(margin):
+	var cam = get_viewport().get_camera()
+	if cam == null:
+		return true
+	var at = global_transform.origin + Vector3(0, 3, 0)
+	if cam.is_position_behind(at):
+		return false
+	var size = get_viewport().size
+	var s = cam.unproject_position(at)
+	return s.x > size.x * margin and s.x < size.x * (1.0 - margin) and s.y > size.y * margin and s.y < size.y * (1.0 - margin)
+
+# Offside only matters while the ball is waiting to be played: once it's on its way, run.
+func _mustStayOnside():
+	if not Global.gameOn or Global.game.state != Global.game.gameState.GAMEON or AI._hasBall():
+		return false
+	if ball._isCaught():
+		return true
+	for team in [myTeam, myTeam.opponent]:
+		var h = team.pplayer
+		if team.posession and h != null and h != self and h.AI.has_method("_hasBall") and h.AI._hasBall():
+			return true
+	return false
+
+# Your side's ball, loose and there to be run onto.
+func _attackingBall():
+	if not Global.gameOn or AI._hasBall() or ball._isCaught() or _mustStayOnside():
+		return false
+	return ball.shooter != null and ball.shooter != self and ball.shooter.get("myTeam") == myTeam
+
+func _careerAssist(mov):
+	if mov.length_squared() > 0.0 and _attackingBall():
+		var lead = Global.ballpos + Global.ballvel * 0.16 - translation
+		var to = Vector2(lead.x, lead.z).normalized()
+		if to.dot(mov.normalized()) > 0.0:
+			mov = (mov.normalized() + to).normalized()
+	if returning:
+		returning = not _onScreen(VIEW_BACK)
+	else:
+		returning = not _onScreen(VIEW_EDGE)
+	if returning:
+		# Half assist: mostly towards the ball, still bent by where you're pushing.
+		var to = Vector2(Global.ballpos.x - translation.x, Global.ballpos.z - translation.z).normalized()
+		mov = (to + mov * 0.5).normalized()
+	if _mustStayOnside():
+		var past = translation.x * myTeam.playDir - (myTeam._onsideLine() - ONSIDE_HARD_MARGIN)
+		if past > 0.0:
+			mov.x = - myTeam.playDir
+		elif past > - ONSIDE_EASE and mov.x * myTeam.playDir > 0.0:
+			mov.x = 0.0
+		if mov.length_squared() > 1.0:
+			mov = mov.normalized()
+	return mov
+
 func checkInput():
 	var mov = Vector2.ZERO
 	if not canControl:
@@ -513,7 +575,8 @@ func checkInput():
 				if df > acomp:
 					mov = Vector2(db.x, db.z)
 		
-		
+		if careerLock:
+			mov = _careerAssist(mov)
 		
 	if (Input.is_action_just_pressed(cshoot)):
 		if (AI._hasBall()):

@@ -7,6 +7,9 @@ extends Node
 
 const UCL = preload("res://Scenes/UCL.gd")
 const TEAM_DIR = "res://Teams/6/"
+# false: you manage the whole side with the normal controls. true: you control only your
+# striker and the team plays long balls to him.
+const PLAYER_LOCK = false
 # Your team-mates read the game at least this well, however small the club.
 const MATE_SMART = 10.0
 const SAVE_FILE = "user://career.save"
@@ -197,8 +200,9 @@ func buildTeam():
 			sharp["smart"] = max(float(sharp.get("smart", 5.0)), MATE_SMART)
 			td.set("player" + str(i), sharp)
 	td.set("player" + str(strikerSlot(td)), playerDict())
-	# The side plays kick and run around you: break fast like Madrid.
-	td.counter = max(td.counter, 2.0)
+	# Locked to your striker, the side plays kick and run around him: break fast like Madrid.
+	if PLAYER_LOCK:
+		td.counter = max(td.counter, 2.0)
 	return td
 
 func startMatch():

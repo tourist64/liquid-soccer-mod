@@ -289,8 +289,8 @@ func _play():
 	Global.isT2Womens = false
 	Global.final = false
 	Global.doShootout = false
-	# Your side is AI-run; Game then locks your controls to your own striker.
-	Global.p1human = false
+	# Normally you run the whole side. Locked to your striker, it's AI-run and Game hands you him.
+	Global.p1human = not Career.PLAYER_LOCK
 	Global.p2human = false
 	Global.setEightMode(true)
 	Global.team1 = career.clubPath(career.data["club"])

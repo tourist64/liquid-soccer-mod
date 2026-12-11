@@ -699,7 +699,7 @@ func _firstHalf():
 	team2.dGoal = $VPC / VP / GameGroup / Goal2 / RefPoint.get_global_transform().origin
 	
 	team2._initializeTeam(Global.p2human)
-	if _inCareer():
+	if _inCareer() and Global.tournament.PLAYER_LOCK:
 		team1._lockPlayer(Global.tournament.data["name"])
 	var _fee = $VPC / VP / GameGroup / Goal / AreaScored.connect("body_entered", self, "_on_team2_scored")
 	if Global.p1human or _inCareer():
