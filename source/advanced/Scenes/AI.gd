@@ -1992,6 +1992,8 @@ func _replay():
 
 
 func _checkLineup():
+	if myPlayer.careerLock and not myPlayer.isAI:
+		return
 	if state == pstate.KICKER or state == pstate.HOLDING or state == pstate.PICKUP or state == pstate.THROWIN or state == pstate.MARK or state == pstate.ACTION or state == pstate.SLIDE:
 		return
 	if state != pstate.IDLE and myPlayer.carded < 2:

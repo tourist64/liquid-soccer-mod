@@ -709,18 +709,31 @@ func checkInput():
 		elif Input.is_action_just_pressed(cthru):
 			AI._celebrateAnim(3)
 
-# The AI has your player during stoppages, set pieces and while a slide or header plays out;
-# the rest of the time he is yours.
+# Your player is yours the whole match, stoppages included. The AI only has him for the
+# kick-off line-up and cut-scenes, while a slide, header or fall plays out, and when he is the
+# one taking the set piece.
+const KICK_LIMIT = 3.0      # never leave him stuck as the taker once play has restarted
+var kickWait = 0.0
+
 func _keepLock():
-	# Only while he's actually lining up a set piece; AI.isSP stays set long after one, which
-	# would leave him on autopilot.
-	var taking = AI.state == AI.pstate.KICKER or AI.state == AI.pstate.PENALTY
-	var live = Global.gameOn and Global.game.state == Global.game.gameState.GAMEON and not taking and carded < 2
+	var g = Global.game
+	var gs = g.state
+	var s = g.gameState
+	var cutscene = [s.LINEUP, s.INTRO, s.SETUP, s.HALFTIME, s.GAMEOVER, s.GOAL, s.CELEBRATE, s.REPLAY, s.HIGHLIGHTS, s.SHOOTOUT, s.GOSHOOTOUT, s.T1TAKE, s.T2TAKE, s.TAKEPEN, s.TAKEPENAI, s.PICKSUB, s.DOSUB, s.SUBON, s.WINNER, s.LAP].has(gs)
+	var live = gs == s.GAMEON and Global.gameOn
+	var setPiece = [AI.pstate.KICKER, AI.pstate.PENALTY, AI.pstate.THROWIN, AI.pstate.PICKUP, AI.pstate.HOLDING].has(AI.state)
+	if live and setPiece:
+		kickWait += get_process_delta_time()
+		if kickWait > KICK_LIMIT:
+			AI.changeState(AI.pstate.PLAYING)
+	else:
+		kickWait = 0.0
+	var taking = setPiece or (not live and g.kickTaker == self)
 	if live:
 		myTeam._feedStar(get_process_delta_time())
-	if not live:
+	if cutscene or taking or carded > 1:
 		isAI = true
-	elif isAI and AI._moving() and AI.state != AI.pstate.PICKUP and AI.state != AI.pstate.HOLDING:
+	elif isAI and AI._moving():
 		AI.isSP = false
 		_controlMe()
 	indicator.visible = carded < 2

@@ -2226,9 +2226,11 @@ func lineupState():
 		return
 	for i in range(0, Global.squad):
 		
-		if (players[i].translation - players[i].AI.target).length() < 6:
+		# Your career player roams where he likes: nobody waits for him or takes him over.
+		var yours = players[i].get("careerLock") == true and not players[i].isAI
+		if yours or (players[i].translation - players[i].AI.target).length() < 6:
 			pready += 1
-		if not players[i].isAI and players[i] != Game.ref.offender:
+		if not players[i].isAI and not yours and players[i] != Game.ref.offender:
 			players[i]._loseControl()
 		if players[i].carded > 1:
 			pready += 1
