@@ -38,10 +38,14 @@ const TITLES = [[0, "Rookie"], [1100, "Rising Star"], [1250, "Established"], [14
 # Every second or third match is a big game against a giant.
 const BIG_RATING = 89           # clubs rated this high count as giants
 const SIM_BOOST = 4.0           # how much your management helps a simulated result
-const SIM_PER_WIN = 0.4         # every match you've won adds this much on top
-const SIM_PER_GOAL = 0.1        # and every goal your side has scored adds this
+# Simulations also go by the team's form: its last few matches since you took over.
+const SIM_WIN = 2.4             # what each of those results adds
+const SIM_DRAW = 0.6
+const SIM_LOSS = -1.2
+const SIM_PER_GOAL = 0.3        # and each goal the side scored in them
 const BIG_GOAL_WORTH = 3        # a goal against a big team counts as this many
-const SIM_FORM_CAP = 12.0       # wins and goals together add up to this
+const SIM_FORM_LOW = -6.0       # form can't swing the odds further than this
+const SIM_FORM_HIGH = 12.0
 
 # --- The sack ----------------------------------------------------------------------------------
 # The board looks at what your last few matches did to your rating. Losing to giants costs
@@ -84,7 +88,7 @@ var pending = false      # a career match is being played and hasn't been counte
 func create(managerName, club):
 	randomize()
 	data = {"name": managerName, "club": club, "elo": START_ELO, "best": START_ELO, "matches": 0, "wins": 0,
-		"draws": 0, "losses": 0, "scored": 0, "stint": 0, "sacked": false, "goalsFor": 0, "goalsAgainst": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
+		"draws": 0, "losses": 0, "stint": 0, "sacked": false, "goalsFor": 0, "goalsAgainst": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
 		"clubs": [club], "opponent": "", "newOffers": 0, "bigIn": _bigGap(), "big": false,
 		"news": "You're the new manager of " + club + ". Time to make a name for yourself."}
 	_pickOpponent()
@@ -179,9 +183,18 @@ func buildTeam():
 func startMatch():
 	pending = not data.get("sacked", false)
 
-# The more you've won and scored, the better your side does when you simulate.
+# A side that's been winning and scoring does better when you simulate. Only this team's recent
+# matches count: not your rating, and not what you did at other clubs.
+func teamForm():
+	var form = 0.0
+	for i in range(int(min(min(data.get("stint", 0), FORM_MATCHES), data["history"].size()))):
+		var m = data["history"][i]
+		form += SIM_WIN if m["us"] > m["them"] else (SIM_DRAW if m["us"] == m["them"] else SIM_LOSS)
+		form += m["us"] * (BIG_GOAL_WORTH if m.get("big", false) else 1) * SIM_PER_GOAL
+	return clamp(form, SIM_FORM_LOW, SIM_FORM_HIGH)
+
 func simBoost():
-	return SIM_BOOST + min(data["wins"] * SIM_PER_WIN + data["scored"] * SIM_PER_GOAL, SIM_FORM_CAP)
+	return SIM_BOOST + teamForm()
 
 # Skip playing: the result comes from the two clubs' strength, with a boost for your management.
 func simulate():
@@ -218,7 +231,6 @@ func _gamePlayed(score, simulated = false):
 	data["stint"] = data.get("stint", 0) + 1
 	data["goalsFor"] += mine
 	data["goalsAgainst"] += theirs
-	data["scored"] += mine * (BIG_GOAL_WORTH if big else 1)
 	if mine > theirs:
 		data["wins"] += 1
 	elif mine == theirs:
@@ -447,10 +459,6 @@ func loadState():
 		for m in data.get("history", []):
 			data["goalsFor"] += int(m["us"])
 			data["goalsAgainst"] += int(m["them"])
-	if not data.has("scored"):
-		data["scored"] = 0
-		for m in data.get("history", []):
-			data["scored"] += int(m["us"]) * (BIG_GOAL_WORTH if m.get("big", false) else 1)
 	# A save from the old player career carries on as a manager at the same club.
 	if not data.has("elo"):
 		data["elo"] = START_ELO
