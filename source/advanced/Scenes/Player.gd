@@ -222,6 +222,8 @@ func _clearBall():
 	myTeam.posession = false
 	AI._losePosession()
 	
+const LOB_MAX_PACE = 230.0
+
 func chipPass( var human):
 	
 	
@@ -328,7 +330,8 @@ func chipPass( var human):
 				else:
 					_loftAt(translation + Vector3(myTeam.passDir.x, 0.0, myTeam.passDir.z))
 			else:
-				ball._passBall((myTeam.passDir + Vector3(0, h * 30.0, 0)) * 0.8, self)
+				# Lobs aren't capped at the usual pass pace: from anywhere on the pitch they can carry all the way to the far end.
+				ball._passBall((myTeam.passDir + Vector3(0, h * 30.0, 0)) * 0.8, self, clamp(myTeam.passDir.length() * 1.1, 0.0, LOB_MAX_PACE))
 			
 			myTeam.momentum = true
 			myTeam.opponent.momentum = false

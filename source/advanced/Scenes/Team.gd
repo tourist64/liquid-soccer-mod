@@ -212,7 +212,8 @@ func setPlayerParams( var p, var i):
 	lev = floor(lerp(30, 4, lev))
 	
 	var sma = lev + tdata["level"]
-	p.pSmart = sma + (10 - pp["smart"]) * 2
+	# Keepers always read the ball like a 10 for awareness, whatever their rating.
+	p.pSmart = sma + (10 - (max(float(pp["smart"]), 10.0) if i == 0 else pp["smart"])) * 2
 	p.dSmart = 0.016 * p.pSmart
 	p.pTSmart = p.pSmart
 	p.pSpeed = 23 + pp["speed"] * 0.6

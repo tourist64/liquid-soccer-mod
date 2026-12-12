@@ -264,6 +264,9 @@ const SHORT_OPTION_MAX = 75.0   # a team-mate this close...
 const SHORT_OPTION_FREE = 12.0  # ...with no opponent this near him...
 const SHORT_LANE_WIDTH = 4.0    # ...and nobody this close to the line of the pass
 var meetUntil = 0
+const RUSH_OUT_ATTACKER = 55.0   # an attacker this close to a pass back and he rushes out to the edge of the box
+const NET_GUARD_RANGE = 22.0     # a ball this close to the line is blocked on it instead of met
+const RUSH_COLLECT_DIST = 5.0    # close enough to the ball and he claims it every time
 
 func _receivePass(_ppos, _dir, _ptype):
 	meetUntil = OS.get_ticks_msec() + MEET_PASS_TIME
@@ -286,10 +289,36 @@ func _runAt(spot, depthLimit):
 	vel *= MEET_PASS_PACE
 	view = Global.ballpos
 
+# A free ball rolling at his own net (a mishit or a stray pass back) is his to stop whoever sent it.
+func _ballAtOwnNet():
+	if not ball._isFree() or myTeam.opponent.posession:
+		return false
+	var bp = Global.ballpos
+	var bv = Global.ballvel
+	var side = sign(dGoal.x)
+	var vx = bv.x * side
+	var toLine = 140.0 * Global.ps - bp.x * side
+	# A loose ball in his third with an attacker running onto it: he goes for it first.
+	if bp.x * side > 60.0 * Global.ps and bv.length() < 25.0 * Global.ps and _attackerChasing(bp) and (bp - pos).length() < 70.0 * Global.ps:
+		return true
+	if vx < 1.0 or toLine <= 0.0 or bp.x * side < 70.0 * Global.ps:
+		return false
+	return abs(bp.z + bv.z * (toLine / vx)) < (NET_GUARD_HALF + 6.0) * Global.ps
+
+# An attacker running onto the ball he is meeting: he has to go and get it first, whatever the risk.
+func _attackerChasing(bp):
+	for i in range(1, Global.squad):
+		if (myTeam.opponent.players[i].translation - bp).length() < RUSH_OUT_ATTACKER * Global.ps:
+			return true
+	return false
+
 func _meetingPass():
+	var guard = _ballAtOwnNet()
+	if guard and OS.get_ticks_msec() >= meetUntil:
+		meetUntil = OS.get_ticks_msec() + 1200
 	if OS.get_ticks_msec() >= meetUntil:
 		return false
-	if not ball._isFree() or myTeam.passto != myPlayer or _diving():
+	if not ball._isFree() or (myTeam.passto != myPlayer and not guard) or _diving():
 		meetUntil = 0
 		return false
 	var bp = Global.ballpos
@@ -302,7 +331,8 @@ func _meetingPass():
 	var side = sign(dGoal.x)
 	var toLine = line - bp.x * side
 	var vx = bv.x * side
-	if vx > 1.0 and toLine > 0.0:
+	# Only a ball already close to the line is blocked on it; further out he goes and gets it.
+	if vx > 1.0 and toLine > 0.0 and toLine < NET_GUARD_RANGE * Global.ps:
 		var cross = bp.z + bv.z * (toLine / vx)
 		if abs(cross) < NET_GUARD_HALF * Global.ps:
 			var gx = line - NET_GUARD_DEPTH * Global.ps
@@ -310,7 +340,10 @@ func _meetingPass():
 			spot = Vector3(gx * side, 0.0, bp.z + bv.z * t)
 	# A pass that dies short still gets claimed, up to the edge of the box, when nobody is nearer.
 	var depth = GOALBOX_DEPTH
-	if _inOwnBox(bp):
+	if _attackerChasing(bp) and bp.x * side > 70.0 * Global.ps:
+		depth = BOX_DEPTH_LIMIT * 1.4
+		spot = bp + bv * MEET_PASS_LEAD * 0.6
+	elif _inOwnBox(bp):
 		var mine = (bp - pos).length()
 		var free = true
 		for i in range(0, Global.squad):
@@ -321,8 +354,14 @@ func _meetingPass():
 			depth = BOX_DEPTH_LIMIT
 	target = _clampToBox(spot, depth)
 	var _close = seek()
-	vel *= BACKPASS_PACE
+	vel *= BACKPASS_PACE * (1.3 if _attackerChasing(bp) else 1.0)
 	view = Global.ballpos
+	# Once he gets there he collects it cleanly.
+	if Global.gameOn and (Global.ballpos - pos).length() < RUSH_COLLECT_DIST * Global.ps * (1.6 if _attackerChasing(bp) else 1.0) and Global.ballpos.y < 4.0 and myPlayer.canControl:
+		ball._ballTrapped(myPlayer)
+		_posession()
+		myPlayer.emit_signal("posession", myPlayer.myID)
+		meetUntil = 0
 	return true
 
 # A team-mate only keeps a loose ball from him if he is clearly nearer to it.
@@ -575,15 +614,12 @@ func posessionState():
 	
 	target = myTeam._getSupportPos(0)
 	target.y = 0
-	if not _diving():
-		if _hasBall():
-			var close = seek()
-			if (close < 8) and not (diving):
-				if _goesLong():
-					tryLongPass()
-				else:
-					tryPass(false)
-			view = vel
+	if _diving():
+		return
+	# The ball has come to his feet (a pass back): turn upfield and boot it straight away.
+	if ball.player == myPlayer and ball._isTrapped():
+		view = Vector3( - sign(dGoal.x) * 70.0 * Global.ps, 0.0, clamp(pos.z, - 25.0, 25.0))
+		_clearBall()
 	
 		
 	
@@ -1559,6 +1595,9 @@ func _checkGoalThreat():
 	if not (state == pstate.DEFEND or state == pstate.ACTIVE or state == pstate.IDLE):
 		return
 	if OS.get_ticks_msec() < threatCooldownUntil:
+		return
+	# A pass back (or a stray ball at his own net) is met and collected, not treated as a shot to dive at.
+	if myTeam.passto == myPlayer or _ballAtOwnNet():
 		return
 	if not ball._isFree() or ball._isShooting() or ball._isCaught():
 		return
