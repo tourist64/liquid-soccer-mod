@@ -314,7 +314,10 @@ func _squadTab():
 	_button(page, "next opponent", Vector2(816, 112), Vector2(193, 36), "_pickSquad", [career.data["opponent"]], fMed)
 	for c in range(COLUMNS.size()):
 		_label(page, COLUMNS[c][0], Vector2(400 + c * 84, 161), Vector2(60, 17), fSmall, DIM, Label.ALIGN_CENTER)
-	var td = career.buildTeam() if club == mine else load(career.clubPath(club))
+	var td = load(career.clubPath(club))
+	var raw = Career.isRaw(td)
+	if club == mine and not raw:
+		td = career.buildTeam()
 	var y = 180
 	for i in range(12):
 		var pp = td.get("player" + str(i))
@@ -329,9 +332,9 @@ func _squadTab():
 			var key = COLUMNS[c][1]
 			var v = 0
 			if key == "":
-				v = career.ratingOf(pp, role)
+				v = career.ratingOf(pp, role, raw)
 			else:
-				v = Career.rate(key, pp.get(key, 5.0))
+				v = Career.rate(key, pp.get(key, 50.0 if raw else 5.0), raw)
 			_label(page, str(v), Vector2(400 + c * 84, y + 1), Vector2(60, 24), fMed, GOLD if key == "" else col, Label.ALIGN_CENTER)
 		y += 26
 

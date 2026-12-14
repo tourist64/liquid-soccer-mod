@@ -203,6 +203,9 @@ func setPlayerParams( var p, var i):
 		11:
 			pp = tdata.player11
 	
+	# FC 27 rated squads (out of 100) are turned into game numbers here.
+	if tdata.get("statScale") != null and tdata.statScale > 10.0:
+		pp = tdata.gameStats(pp, i == 0)
 	# Your own Courtois is a touch more human (still excellent); against you he's at full strength.
 	if i == 0 and not AIteam and typeof(pp) == TYPE_DICTIONARY and pp.get("name", "") == "T Courtois":
 		pp = pp.duplicate()

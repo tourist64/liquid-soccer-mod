@@ -352,6 +352,8 @@ func _bigGame(td):
 	if td.teamname == "2017 Real Madrid":
 		Global.set_meta("madrid2017Late", _madrid2017KO(td))
 		return td
+	# FC 27 rated squads: boosts work on game numbers.
+	td = td.toGameScale()
 	var copy = null
 	for i in range(12):
 		var key = "player" + str(i)
@@ -363,13 +365,16 @@ func _bigGame(td):
 		var boosted = pp.duplicate()
 		var plus = UCL.BIG_GAME_PLAYERS[pp["name"]]
 		for k in plus:
-			boosted[k] = min(float(boosted.get(k, 5.0)) + plus[k], 10.0)
+			var v = float(boosted.get(k, 5.0))
+			boosted[k] = max(v, min(v + plus[k], 11.0 if k == "speed" else 10.0))
 		if ucl.koRound >= UCL.SEMI_ROUND and UCL.SEMI_SHOOT_PLAYERS.has(pp["name"]):
-			boosted["shoot"] = min(float(boosted.get("shoot", 5.0)) + UCL.SEMI_SHOOT_PLAYERS[pp["name"]], UCL.SHOOT_CAP)
+			var sv = float(boosted.get("shoot", 5.0))
+			boosted["shoot"] = max(sv, min(sv + UCL.SEMI_SHOOT_PLAYERS[pp["name"]], UCL.SHOOT_CAP))
 		copy.set(key, boosted)
 	return copy if copy != null else td
 
 func _madrid2017KO(td):
+	td = td.toGameScale()
 	var copy = td.duplicate()
 	copy.level = 0.0
 	for i in range(12):
@@ -383,7 +388,7 @@ func _madrid2017KO(td):
 			if pp.get("name", "") == "C Ronaldo":
 				plus += UCL.RONALDO_EXTRA.get(k, 0.0)
 			var v = float(boosted.get(k, 5.0))
-			var cap = UCL.SHOOT_CAP if k == "shoot" else UCL.MADRID_2017_CAP
+			var cap = UCL.SHOOT_CAP if k == "shoot" else (UCL.MADRID_2017_SPEED_CAP if k == "speed" else UCL.MADRID_2017_CAP)
 			boosted[k] = max(v, min(v + plus, cap))
 		copy.set(key, boosted)
 	return copy
