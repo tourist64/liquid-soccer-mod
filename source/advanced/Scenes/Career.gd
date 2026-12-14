@@ -3,7 +3,8 @@ extends Node
 # Manager career (tType 7), "Climb to the Top": you take over a small club and manage the whole
 # side with the normal controls. Results move your manager rating (Elo style), a better rating
 # brings offers from bigger clubs, and now and then a surprise job turns up out of nowhere.
-# Matches are played 8v8 with the Champions League squads in Teams/6.
+# Matches are played 8v8 with the Champions League squads in Teams/6. Every club, big or small,
+# plays the Champions League each season: league phase, then the knockouts if you get through.
 
 const UCL = preload("res://Scenes/UCL.gd")
 const TEAM_DIR = "res://Teams/6/"
@@ -21,25 +22,29 @@ const ELO_K = 40.0
 const ELO_SPREAD = 12.0         # club rating gap at which the stronger side is a 10-1 favourite
 const MARGIN_BONUS = 0.15       # extra for each goal you win by, beyond the first
 const BIG_WIN_MULT = 3.0
-const BIG_DRAW_MULT = 1.5
+const BIG_DRAW_MULT = 1.25
 const BIG_LOSS_MULT = 0.25
 const BIG_LOSS_LEAST = 3        # a lost big game costs between these two
 const BIG_LOSS_MOST = 10
 const SMALL_LOSS_MULT = 1.5
 const SMALL_LOSS_LEAST = 15     # losing an ordinary match always costs at least this
-const WIN_LEAST = 8
-const BIG_GOAL_ELO = 8          # extra for every goal against a big team, win or lose
+const WIN_LEAST = 12
+const BIG_GOAL_ELO = 5          # extra for every goal against a big team, win or lose
 const BIG_GOALS_COUNTED = 5
+const GAIN_EASING = 500.0       # the higher your rating, the less each gain is worth: 1 / (1 + points above the start / this)
 
 # [rating needed, title]
 const TITLES = [[0, "Rookie"], [1100, "Rising Star"], [1250, "Established"], [1400, "Elite"], [1500, "WORLD CLASS"]]
 
 # --- Matches ---------------------------------------------------------------------------------
-# Every second or third match is a big game against a giant.
+# Opponents come from the Champions League draw. A giant, or a club well above yours, makes it a big game.
 const BIG_RATING = 89           # clubs rated this high count as giants
-const ANY_OPPONENT = 0.6        # share of other matches against any club, whatever its size
-const UNDERDOG_GAP = 12         # facing a club this much better than yours is a big game too
+const UNDERDOG_GAP = 18         # facing a club this much better than yours is a big game too
 const SIM_BOOST = 4.0           # how much your management helps a simulated result
+# Simulated scorelines are a bit less lopsided than the Champions League mode's, so even the
+# giants draw and slip up sometimes.
+const SIM_GAP_FACTOR = 0.032
+const SIM_MAX_GOALS = 2.8
 # Simulations also go by the team's form: its last few matches since you took over.
 const SIM_WIN = 2.4             # what each of those results adds
 const SIM_DRAW = 0.6
@@ -57,11 +62,23 @@ const SACK_AFTER = 4            # matches at a club before they'll judge you
 const WARN_AT = -35
 const SACK_AT = -60
 
+# --- The Champions League season ---------------------------------------------------------------
+# Every club plays one: 8 league-phase matches, then the knockouts if you finish in the top 24.
+# What the season is worth, by where you went out: play-off, last 16, quarter-finals,
+# semi-finals, the final. Small clubs get much more for the same run (the underdog manager).
+const UCL_SLOT = 7
+const SEASON_POINTS = [10, 30, 60, 100, 140]
+const SEASON_WON = 250
+const UNDERDOG_BELOW = 85       # clubs rated under this get a bigger reward...
+const UNDERDOG_SPREAD = 15.0    # ...by (1 + shortfall / this)
+const FLOP_ABOVE = 90           # a giant going out in the league phase or play-off is a disaster
+const FLOP = -40
+
 # --- Jobs ------------------------------------------------------------------------------------
-const FIRST_OFFER_AFTER = 3     # matches before anyone comes calling
+const FIRST_OFFER_AFTER = 2     # matches before anyone comes calling
 const MAX_OFFERS = 3
 const FIRST_SURPRISE_AFTER = 2
-const SURPRISE_CHANCE = 0.15    # per match
+const SURPRISE_CHANCE = 0.2     # per match
 const RESCUE_SHARE = 0.3        # how many surprises are a rescue job rather than a giant gambling on you
 const RESCUE_BONUS = 60
 
@@ -83,6 +100,7 @@ var aggscore = Vector2.ZERO
 var knockoutStage = false
 
 var data = {}
+var ucl = null           # this season's Champions League, kept in its own save slot
 var pending = false      # a career match is being played and hasn't been counted yet
 
 # --- A new career ----------------------------------------------------------------------------
@@ -91,9 +109,9 @@ func create(managerName, club):
 	randomize()
 	data = {"name": managerName, "club": club, "elo": START_ELO, "best": START_ELO, "matches": 0, "wins": 0,
 		"draws": 0, "losses": 0, "stint": 0, "sacked": false, "goalsFor": 0, "goalsAgainst": 0, "history": [], "offers": [], "turnedDown": [], "surprise": {},
-		"clubs": [club], "opponent": "", "newOffers": 0, "bigIn": _bigGap(), "big": false,
+		"clubs": [club], "opponent": "", "newOffers": 0, "big": false, "season": 0, "seasons": [], "home": true, "stage": "",
 		"news": "You're the new manager of " + club + ". Time to make a name for yourself."}
-	_pickOpponent()
+	_startSeason()
 	saveState()
 
 func clubRating(club):
@@ -139,40 +157,101 @@ func eloChange(mine, theirs):
 		change = min(change * SMALL_LOSS_MULT, - SMALL_LOSS_LEAST)
 	if big:
 		change += min(mine, BIG_GOALS_COUNTED) * BIG_GOAL_ELO
+	if change > 0.0:
+		change = max(change / (1.0 + max(0.0, data["elo"] - START_ELO) / GAIN_EASING), 1.0)
 	return int(round(change))
 
-# --- The next match ----------------------------------------------------------------------------
+# --- The Champions League season ----------------------------------------------------------------
 
-func _bigGap():
-	return 2 + randi() % 2
+func _ucl():
+	if ucl == null:
+		ucl = UCL.new()
+		ucl.slot = UCL_SLOT
+	return ucl
 
-# Every second or third match is against a giant. The rest can be anyone below that, big or
-# small, whatever size your club is: sometimes a side at your level, more often any of them.
-func _pickOpponent():
+func isFinal():
+	return ucl != null and ucl.isFinal()
+
+func inKnockouts():
+	return ucl != null and ucl.knockoutStage
+
+func _startSeason():
+	var u = _ucl()
+	data["season"] = data.get("season", 0) + 1
+	u.start(u.files.find(data["club"]))
+	_syncSeason()
+
+# Plays out any round you're not in, ends the season when you're out, and lines up your next match.
+# Returns a note when a season just ended.
+func _syncSeason():
+	var u = _ucl()
+	var note = ""
+	for _i in range(12):
+		if u.champion != -1 or u.playerOut:
+			note = _endSeason()
+			return note
+		if not u.nextMatch().empty():
+			break
+		u.simulateRound()
+	_setNext()
+	return note
+
+func _setNext():
+	var u = _ucl()
+	var f = u.nextMatch()
+	var home = f[0] == u.tTeam
+	var opp = u.files[f[1] if home else f[0]]
+	data["opponent"] = opp
+	data["home"] = home
+	data["stage"] = u.stageName()
 	var mine = clubRating(data["club"])
-	var last = data["opponent"]
-	var scheduled = data.get("bigIn", 2) <= 1
-	var pool = []
-	if scheduled:
-		for c in UCL.RATINGS:
-			if c != data["club"] and c != last and c != data.get("lastGiant", "") and UCL.RATINGS[c] >= BIG_RATING:
-				pool.append(c)
+	data["big"] = clubRating(opp) >= BIG_RATING or clubRating(opp) - mine >= UNDERDOG_GAP
+	leg = u.leg
+	knockoutStage = u.knockoutStage
+	aggscore = Vector2.ZERO
+	if leg == 2 and u.firstLeg.size() == 2:
+		# Game adds aggscore.y to your goals: your goals in the first leg.
+		aggscore = Vector2(u.firstLeg[0], u.firstLeg[1]) if home else Vector2(u.firstLeg[1], u.firstLeg[0])
+
+func _ordinal(n):
+	var tail = n % 100
+	if tail >= 11 and tail <= 13:
+		return str(n) + "th"
+	return str(n) + ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][n % 10]
+
+# The season is over for you: rate it, then start the next one at the same club.
+func _endSeason():
+	var u = _ucl()
+	var me = u.tTeam
+	var rating = clubRating(data["club"])
+	var place = u.position(me)
+	var round_ = u.koResults.size() - 1
+	var text = ""
+	var base = 0
+	var flop = false
+	if u.champion == me:
+		text = "CHAMPIONS OF EUROPE!"
+		base = SEASON_WON
+	elif round_ < 0:
+		text = "Finished %s in the league phase and went out." % _ordinal(place)
+		flop = true
 	else:
-		for c in UCL.RATINGS:
-			if c != data["club"] and c != last and UCL.RATINGS[c] < BIG_RATING:
-				pool.append(c)
-		if randf() >= ANY_OPPONENT:
-			var level = []
-			var reach = 5
-			while level.size() < 4:
-				level = []
-				for c in pool:
-					if abs(UCL.RATINGS[c] - mine) <= reach:
-						level.append(c)
-				reach += 2
-			pool = level
-	data["opponent"] = pool[randi() % pool.size()]
-	data["big"] = scheduled or clubRating(data["opponent"]) - mine >= UNDERDOG_GAP
+		text = "League phase: %s. Out in the %s." % [_ordinal(place), UCL.ROUND_NAMES[round_].to_lower()]
+		base = SEASON_POINTS[int(min(round_, SEASON_POINTS.size() - 1))]
+		flop = round_ < 1
+	var bonus = base * (1.0 + max(0.0, UNDERDOG_BELOW - rating) / UNDERDOG_SPREAD)
+	bonus = int(round(bonus / (1.0 + max(0.0, data["elo"] - START_ELO) / GAIN_EASING)))
+	if flop and rating >= FLOP_ABOVE:
+		bonus += FLOP
+	data["elo"] = int(max(data["elo"] + bonus, MIN_ELO))
+	data["best"] = int(max(data.get("best", START_ELO), data["elo"]))
+	data["seasons"].push_front({"n": data["season"], "club": data["club"], "text": text, "bonus": bonus})
+	if data["seasons"].size() > 12:
+		data["seasons"].pop_back()
+	_startSeason()
+	return "SEASON OVER: %s Rating %s%d." % [text, "+" if bonus >= 0 else "", bonus]
+
+# --- The next match ----------------------------------------------------------------------------
 
 # Your club for this match: only a copy, the club file is never changed.
 func buildTeam():
@@ -206,10 +285,20 @@ func simulate():
 	if data.get("sacked", false):
 		return
 	var gap = clubRating(data["club"]) + simBoost() - clubRating(data["opponent"])
-	var mine = _poisson(clamp(UCL.BASE_GOALS * exp(UCL.GAP_FACTOR * gap), 0.25, 4.5))
-	var theirs = _poisson(clamp(UCL.BASE_GOALS * exp(- UCL.GAP_FACTOR * gap), 0.25, 4.5))
+	var mine = _poisson(clamp(UCL.BASE_GOALS * exp(SIM_GAP_FACTOR * gap), 0.25, SIM_MAX_GOALS))
+	var theirs = _poisson(clamp(UCL.BASE_GOALS * exp(- SIM_GAP_FACTOR * gap), 0.25, SIM_MAX_GOALS))
+	var played = Vector2(mine, theirs)
+	var total = played
+	if leg == 2:
+		total += Vector2(aggscore.y, aggscore.x)
+	# Level after a knockout match (or on aggregate): penalties decide it.
+	if inKnockouts() and leg != 1 and total.x == total.y:
+		if randf() < clamp(0.5 + 0.01 * gap, 0.3, 0.7):
+			total.x += 1
+		else:
+			total.y += 1
 	startMatch()
-	_gamePlayed(Vector2(mine, theirs), true)
+	_gamePlayed(total, true, played)
 
 func _poisson(lam):
 	var l = exp(- lam)
@@ -220,13 +309,15 @@ func _poisson(lam):
 		p *= randf()
 	return k
 
-# Full time. score.x is your side.
-func _gamePlayed(score, simulated = false):
+# Full time. score.x is your side: with knockout aggregates and shootouts it's the tie's score,
+# and matchScore is the 90 minutes of this match alone.
+func _gamePlayed(score, simulated = false, matchScore = null):
 	if not pending:
 		return
 	pending = false
-	var mine = int(score.x)
-	var theirs = int(score.y)
+	var shown = matchScore if matchScore != null else score
+	var mine = int(shown.x)
+	var theirs = int(shown.y)
 	var big = data.get("big", false)
 	var change = eloChange(mine, theirs)
 	var before = title()
@@ -242,7 +333,7 @@ func _gamePlayed(score, simulated = false):
 		data["draws"] += 1
 	else:
 		data["losses"] += 1
-	data["history"].push_front({"club": data["club"], "vs": data["opponent"], "us": mine, "them": theirs, "big": big, "sim": simulated, "change": change})
+	data["history"].push_front({"club": data["club"], "vs": data["opponent"], "us": mine, "them": theirs, "big": big, "sim": simulated, "change": change, "stage": data.get("stage", "")})
 	if data["history"].size() > 40:
 		data["history"].pop_back()
 	var news = "%d-%d against %s. Rating %s%d." % [mine, theirs, data["opponent"], "+" if change >= 0 else "", change]
@@ -263,10 +354,13 @@ func _gamePlayed(score, simulated = false):
 		if _makeSurprise():
 			news += " A SURPRISE job has come in!"
 	data["news"] = news
-	if big:
-		data["lastGiant"] = data["opponent"]
-	data["bigIn"] = _bigGap() if big else data.get("bigIn", 2) - 1
-	_pickOpponent()
+	# On to the next match of the Champions League; the draw doesn't change if you got sacked.
+	var u = _ucl()
+	u._gamePlayed(score if data.get("home", true) else Vector2(score.y, score.x))
+	if not data.get("sacked", false):
+		var note = _syncSeason()
+		if note != "":
+			data["news"] += " " + note
 	saveState()
 
 # --- The sack ----------------------------------------------------------------------------------
@@ -303,7 +397,7 @@ func _sack():
 
 # The strongest club that would hire a manager with your rating.
 func interestLevel():
-	return 71.0 + (data["elo"] - START_ELO) / 20.0
+	return 72.0 + (data["elo"] - START_ELO) / 10.0
 
 func _suitors():
 	var mine = clubRating(data["club"])
@@ -386,7 +480,7 @@ func accept(club):
 	data["news"] = "Done deal! You're the new manager of %s." % club
 	if bonus > 0:
 		data["news"] += " Rating +%d." % bonus
-	_pickOpponent()
+	_startSeason()
 	saveState()
 
 func reject(club):
@@ -472,4 +566,14 @@ func loadState():
 		data["offers"] = []
 		data["newOffers"] = 0
 		data["news"] = "You're now the manager of %s." % data["club"]
+	# Pick up this season's Champions League where it was left (or start one).
+	ucl = null
+	var u = _ucl()
+	if data.has("season") and u.loadState() and u.tTeam == u.files.find(data["club"]):
+		_syncSeason()
+	else:
+		data["season"] = data.get("season", 0)
+		data["seasons"] = data.get("seasons", [])
+		_startSeason()
+	saveState()
 	return true

@@ -212,7 +212,8 @@ func setPlayerParams( var p, var i):
 	lev = floor(lerp(30, 4, lev))
 	
 	var sma = lev + tdata["level"]
-	p.pSmart = sma + (10 - pp["smart"]) * 2
+	# Keepers always read the ball like a 10 for awareness, whatever their rating.
+	p.pSmart = sma + (10 - (max(float(pp["smart"]), 10.0) if i == 0 else pp["smart"])) * 2
 	p.dSmart = 0.016 * p.pSmart
 	p.pTSmart = p.pSmart
 	p.pSpeed = 23 + pp["speed"] * 0.6
@@ -1371,7 +1372,7 @@ func _isStayUp(pid):
 	return pid > 0 and tdata.stayUp != "" and _nameOf(pid) in tdata.stayUp.split(",")
 
 func _isOutlet(pid):
-	return pid > 0 and tdata.setPieceOutlet != "" and opponent.tdata.allUp != "" and _nameOf(pid) == tdata.setPieceOutlet
+	return pid > 0 and tdata.setPieceOutlet != "" and _nameOf(pid) == tdata.setPieceOutlet
 
 func _isLastMan(pid):
 	return pid > 0 and tdata.allUp != "" and _nameOf(pid) == tdata.allUp
@@ -1911,7 +1912,7 @@ func _getDefendFKPos(pid):
 	
 	var posid = pid + (zone - 1) * Global.squad
 	
-	if opponent.tdata.allUp != "" and tdata.setPieceOutlet != "" and Game.resetPos.x * sign(dGoal.x) > 0.0:
+	if tdata.setPieceOutlet != "" and Game.resetPos.x * sign(dGoal.x) > 0.0:
 		if _isOutlet(pid):
 			return _outletSpot()
 		if pid != 3 and pid != 4:
