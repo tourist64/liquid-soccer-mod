@@ -176,7 +176,9 @@ func _pickOpponent():
 
 # Your club for this match: only a copy, the club file is never changed.
 func buildTeam():
-	var td = load(clubPath(data["club"])).duplicate()
+	var td = load(clubPath(data["club"])).toGameScale()
+	if td == load(clubPath(data["club"])):
+		td = td.duplicate()
 	for i in range(12):
 		var pp = td.get("player" + str(i))
 		if typeof(pp) == TYPE_DICTIONARY:
@@ -408,7 +410,10 @@ func seenOffers():
 
 # --- Squad ratings -----------------------------------------------------------------------------
 
-static func rateExact(stat, v):
+static func rateExact(stat, v, raw = false):
+	# FC 27 rated squads already hold 0-99 ratings.
+	if raw:
+		return v
 	var curve = PACE_CURVE if stat == "speed" else (SHOOT_CURVE if stat == "shoot" else CURVE)
 	for i in range(1, curve.size()):
 		if v <= curve[i][0]:
@@ -416,8 +421,11 @@ static func rateExact(stat, v):
 	return 99.0
 
 # A stat as a familiar 0-99 number for the screen.
-static func rate(stat, v):
-	return int(clamp(round(rateExact(stat, float(v))), 1, 99))
+static func rate(stat, v, raw = false):
+	return int(clamp(round(rateExact(stat, float(v), raw)), 1, 99))
+
+static func isRaw(td):
+	return td.get("statScale") != null and td.statScale > 10.0
 
 # Position of squad entry i, from where it lines up when attacking (subs: from their shooting).
 func roleOf(td, i, pp):
@@ -427,14 +435,15 @@ func roleOf(td, i, pp):
 		var depth = td.att[i - 1].y
 		return "DEF" if depth > 0.4 else ("MID" if depth > 0.22 else "FWD")
 	var s = float(pp.get("shoot", 5.0))
-	if s < 6.0:
+	var raw = isRaw(td)
+	if s < (61.0 if raw else 6.0):
 		return "DEF"
-	return "FWD" if s >= 8.0 and s >= float(pp.get("curl", 5.0)) else "MID"
+	return "FWD" if s >= (75.0 if raw else 8.0) and s >= float(pp.get("curl", 5.0)) else "MID"
 
-func ratingOf(pp, role):
+func ratingOf(pp, role, raw = false):
 	var total = 0.0
 	for k in ROLE_WEIGHTS[role]:
-		total += rateExact(k, float(pp.get(k, 5.0))) * ROLE_WEIGHTS[role][k]
+		total += rateExact(k, float(pp.get(k, 50.0 if raw else 5.0)), raw) * ROLE_WEIGHTS[role][k]
 	return int(clamp(round(total), 1, 99))
 
 # --- Saving ------------------------------------------------------------------------------------

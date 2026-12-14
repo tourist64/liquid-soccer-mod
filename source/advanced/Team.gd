@@ -241,3 +241,37 @@ export var cor = [Vector2(0.451, 0.258), Vector2(0.472, 0.456), Vector2(0.62, 0.
 
 
 
+
+# Stat scale of this file: 10 = the game's own numbers, 100 = EA FC 27 ratings (pace, shooting,
+# passing for curl, dribbling for agility, reactions for smart, ...). FC ratings are turned into
+# game numbers when a match loads, so the gameplay maths is unchanged.
+export (float) var statScale = 10.0
+# FC rating -> game number: [offset, factor, cap]. Pace: the fastest (96) is 11. The others are
+# fitted so the squads keep the spread the game was tuned for.
+const FC_MAP = {"speed": [0.0, 0.11458, 11.0], "shoot": [-1.17, 0.1208, 10.0], "curl": [-7.74, 0.2095, 12.0],
+	"agility": [-1.06, 0.1219, 11.0], "smart": [0.05, 0.1071, 11.0], "aggression": [-3.05, 0.1452, 11.0],
+	"strength": [0.0, 0.1, 10.0], "aerial": [-8.17, 0.211, 11.5]}
+const FC_GK_MAP = {"speed": [3.09, 0.0576, 8.0], "shoot": [0.0, 0.1, 10.0], "curl": [-7.09, 0.1609, 10.0],
+	"agility": [-6.09, 0.1852, 12.0], "smart": [-3.16, 0.1521, 12.0], "aggression": [0.0, 0.1, 10.0],
+	"strength": [0.0, 0.1, 10.0], "aerial": [0.0, 0.1, 10.0]}
+
+# One squad entry in game numbers.
+func gameStats(pp, keeper):
+	if statScale <= 10.0 or typeof(pp) != TYPE_DICTIONARY:
+		return pp
+	var out = pp.duplicate()
+	var m = FC_GK_MAP if keeper else FC_MAP
+	for k in m:
+		if out.has(k):
+			out[k] = clamp(m[k][0] + float(out[k]) * m[k][1], 1.0, m[k][2])
+	return out
+
+# A copy of the whole team in game numbers (itself if it already is).
+func toGameScale():
+	if statScale <= 10.0:
+		return self
+	var c = duplicate()
+	for i in range(12):
+		c.set("player" + str(i), gameStats(get("player" + str(i)), i == 0))
+	c.statScale = 10.0
+	return c
