@@ -52,38 +52,6 @@ player0 = {
 "speed": 47
 }
 player1 = {
-"strength": 79,
-"aerial": 88,
-"hitbox": 1.1,
-"block": 0.6,
-"aggression": 83,
-"agility": 72,
-"curl": 71,
-"facehair": 1,
-"hair": Color( 0.080, 0.050, 0.040, 1 ),
-"hairtype": 4,
-"name": "E Militao",
-"shoot": 54,
-"skin": Color( 0.450, 0.290, 0.200, 1 ),
-"smart": 85,
-"speed": 79
-}
-player2 = {
-"strength": 82,
-"longShot": 1.0,
-"aggression": 82,
-"agility": 81,
-"curl": 83,
-"facehair": 2,
-"hair": Color( 0.250, 0.150, 0.080, 1 ),
-"hairtype": 2,
-"name": "F Valverde",
-"shoot": 84,
-"skin": Color( 0.780, 0.570, 0.450, 1 ),
-"smart": 89,
-"speed": 90
-}
-player3 = {
 "aerial": 82,
 "hitbox": 1.25,
 "block": 0.8,
@@ -100,6 +68,40 @@ player3 = {
 "skin": Color( 0.300, 0.190, 0.130, 1 ),
 "smart": 82,
 "speed": 77
+}
+player2 = {
+"pressRes": 0.7,
+"ballWin": 0.8,
+"block": 0.8,
+"strength": 82,
+"aerial": 80,
+"hitbox": 1.2,
+"aggression": 81,
+"agility": 77,
+"curl": 79,
+"facehair": 0,
+"hair": Color( 0.060, 0.040, 0.030, 1 ),
+"hairtype": 0,
+"name": "A Tchouameni",
+"shoot": 70,
+"skin": Color( 0.330, 0.210, 0.140, 1 ),
+"smart": 82,
+"speed": 74
+}
+player3 = {
+"strength": 82,
+"longShot": 1.0,
+"aggression": 82,
+"agility": 81,
+"curl": 83,
+"facehair": 2,
+"hair": Color( 0.250, 0.150, 0.080, 1 ),
+"hairtype": 2,
+"name": "F Valverde",
+"shoot": 84,
+"skin": Color( 0.780, 0.570, 0.450, 1 ),
+"smart": 89,
+"speed": 90
 }
 player4 = {
 "strength": 80,
