@@ -66,6 +66,8 @@ export (String) var allUp = ""
 export (String) var setPieceOutlet = ""
 # Once fallen back (boxDrop), everyone but the two on the ball stays inside the box.
 export (float) var packBox = 0.0
+# While packing the box, how many of the nearest midfielders/attackers go and press the ball.
+export (int) var trackPressers = 2
 # Jumps into a man-to-man trap when their man on the ball is out wide or facing his own goal.
 export (float) var pressTrap = 0.0
 # Defending a cross, every attacker in the box gets his own marker instead of everyone ball-watching.

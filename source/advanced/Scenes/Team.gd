@@ -1350,7 +1350,7 @@ func _trackBackSpot(p):
 	for i in range(1, Global.squad):
 		if i != p.myID and not back.has(i) and not _isStayUp(i) and players[i].carded < 2 and players[i].translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
-	if nearer < TRACK_PRESSERS:
+	if nearer < tdata.trackPressers:
 		var press = Global.ballpos + Global.ballvel * 0.2
 		press.y = 0.0
 		return press
