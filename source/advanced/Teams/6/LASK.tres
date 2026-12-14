@@ -86,6 +86,7 @@ player4 = {
 "aggression": 58,
 "agility": 73,
 "curl": 66,
+"explosive": true,
 "facehair": 0,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 3,
