@@ -1349,7 +1349,7 @@ func _trackBackSpot(p):
 	for i in range(1, Global.squad):
 		if i != p.myID and not back.has(i) and not _isStayUp(i) and players[i].carded < 2 and players[i].translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
-	if nearer < TRACK_PRESSERS:
+	if nearer < tdata.trackPressers:
 		var press = Global.ballpos + Global.ballvel * 0.2
 		press.y = 0.0
 		return press
@@ -1368,7 +1368,7 @@ func _nameOf(pid):
 	return _playerName(p.get_meta("squadSlot") if p.has_meta("squadSlot") else pid)
 
 func _isStayUp(pid):
-	return pid > 0 and tdata.stayUp != "" and _nameOf(pid) == tdata.stayUp
+	return pid > 0 and tdata.stayUp != "" and _nameOf(pid) in tdata.stayUp.split(",")
 
 func _isOutlet(pid):
 	return pid > 0 and tdata.setPieceOutlet != "" and opponent.tdata.allUp != "" and _nameOf(pid) == tdata.setPieceOutlet

@@ -31,10 +31,13 @@ midBlock = 0.2
 setPieces = 1.3
 cornerLockdown = 1.0
 anchorId = 2
-counterPress = 1.0
+counterPress = 0.0
 counterPressers = 2
 offsideTrap = 0.2
-boxDrop = 0.6
+boxDrop = 1.0
+packBox = 1.0
+stayUp = "K Mbappe"
+trackPressers = 1
 setPieceOutlet = "K Mbappe"
 player0 = {
 "aggression": 6.0,
