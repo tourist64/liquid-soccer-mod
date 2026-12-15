@@ -244,6 +244,7 @@ func setPlayerParams( var p, var i):
 		p.get_node("BallCollider/CollisionShape").scale = Vector3.ONE * hitbox
 	_setHeight(p, pp.get("height", 1.0))
 	p.set("pLongShot", pp.get("longShot", 0.0))
+	p.set("pCloseRange", pp.get("closeRange", 0.0))
 	p.set("pPressRes", pp.get("pressRes", 0.0))
 	p.set("pBallWin", pp.get("ballWin", 0.0))
 	if Global.elevenMode and p.get("myTrapArea") != null:

@@ -12,6 +12,7 @@ var pTSmart = 10
 var pShoot = 0.75
 var pCurl = 0.75
 var pLongShot = 0.0
+var pCloseRange = 0.0
 var pPressRes = 0.0
 var pBallWin = 0.0
 var pStrength = 0.5
@@ -378,6 +379,13 @@ func chipPass( var human):
 			return true
 	
 	return false
+# Close-range finishing (pCloseRange, see shoot()). Tune here: CLOSE_POWER is the extra shot
+# speed at full effect (0.2 = 20% harder), CLOSE_LIFT_CUT how much of the shot's rise is taken
+# off (0.5 = half), CLOSE_FULL / CLOSE_NONE the distances to the target where it is full / gone.
+const CLOSE_POWER = 0.2
+const CLOSE_LIFT_CUT = 0.5
+const CLOSE_FULL = 30.0
+const CLOSE_NONE = 50.0
 func shoot( var targ):
 	
 	
@@ -395,6 +403,10 @@ func shoot( var targ):
 		return
 		
 	var shotV = targ - ball.translation
+	# Close-range finisher ("closeRange" in the squad file, 0 to 1): from inside about the box
+	# the shot is struck harder and kept lower, so the keeper has less time and it stays under the
+	# bar. Full effect within CLOSE_FULL of the target, gone by CLOSE_NONE; long shots are untouched.
+	var closeRange = pCloseRange * (1.0 - smoothstep(CLOSE_FULL * Global.ps, CLOSE_NONE * Global.ps, shotV.length()))
 	
 	
 	myTeam.posession = false
@@ -405,19 +417,19 @@ func shoot( var targ):
 	var longRange = pLongShot * smoothstep(55.0, 110.0, shotV.length())
 	shotV = shotV.normalized()
 	shotcurl.z *= 1.1
-	var yadd = range_lerp(pShoot, 0.0, 1.0, 0.35, 0.075)
+	var yadd = range_lerp(pShoot, 0.0, 1.0, 0.35, 0.075) * (1.0 - CLOSE_LIFT_CUT * closeRange)
 	if lowshot:
 		yadd *= lerp(0.5, 0.01, pShoot)
 		shotcurl.y *= 0.05
 	shotV += Vector3(0, yadd * (1.0 - shotcharge), 0)
 	
-	shotV.z += rand_range( - 0.2, 0.2) * (1.0 - pShoot) * (1.0 - longRange)
+	shotV.z += rand_range( - 0.2, 0.2) * (1.0 - pShoot) * (1.0 - longRange) * (1.0 - closeRange)
 	
 	if (shotcurl.y > 0):
 		shotV.y += 0.05
 		shotcurl.y = shotcurl.y * - 2.1
 		shotcharge *= 1.1
-	shotV = shotV * lerp(100, lerp(130, 165, pShoot), 1.0 - shotcharge) * (1.0 + 0.2 * longRange)
+	shotV = shotV * lerp(100, lerp(130, 165, pShoot), 1.0 - shotcharge) * (1.0 + 0.2 * longRange) * (1.0 + CLOSE_POWER * closeRange)
 	
 	
 	canControl = false
