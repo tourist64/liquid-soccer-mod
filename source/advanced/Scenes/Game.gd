@@ -325,11 +325,9 @@ func _ready():
 	print(rt.size.x, " ", rt.size.y)
 	
 	if rt.size.x != Global.vpRes[0]:
-		$VPC / VP.size.x = rt.size.x
-		$VPC / VP.size.y = rt.size.y
+		$VPC / VP.size = Global.renderSize(rt.size)
 	else:
-		$VPC / VP.size.x = Global.vpRes[0]
-		$VPC / VP.size.y = Global.vpRes[1]
+		$VPC / VP.size = Global.renderSize(Vector2(Global.vpRes[0], Global.vpRes[1]))
 	
 	
 	

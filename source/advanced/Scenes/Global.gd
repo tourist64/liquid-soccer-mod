@@ -111,6 +111,9 @@ signal adDone
 func _ready():
 	
 	randomize()
+	# Gameplay runs per rendered frame and is tuned for 60: don't run faster on high-refresh
+	# screens. 62 (not 60) so a 60 Hz display never has a frame skipped by timer jitter.
+	Engine.target_fps = 62
 	teamsReady.append(false)
 	teamsReady.append(false)
 	stats = load("res://Scenes/Stats.tscn").instance()
@@ -410,6 +413,9 @@ func _applyConfig():
 		config.set_value("gfx", "shadtype", 0)
 	OS.set_use_vsync(true)
 	config.save("user://slssettings.cfg")
+	if LOW_END_BUILD:
+		config.set_value("gfx", "doshadows", false)
+		config.set_value("gfx", "particles", false)
 	doParticles = config.get_value("gfx", "particles", null)
 	if doParticles == null:
 		doParticles = false
@@ -783,12 +789,100 @@ func _fitFullWindow():
 		vpc.rect_size = vs
 		# The container resizes its viewport to the 2D size; render at window resolution instead.
 		var rt = get_tree().get_root()
+		var vp = vpc.get_node("VP")
 		if rt.size.x != vpRes[0]:
-			vpc.get_node("VP").size = rt.size
+			vp.size = renderSize(rt.size)
 		else:
-			vpc.get_node("VP").size = Vector2(vpRes[0], vpRes[1])
+			vp.size = renderSize(Vector2(vpRes[0], vpRes[1]))
+		# Smooth (bilinear) upscale when the 3D view renders below window size.
+		vp.get_texture().flags = Texture.FLAG_FILTER
 	if _fwScene.has_node("Hud"):
 		_fwScene.get_node("Hud").rect_position = ((vs - FULLWINDOW_BASE) * 0.5).floor()
+
+# --- Low-end performance -----------------------------------------------------
+# The 3D view renders at a fraction of the window (RENDER_SCALES) and is stretched to
+# fill it, so slow GPUs (Chromebooks) shade far fewer pixels. During play a governor
+# times real frames: below PERF_LOW_FPS it steps the resolution down, and after a
+# steady run at PERF_HIGH_FPS it steps back up (never above a level that was too slow).
+# If a step down doesn't help, the slowdown isn't pixels, so it goes back and stays.
+# Only the picture changes: the game's view size ratios and logic are untouched.
+const LOW_END_BUILD = false
+const RENDER_SCALES = [1.0, 0.85, 0.72, 0.6, 0.5]
+const RENDER_START_PIXELS_LOW_END = 1024 * 576
+const PERF_LOW_FPS = 50.0
+const PERF_HIGH_FPS = 58.0
+const PERF_WINDOW_USEC = 1500000
+const PERF_SETTLE_USEC = 2000000
+const PERF_HITCH_USEC = 250000
+const PERF_GOOD_WINDOWS = 4
+const PERF_MIN_GAIN = 1.08   # a step down must buy at least 8% more frames to count
+var renderLevel = -1
+var _perfMinLevel = 0
+var _perfLocked = false
+var _perfStart = 0
+var _perfLast = 0
+var _perfFrames = 0
+var _perfGood = 0
+var _perfDropFps = 0.0
+
+func renderSize(full):
+	if renderLevel < 0:
+		renderLevel = 0
+		if LOW_END_BUILD:
+			while renderLevel < RENDER_SCALES.size() - 1 and full.x * full.y * pow(RENDER_SCALES[renderLevel], 2) > RENDER_START_PIXELS_LOW_END:
+				renderLevel += 1
+	var s = RENDER_SCALES[renderLevel]
+	return Vector2(max(1.0, round(full.x * s)), max(1.0, round(full.y * s)))
+
+func _setRenderLevel(l):
+	l = int(clamp(l, 0, RENDER_SCALES.size() - 1))
+	if l == renderLevel:
+		return
+	renderLevel = l
+	_fitFullWindow()
+
+func _process(_delta):
+	if _fwScene == null or not is_instance_valid(_fwScene) or _perfLocked:
+		_perfStart = 0
+		return
+	var now = OS.get_ticks_usec()
+	# A long frame (loading, a pause, a hidden tab) restarts the measurement.
+	if _perfStart == 0 or now - _perfLast > PERF_HITCH_USEC:
+		_perfStart = now + PERF_SETTLE_USEC
+		_perfFrames = 0
+	_perfLast = now
+	if now < _perfStart:
+		return
+	_perfFrames += 1
+	var span = now - _perfStart
+	if span < PERF_WINDOW_USEC:
+		return
+	var fps = (_perfFrames - 1) * 1000000.0 / span
+	_perfStart = now
+	_perfFrames = 1
+	_perfStep(fps)
+
+func _perfStep(fps):
+	var dropped = _perfDropFps
+	_perfDropFps = 0.0
+	if fps < PERF_LOW_FPS:
+		_perfGood = 0
+		if dropped > 0.0 and fps < dropped * PERF_MIN_GAIN:
+			# Fewer pixels didn't help (CPU bound): undo that step and stop adapting.
+			_perfLocked = true
+			_setRenderLevel(renderLevel - 1)
+			return
+		if renderLevel < RENDER_SCALES.size() - 1:
+			_perfMinLevel = max(_perfMinLevel, renderLevel + 1)
+			_perfDropFps = fps
+			_setRenderLevel(renderLevel + 1)
+	elif fps >= PERF_HIGH_FPS:
+		_perfGood += 1
+		if _perfGood >= PERF_GOOD_WINDOWS and renderLevel > _perfMinLevel:
+			_perfGood = 0
+			_setRenderLevel(renderLevel - 1)
+	else:
+		_perfGood = 0
 
 func exitFullWindow(scene):
 	if scene != _fwScene:
