@@ -223,6 +223,26 @@ func _clearBall():
 	AI._losePosession()
 	
 const LOB_MAX_PACE = 230.0
+# Long lobs hang in the air longer instead of being hit flatter and harder: same landing spot,
+# flight time grows with distance (about 1.8 s at 100 units, 2.9 s at 200, capped at 3.6 s).
+# Tune: LOB_HANG_PER larger = quicker long lobs, smaller = slower; LOB_SLOW_FROM = shortest lob touched.
+const LOB_SLOW_FROM = 100.0
+const LOB_HANG_BASE = 0.7
+const LOB_HANG_PER = 90.0
+const LOB_HANG_MAX = 3.6
+# Where the old flat lob came down, as a share of the pass distance, so the aim doesn't move.
+const LOB_REACH = 1.1
+# Air drag on a free ball: its own linear_damp 0.2 plus the default area damp 0.1.
+const LOB_AIR_DRAG = 0.3
+
+func _lobLaunch(flat):
+	var d = flat.length()
+	var hang = min(LOB_HANG_BASE + d / LOB_HANG_PER, LOB_HANG_MAX)
+	var g = 20.0 * ball.gravity_scale
+	var fade = 1.0 - exp( - LOB_AIR_DRAG * hang)
+	var v = flat * (LOB_REACH * LOB_AIR_DRAG / fade)
+	v.y = g * (hang / fade - 1.0 / LOB_AIR_DRAG)
+	return v
 
 func chipPass( var human):
 	
@@ -331,7 +351,13 @@ func chipPass( var human):
 					_loftAt(translation + Vector3(myTeam.passDir.x, 0.0, myTeam.passDir.z))
 			else:
 				# Lobs aren't capped at the usual pass pace: from anywhere on the pitch they can carry all the way to the far end.
-				ball._passBall((myTeam.passDir + Vector3(0, h * 30.0, 0)) * 0.8, self, clamp(myTeam.passDir.length() * 1.1, 0.0, LOB_MAX_PACE))
+				var flat = Vector3(myTeam.passDir.x, 0.0, myTeam.passDir.z)
+				if flat.length() > LOB_SLOW_FROM:
+					# _passBall adds 5 of lift itself.
+					var lob = _lobLaunch(flat) - Vector3(0, 5, 0)
+					ball._passBall(lob, self, lob.length())
+				else:
+					ball._passBall((myTeam.passDir + Vector3(0, h * 30.0, 0)) * 0.8, self, clamp(myTeam.passDir.length() * 1.1, 0.0, LOB_MAX_PACE))
 			
 			myTeam.momentum = true
 			myTeam.opponent.momentum = false
