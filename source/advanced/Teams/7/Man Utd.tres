@@ -27,16 +27,16 @@ counter = 0.5
 crossing = 0.5
 player0 = {
 "aggression": 5.5,
-"agility": 9.0,
-"curl": 5.5,
+"agility": 9.1,
+"curl": 5.3,
 "facehair": 0,
 "hair": Color( 0.300, 0.200, 0.110, 1 ),
 "hairtype": 1,
 "name": "S Lammens",
 "shoot": 4.5,
 "skin": Color( 0.920, 0.760, 0.650, 1 ),
-"smart": 7.5,
-"speed": 6.0
+"smart": 9.31,
+"speed": 5.74
 }
 player1 = {
 "aggression": 9.0,

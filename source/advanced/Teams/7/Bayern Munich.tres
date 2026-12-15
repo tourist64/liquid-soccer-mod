@@ -35,16 +35,16 @@ midBlock = 1.0
 boxDrop = 0.6
 player0 = {
 "aggression": 8.0,
-"agility": 8.5,
-"curl": 9.5,
+"agility": 8.54,
+"curl": 6.91,
 "facehair": 0,
 "hair": Color( 0.850, 0.700, 0.400, 1 ),
 "hairtype": 4,
 "name": "M Neuer",
 "shoot": 4.0,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
-"smart": 9.0,
-"speed": 7.0
+"smart": 9.16,
+"speed": 4.93
 }
 player1 = {
 "aggression": 9.5,

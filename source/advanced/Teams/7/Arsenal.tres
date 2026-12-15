@@ -42,8 +42,8 @@ stayUp = "K Havertz"
 allUp = "W Saliba"
 player0 = {
 "aggression": 6.0,
-"agility": 10.5,
-"curl": 7.5,
+"agility": 10.21,
+"curl": 7.07,
 "facehair": 2,
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 2,
@@ -51,8 +51,8 @@ player0 = {
 "name": "D Raya",
 "shoot": 5.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 10.0,
-"speed": 6.5
+"smart": 9.92,
+"speed": 6.43
 }
 player1 = {
 "ballWin": 0.8,

@@ -33,16 +33,16 @@ setPieces = 1.2
 crossing = 0.6
 player0 = {
 "aggression": 6.0,
-"agility": 10.0,
-"curl": 5.0,
+"agility": 9.84,
+"curl": 5.62,
 "facehair": 0,
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 6,
 "name": "J Oblak",
 "shoot": 4.0,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
-"smart": 10.5,
-"speed": 5.5
+"smart": 10.22,
+"speed": 5.85
 }
 player1 = {
 "aggression": 9.5,

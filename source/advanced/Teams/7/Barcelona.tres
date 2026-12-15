@@ -33,16 +33,16 @@ sweeperKeeper = 1.0
 crossMark = 1.0
 player0 = {
 "aggression": 6.0,
-"agility": 10.0,
-"curl": 5.5,
+"agility": 9.84,
+"curl": 5.78,
 "facehair": 1,
 "hair": Color( 0.120, 0.080, 0.050, 1 ),
 "hairtype": 3,
 "name": "J Garcia",
 "shoot": 4.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 9.5,
-"speed": 6.0
+"smart": 9.62,
+"speed": 5.74
 }
 player1 = {
 "aggression": 9.5,
