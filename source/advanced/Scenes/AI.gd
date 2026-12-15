@@ -497,9 +497,18 @@ func playingState():
 			marking = null
 	elif (myTeam.zone == 3) and myTeam.momentum and myTeam.tdata.unitShape <= 0.0 and not myTeam._boxCrashing(myPlayer):
 		t = (t * 0.7 + (Global.ballpos + Global.ballvel * 0.3) * 0.3)
-	var markSpot = _manMarkSpot()
-	if markSpot != null and not myPlayer.ball._isCrossing():
-		t = markSpot
+	# Everyone not pressing the ball marks a man (see Team._manMarkAllSpot); the older back-line
+	# man-marking only steps in when he has no man of his own.
+	var manSpot = myTeam._manMarkAllSpot(myPlayer)
+	if manSpot != null:
+		_dropMark()
+		t = manSpot
+		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > myTeam.MARK_SPRINT * Global.ps:
+			myPlayer._burst()
+	else:
+		var markSpot = _manMarkSpot()
+		if markSpot != null and not myPlayer.ball._isCrossing():
+			t = markSpot
 	# Counter-press: straight after losing the ball, the nearest players swarm the carrier.
 	if myTeam._counterPressing() and myTeam._counterPresser(myPlayer):
 		var carrier = myTeam.opponent.pplayer
@@ -517,7 +526,8 @@ func playingState():
 		t = trapSpot
 		if myPlayer.pSpeed <= myPlayer.pOSpeed:
 			myPlayer._burst()
-	t = _packBox(t)
+	if manSpot == null:
+		t = _packBox(t)
 	var boxMan = myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
 		t = boxMan

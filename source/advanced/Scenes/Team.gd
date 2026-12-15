@@ -1345,15 +1345,9 @@ func _trackBackSpot(p):
 		return null
 	if _isStayUp(p.myID):
 		return _stayUpSpot(p)
-	var back = _markerIds()
-	if back.has(p.myID):
+	if _markerIds().has(p.myID):
 		return null
-	var mine = p.translation.distance_squared_to(Global.ballpos)
-	var nearer = 0
-	for i in range(1, Global.squad):
-		if i != p.myID and not back.has(i) and not _isStayUp(i) and players[i].carded < 2 and players[i].translation.distance_squared_to(Global.ballpos) < mine:
-			nearer += 1
-	if nearer < tdata.trackPressers:
+	if _trackPresser(p):
 		var press = Global.ballpos + Global.ballvel * 0.2
 		press.y = 0.0
 		return press
@@ -1361,6 +1355,21 @@ func _trackBackSpot(p):
 	var depth = max(min(TRACK_DEPTH * Global.ps, ballDepth - BOX_GOAL_SIDE), LINE_MIN_DEPTH)
 	var z = clamp(formation[p.myID].y * BOX_SQUEEZE + Global.ballpos.z * BOX_BALL_SHIFT, - BOX_MAX_WIDTH * Global.ps, BOX_MAX_WIDTH * Global.ps)
 	return Vector3(dGoal.x - sign(dGoal.x) * depth, 0.0, z)
+
+# One of the trackPressers midfielders/attackers nearest the ball, who go and press it while the
+# rest track back.
+func _trackPresser(p):
+	if p.myID == 0 or not _trackingBack() or _isStayUp(p.myID):
+		return false
+	var back = _markerIds()
+	if back.has(p.myID):
+		return false
+	var mine = p.translation.distance_squared_to(Global.ballpos)
+	var nearer = 0
+	for i in range(1, Global.squad):
+		if i != p.myID and not back.has(i) and not _isStayUp(i) and players[i].carded < 2 and players[i].translation.distance_squared_to(Global.ballpos) < mine:
+			nearer += 1
+	return nearer < tdata.trackPressers
 
 # --- Named jobs: the outlet up front, the lone man at the back ----------------------------------
 const STAY_UP_DEPTH = 145.0       # from our own goal: just past halfway
@@ -1611,6 +1620,119 @@ func _crossMarkSpot(p):
 	var toGoal = dGoal - spot
 	toGoal.y = 0.0
 	return spot + toGoal.normalized() * CROSS_MARK_GOALSIDE
+
+# --- Man marking every attacker (all sides, every mode) -----------------------------------------
+# Whenever the other side has the ball, every outfield player who isn't pressing it picks up one
+# attacker and stands goal-side of him, instead of holding a zonal spot or watching the ball.
+# Attackers near the ball or between it and our goal are marked, the most dangerous (nearest our
+# goal) first, so when they outnumber us the men left free are the ones furthest from goal. Any
+# players left over keep their usual spot as cover. The keeper, stayUp outlets and poachers keep
+# their jobs. Marks are held between reassignments so nobody swaps men every frame.
+const MARK_ALL = true             # false turns the whole thing off
+const MARK_BEHIND_BALL = 25.0     # attackers up to this far behind the ball (towards their goal) still get a man
+const MARK_NEAR_BALL = 30.0       # as does any attacker this close to the ball
+const MARK_MAX_DEPTH = 200.0      # nobody follows a man further than this from our goal
+const MARK_TIGHT = 3.0            # goal-side gap on a man near the ball...
+const MARK_LOOSE = 9.0            # ...and on a man far from it, leaning towards the ball
+const MARK_LOOSE_FROM = 15.0      # the gap opens from this far from the ball...
+const MARK_LOOSE_AT = 80.0        # ...to fully loose at this distance
+const MARK_REASSIGN_FRAMES = 45   # full reassignment this often; in between a mark only changes when it's lost
+const MARK_KEEP = 0.6             # on a reassignment, a player's distance to his own man counts this much
+const MARK_SPRINT = 10.0          # further than this from his spot: sprint
+const MARK_PACK_DEPTH = 38.0      # packing the box, the same box as AI.PACK_DEPTH/PACK_WIDTH
+const MARK_PACK_WIDTH = 50.0
+var manMarksFrame = - 1
+var manMarksFull = - 1000
+var manMarks = {}                 # our player -> the attacker he marks
+
+func _markingAll():
+	if not MARK_ALL or not Global.gameOn or isCorner or opponent.isCorner or posession or ball._isCrossing():
+		return false
+	return opponent.posession or opponent.passto != null
+
+# Free to pick up a man: not the one pressing the ball and not on another job.
+func _canManMark(p):
+	var id = p.myID
+	if id == 0 or not p.isAI or p.carded > 1 or p == closest or p.AI.state != p.AI.pstate.PLAYING:
+		return false
+	if _isStayUp(id) or _isPoacher(id):
+		return false
+	if _counterPressing() and _counterPresser(p):
+		return false
+	return _pressTrapSpot(p) == null and not _trackPresser(p)
+
+# Worth marking: near the ball, or between it and our goal.
+func _markable(o, carrier):
+	if o == carrier or o.carded > 1:
+		return false
+	var depth = abs(o.translation.x - dGoal.x)
+	if depth > MARK_MAX_DEPTH * Global.ps:
+		return false
+	# Packing the box: only men who come inside it.
+	if _packingBox() and (depth > MARK_PACK_DEPTH * Global.ps or abs(o.translation.z) > MARK_PACK_WIDTH * Global.ps):
+		return false
+	if depth <= abs(Global.ballpos.x - dGoal.x) + MARK_BEHIND_BALL * Global.ps:
+		return true
+	return o.translation.distance_to(Global.ballpos) < MARK_NEAR_BALL * Global.ps
+
+func _assignManMarks():
+	var carrier = opponent.pplayer if opponent.posession else null
+	var attackers = []
+	for i in range(1, Global.squad):
+		if _markable(opponent.players[i], carrier):
+			attackers.append(opponent.players[i])
+	attackers.sort_custom(self, "_nearerOurGoal")
+	var free = []
+	for i in range(1, Global.squad):
+		if _canManMark(players[i]):
+			free.append(players[i])
+	var before = manMarks
+	manMarks = {}
+	var full = Engine.get_physics_frames() - manMarksFull >= MARK_REASSIGN_FRAMES
+	if full:
+		manMarksFull = Engine.get_physics_frames()
+	else:
+		# Between reassignments everyone keeps his man while both are still in it.
+		for p in before:
+			var o = before[p]
+			if free.has(p) and attackers.has(o):
+				manMarks[p] = o
+				free.erase(p)
+				attackers.erase(o)
+	for o in attackers:
+		var best = null
+		var bd = 1000000.0
+		for p in free:
+			var d = p.translation.distance_to(o.translation)
+			if before.get(p) == o:
+				d *= MARK_KEEP
+			if d < bd:
+				bd = d
+				best = p
+		if best == null:
+			break
+		manMarks[best] = o
+		free.erase(best)
+
+# Where this player stands to mark his man, or null when he has none.
+func _manMarkAllSpot(p):
+	if not _markingAll():
+		return null
+	if Engine.get_physics_frames() != manMarksFrame:
+		manMarksFrame = Engine.get_physics_frames()
+		_assignManMarks()
+	var man = manMarks.get(p)
+	if man == null:
+		return null
+	var at = man.translation + man.velocity * 0.2
+	at.y = 0.0
+	var bp = Global.ballpos
+	bp.y = 0.0
+	var loose = smoothstep(MARK_LOOSE_FROM * Global.ps, MARK_LOOSE_AT * Global.ps, at.distance_to(bp))
+	var toGoal = dGoal - at
+	toGoal.y = 0.0
+	var dir = (toGoal.normalized() + (bp - at).normalized() * 0.5 * loose).normalized()
+	return at + dir * lerp(MARK_TIGHT, MARK_LOOSE, loose)
 
 # --- The touchline trap (pressTrap) -----------------------------------------------------------
 # The block holds its shape until their man on the ball, in their own half, is out wide or
