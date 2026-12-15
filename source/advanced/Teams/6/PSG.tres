@@ -75,6 +75,21 @@ player2 = {
 "speed": 92
 }
 player3 = {
+"strength": 78,
+"aggression": 75,
+"agility": 86,
+"curl": 80,
+"explosive": true,
+"facehair": 1,
+"hair": Color( 0.080, 0.050, 0.040, 1 ),
+"hairtype": 5,
+"name": "N Mendes",
+"shoot": 77,
+"skin": Color( 0.450, 0.290, 0.200, 1 ),
+"smart": 87,
+"speed": 94
+}
+player4 = {
 "strength": 59,
 "aggression": 77,
 "agility": 91,
@@ -86,20 +101,6 @@ player3 = {
 "shoot": 81,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 90,
-"speed": 72
-}
-player4 = {
-"strength": 73,
-"aggression": 88,
-"agility": 87,
-"curl": 84,
-"facehair": 0,
-"hair": Color( 0.550, 0.380, 0.200, 1 ),
-"hairtype": 6,
-"name": "J Neves",
-"shoot": 75,
-"skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 87,
 "speed": 72
 }
 player5 = {
@@ -161,19 +162,18 @@ player8 = {
 "speed": 74
 }
 player9 = {
-"strength": 78,
-"aggression": 75,
-"agility": 86,
-"curl": 80,
-"explosive": true,
-"facehair": 1,
-"hair": Color( 0.080, 0.050, 0.040, 1 ),
-"hairtype": 5,
-"name": "N Mendes",
-"shoot": 77,
-"skin": Color( 0.450, 0.290, 0.200, 1 ),
+"strength": 73,
+"aggression": 88,
+"agility": 87,
+"curl": 84,
+"facehair": 0,
+"hair": Color( 0.550, 0.380, 0.200, 1 ),
+"hairtype": 6,
+"name": "J Neves",
+"shoot": 75,
+"skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 87,
-"speed": 94
+"speed": 72
 }
 player10 = {
 "strength": 70,
@@ -203,7 +203,7 @@ player11 = {
 "smart": 84,
 "speed": 88
 }
-def = [ Vector2( 0.36, 0.8 ), Vector2( 0.64, 0.8 ), Vector2( 0.38, 0.62 ), Vector2( 0.62, 0.62 ), Vector2( 0.2, 0.42 ), Vector2( 0.5, 0.34 ), Vector2( 0.8, 0.42 ) ]
-mid = [ Vector2( 0.34, 0.66 ), Vector2( 0.7, 0.62 ), Vector2( 0.38, 0.46 ), Vector2( 0.62, 0.46 ), Vector2( 0.17, 0.26 ), Vector2( 0.5, 0.2 ), Vector2( 0.83, 0.26 ) ]
-att = [ Vector2( 0.34, 0.58 ), Vector2( 0.8, 0.46 ), Vector2( 0.38, 0.34 ), Vector2( 0.62, 0.34 ), Vector2( 0.14, 0.13 ), Vector2( 0.5, 0.09 ), Vector2( 0.86, 0.13 ) ]
+def = [ Vector2( 0.36, 0.8 ), Vector2( 0.64, 0.8 ), Vector2( 0.32, 0.64 ), Vector2( 0.62, 0.62 ), Vector2( 0.2, 0.42 ), Vector2( 0.5, 0.34 ), Vector2( 0.8, 0.42 ) ]
+mid = [ Vector2( 0.34, 0.66 ), Vector2( 0.7, 0.62 ), Vector2( 0.28, 0.46 ), Vector2( 0.62, 0.46 ), Vector2( 0.17, 0.26 ), Vector2( 0.5, 0.2 ), Vector2( 0.83, 0.26 ) ]
+att = [ Vector2( 0.34, 0.58 ), Vector2( 0.8, 0.46 ), Vector2( 0.24, 0.32 ), Vector2( 0.62, 0.34 ), Vector2( 0.14, 0.13 ), Vector2( 0.5, 0.09 ), Vector2( 0.86, 0.13 ) ]
 cor = [ Vector2( 0.62, 0.08 ), Vector2( 0.47, 0.1 ), Vector2( 0.5, 0.24 ), Vector2( 0.56, 0.22 ), Vector2( 0.4, 0.06 ), Vector2( 0.53, 0.12 ), Vector2( 0.45, 0.16 ) ]
