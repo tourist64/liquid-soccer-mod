@@ -33,16 +33,16 @@ counter = 0.5
 counterPressers = 3
 player0 = {
 "aggression": 6.5,
-"agility": 11.0,
-"curl": 5.0,
+"agility": 10.58,
+"curl": 4.49,
 "facehair": 1,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 3,
 "name": "G Donnarumma",
 "shoot": 4.5,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
-"smart": 10.0,
-"speed": 6.0
+"smart": 9.92,
+"speed": 5.74
 }
 player1 = {
 "aggression": 10.0,

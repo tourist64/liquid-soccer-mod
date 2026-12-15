@@ -37,16 +37,16 @@ cornerOutlets = 2
 setPieceOutlet = "K Mbappe"
 player0 = {
 "aggression": 6.0,
-"agility": 10.5,
-"curl": 5.0,
+"agility": 10.21,
+"curl": 5.46,
 "facehair": 2,
 "hair": Color( 0.550, 0.380, 0.200, 1 ),
 "hairtype": 3,
 "name": "T Courtois",
 "shoot": 5.0,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
-"smart": 11.0,
-"speed": 5.0
+"smart": 10.53,
+"speed": 5.8
 }
 player1 = {
 "aerial": 10.5,
