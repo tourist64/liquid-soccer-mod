@@ -1225,6 +1225,9 @@ func _looseBall():
 	return not posession and passto == null and not opponent.posession and opponent.passto == null
 
 func _getPlayPos(pid):
+	# Our corner against Mbappe: one man stays goal side of him on halfway.
+	if _isMbappeWatch(pid):
+		return _mbappeWatchSpot()
 	# While their all-up corner is live the outlet waits on halfway and our last man stays home.
 	if Global.gameOn and isCorner and _isOutlet(pid):
 		return _outletSpot()
@@ -1343,6 +1346,8 @@ func _trackingBack():
 func _trackBackSpot(p):
 	if p.myID == 0 or not _trackingBack():
 		return null
+	if _isMbappeWatch(p.myID):
+		return _mbappeWatchSpot()
 	if _isStayUp(p.myID):
 		return _stayUpSpot(p)
 	var back = _markerIds()
@@ -1389,6 +1394,56 @@ func _outletSpot():
 
 func _lastManSpot():
 	return Vector3( - sign(goal.x) * ALL_UP_BACK, 0.0, 0.0)
+
+# --- Our corner against Mbappe ------------------------------------------------------------------
+# When an AI side takes a corner and the other side has Mbappe on the pitch, its deepest man never
+# goes up: he waits on halfway goal side of Mbappe and shadows him until the corner phase is over,
+# so a cleared ball can't send Mbappe in alone. Nobody else's corner job changes.
+const MBAPPE_NAME = "K Mbappe"
+const WATCH_GAP = 6.0          # stand this far goal side of him
+const WATCH_HALFWAY = 4.0      # and never further up than just inside our own half
+var mbappeWatch = - 1
+
+func _mbappeId():
+	for i in range(1, Global.squad):
+		var o = opponent.players[i]
+		if o.carded < 2 and opponent._nameOf(i) == MBAPPE_NAME:
+			return i
+	return - 1
+
+# Called once the corner taker is settled. Picks the man the corner shape already leaves deepest
+# (the last man on an all-up side), never the taker or the keeper.
+func _pickMbappeWatch():
+	mbappeWatch = - 1
+	if not AIteam or _mbappeId() < 0:
+		return
+	var best = - 1
+	for i in range(1, Global.squad):
+		var p = players[i]
+		if p == Game.kickTaker or p.carded > 1:
+			continue
+		if _isLastMan(i):
+			best = i
+			break
+		if best < 0 or tdata.cor[i - 1].y > tdata.cor[best - 1].y:
+			best = i
+	mbappeWatch = best
+	if best > 0:
+		players[best].AI.target = _mbappeWatchSpot()
+		players[best].AI.atarget = players[best].AI.target
+
+func _isMbappeWatch(pid):
+	return pid > 0 and pid == mbappeWatch and opponent.isCorner and (Global.gameOn or state == teamState.LINEUP) and _mbappeId() >= 0
+
+func _mbappeWatchSpot():
+	var id = _mbappeId()
+	var at = opponent.players[id].translation
+	# Before the kick he is still walking out: use where their set-up sends him.
+	if not Global.gameOn and opponent._isOutlet(id):
+		at = opponent._outletSpot()
+	var s = sign(dGoal.x)
+	var x = s * max(at.x * s + WATCH_GAP * Global.ps, WATCH_HALFWAY * Global.ps)
+	return Vector3(x, 0.0, at.z)
 
 # Where everyone stands for our own corner or attacking free kick when we send them all up.
 func _allUpSpot(pid):
@@ -1712,7 +1767,7 @@ func _flatLine(t, p):
 	if Global.elevenMode or not Global.gameOn or isCorner or posession or not opponent.posession or opponent.pplayer == null:
 		return t
 	var ids = _markerIds()
-	if not ids.has(p.myID):
+	if not ids.has(p.myID) or _isMbappeWatch(p.myID):
 		return t
 	var ballDepth = abs(Global.ballpos.x - dGoal.x)
 	if ballDepth < LINE_FREE_DEPTH * Global.ps or _crossThreat():
@@ -1850,6 +1905,8 @@ func _getPosessionPos( var pid, var pos, var tforce):
 	return ptarget
 
 func _getDefendPos(pid):
+	if _isMbappeWatch(pid):
+		return _mbappeWatchSpot()
 	
 	var posid = pid + (zone - 1) * Global.squad
 	var ppos
@@ -2020,6 +2077,8 @@ func _lockdownMark(pid):
 	return spot
 
 func _getMarkPosition( var pid):
+	if _isMbappeWatch(pid):
+		return _mbappeWatchSpot()
 	if isCorner and not Global.elevenMode and tdata.cornerLockdown > 0.0:
 		return _lockdownMark(pid)
 	
@@ -2622,6 +2681,7 @@ func _corner( var side, var e):
 		Game.kickTaker = specialist
 	
 	Game.kickTaker.AI.setTarget(posi + posi * 0.04)
+	_pickMbappeWatch()
 	state = teamState.LINEUP
 	pplayer = Game.kickTaker
 	
