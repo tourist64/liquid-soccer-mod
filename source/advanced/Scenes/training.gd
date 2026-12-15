@@ -28,6 +28,8 @@ func _ready():
 	Global.game = self
 	Global.isTutorial = true
 	hud = $Hud
+	if Global.LOW_END_BUILD and has_node("DirectionalLight"):
+		$DirectionalLight.shadow_enabled = false
 	Global.enterFullWindow(self)
 	Global.gameOn = false
 	ball = $Ball

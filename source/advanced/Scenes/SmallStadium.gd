@@ -312,5 +312,5 @@ func _applause():
 		mat.set_shader_param("framerange", 30.0)
 func _setShadows():
 	var shads = Global.config.get_value("gfx", "doshadows")
-	$DirectionalLight.shadow_enabled = shads
+	$DirectionalLight.shadow_enabled = shads and not Global.LOW_END_BUILD
 	

@@ -224,9 +224,6 @@ fxaa = true
 sharpen_intensity = 0.5
 usage = 3
 render_target_update_mode = 3
-shadow_atlas_size = 1024
-shadow_atlas_quad_0 = 1
-shadow_atlas_quad_1 = 1
 
 [node name="ChampBanner" type="MeshInstance" parent="VPC/VP"]
 transform = Transform( 1, 0, 0, 0, 1, 0, 0, 0, 1, 65, 1.52379, 50 )
