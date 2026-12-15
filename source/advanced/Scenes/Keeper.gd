@@ -182,12 +182,17 @@ func checkInput():
 	
 	
 	
-	if (Input.is_action_pressed(cchip)):
-		if (AI._hasBall()):
+	# The ball at his feet (a pass back he has collected) can be dribbled, and any kick button
+	# sends it away; before, only a ball held in his hands answered the buttons, so a human
+	# keeper who trapped a pass back could never get rid of it.
+	var atFeet = AI._ballAtFeet()
+	var kickPressed = Input.is_action_pressed(cchip) or Input.is_action_pressed(cshoot) or Input.is_action_pressed(cthru)
+	if (Input.is_action_pressed(cchip)) or (kickPressed and (AI._hasBall() or atFeet)):
+		if (AI._hasBall() or atFeet):
 			AI._clearBall()
 			
 	elif (Input.is_action_pressed(cpass)):
-		if (AI._hasBall()):
+		if (AI._hasBall() or atFeet):
 			
 			var passD = Vector3(0, 0, 0)
 			if (Input.is_action_pressed("p1_left")):
@@ -205,16 +210,13 @@ func checkInput():
 				m.y *= jflip * - 1.0
 				mov += m
 			
-			
-			var passV = myTeam._findPass(translation, passD, myID)
-			if (passV):
-				print("control throwing out")
-				AI._throwOut()
-				
-				
-				
-				
-				
+			if atFeet:
+				AI._footPass(passD)
+			else:
+				var passV = myTeam._findPass(translation, passD, myID)
+				if (passV):
+					print("control throwing out")
+					AI._throwOut()
 				
 		else:
 			var vm = (ball.translation - translation).normalized()
