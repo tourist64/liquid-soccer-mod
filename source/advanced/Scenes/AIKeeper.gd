@@ -1223,6 +1223,13 @@ func _updateData(p, v):
 func _update():
 	
 	_checkGoalThreat()
+	# A pass back he has collected at his feet is booted clear at once, whatever state he is in.
+	# (The ball rolling into his collect area right after he traps it put him back in ACTIVE,
+	# which never deals with a ball at his feet, so he stood there holding it.)
+	# Only the AI keeper comes through here: a human keeper still dribbles and kicks or passes it.
+	if Global.gameOn and _ballAtFeet() and not _diving() and state != pstate.CAUGHT:
+		view = Vector3( - sign(dGoal.x) * 70.0 * Global.ps, 0.0, clamp(pos.z, - 25.0, 25.0))
+		_clearBall()
 	stateFunc[state].call_func()
 	
 	myPlayer.acc += vel
@@ -1470,9 +1477,15 @@ func _clearBall():
 func _kickBall():
 	
 	
-	if state == pstate.CLEARING and Global.gameOn and doKick:
+	# Only a ball he still has: one nicked off his feet during the wind-up is not his to kick.
+	if state == pstate.CLEARING and Global.gameOn and doKick and ball.player == myPlayer:
 		_losePosession()
+		# A ball booted from his feet runs straight through his own save area, and he used to
+		# parry his own clearance sideways. Keep his hands off it while it leaves.
+		myPlayer.canSave = false
 		tryLongPass()
+		yield(get_tree().create_timer(0.3), "timeout")
+		myPlayer.canSave = true
 	
 	
 	

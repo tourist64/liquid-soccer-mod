@@ -26,6 +26,20 @@ class KeeperSourceTests(unittest.TestCase):
         self.assertIn("_passBall", foot)
         self.assertIn("_clearBall()", foot)
 
+    def test_ai_keeper_boots_ball_at_feet_whatever_his_state(self):
+        source = (SCENES / "AIKeeper.gd").read_text(encoding="utf-8")
+        update = _body(source, "_update")
+        self.assertIn("_ballAtFeet()", update)
+        self.assertIn("_clearBall()", update)
+        # Checked before the state function runs, so ACTIVE/DEFEND can't leave him holding it.
+        self.assertLess(update.index("_clearBall()"), update.index("stateFunc[state]"))
+
+    def test_keeper_does_not_parry_his_own_clearance(self):
+        kick = _body((SCENES / "AIKeeper.gd").read_text(encoding="utf-8"), "_kickBall")
+        self.assertIn("ball.player == myPlayer", kick)
+        self.assertLess(kick.index("myPlayer.canSave = false"), kick.index("tryLongPass()"))
+        self.assertIn("myPlayer.canSave = true", kick)
+
 
 if __name__ == "__main__":
     unittest.main()
