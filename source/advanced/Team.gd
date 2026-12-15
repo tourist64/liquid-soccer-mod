@@ -258,7 +258,7 @@ const FC_GK_MAP = {"speed": [3.09, 0.0576, 8.0], "shoot": [0.0, 0.1, 10.0], "cur
 # 1 extra pace in game numbers, on top of the conversion and past its cap.
 const EXPLOSIVE_PACE = 1.0
 # One-off pace exceptions, in game numbers, set after the conversion and past its cap of 11.
-const PACE_OVERRIDES = {"K Mbappe": 13.0}
+const PACE_OVERRIDES = {"K Mbappe": 12.0}
 
 # One squad entry in game numbers.
 func gameStats(pp, keeper):
