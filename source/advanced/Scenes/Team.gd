@@ -3182,17 +3182,22 @@ const POSS_SHORT = 40.0          # passes up to this long carry no length penalt
 const POSS_MAX = 60.0            # nothing longer (so no chipped passes), unless it's urgent
 const POSS_MIN = 6.0             # team-mates closer than this aren't a pass
 const POSS_FREE = 12.0           # receiver with no opponent this close is free
-const POSS_TIGHT = 7.0           # receiver with an opponent this close is marked: not an option
+const POSS_TIGHT = 7.0           # an opponent this close to the receiver on the passer's side: not an option
+const POSS_CONTACT = 3.0         # an opponent this close to the receiver on any side: not an option
+const POSS_EDGE = 6.0            # passes stay this far inside the touchlines and goal lines
 const POSS_LANE = 3.5            # opponents this close to the ball's shooting path block the shot
 const POSS_RISK = 0.0            # how early a defender may be to the pass (s, see _thruRisk): 0 = clean
 const POSS_RISK_PRESSED = 0.15   # ...accepted when the carrier is pressed and there's nothing clean
 const POSS_PRESSED = 12.0        # an opponent this close to the carrier means he's pressed
+const POSS_DANGER = 6.0          # this close: get rid of it to anyone with a clear lane
+const POSS_RISK_DANGER = 0.25    # ...even if a defender could nearly get there
+const POSS_PRESS_RESIST = 3.0    # extra hold score in challenges (x possession); best keep ~95%
 const POSS_TOUCH = 0.1           # seconds a free carrier takes on the ball before passing
 const POSS_SHIELD = 14.0         # with an opponent this close and no pass on, carry it away from him
 const POSS_CARRY_BACK = 0.3      # ...but mostly sideways: at most this much of the turn is backwards
-const POSS_PATIENCE = 7.0        # seconds of possession before they start forcing it
+const POSS_PATIENCE = 6.0        # seconds of possession before they start forcing it
 const POSS_MID_BONUS = 0.6       # preference for a pass into the midfield three
-const POSS_FORWARD = 1.0         # weight on ground gained (more as patience runs out)
+const POSS_FORWARD = 1.2         # weight on ground gained (more as patience runs out)
 const POSS_SHOT_RANGE = 75.0     # inside this range they shoot as normal; beyond it only with a clear lane
 const POSS_FINAL = 45.0          # past this far beyond halfway they go for goal: no turning back,
 const POSS_FINAL_TIGHT = 0.6     # and a team-mate nearer goal may be this much tighter marked
@@ -3327,8 +3332,58 @@ func _possLaneClear(a, b, width, skipKeeper = false):
 			return false
 	return true
 
+# A team-mate is an option if nobody is touch-tight on him and nobody close to him is on the
+# passer's side (a marker behind him can't get to a ball played into his feet first).
+func _possReceiverOk(from, tpt, need):
+	var toPasser = Vector2(from.x - tpt.x, from.z - tpt.z)
+	for o in opponent.players:
+		if o.carded > 1 or not o.visible:
+			continue
+		var rel = Vector2(o.translation.x - tpt.x, o.translation.z - tpt.z)
+		var d = rel.length()
+		if d < POSS_CONTACT * Global.ps:
+			return false
+		if d < need and rel.dot(toPasser) > 0.0:
+			return false
+	return true
+
+# Where a pass into feet is aimed: kept inside the lines.
+func _possAim(spot):
+	spot.x = clamp(spot.x, - (140.0 - POSS_EDGE) * Global.ps, (140.0 - POSS_EDGE) * Global.ps)
+	spot.z = clamp(spot.z, - (90.0 - POSS_EDGE) * Global.ps, (90.0 - POSS_EDGE) * Global.ps)
+	return spot
+
 func _possPressed(c):
-	return _possNearestOpp(c.translation) < POSS_PRESSED * Global.ps
+	return _possNearestOpp(c.translation) < POSS_PRESSED * Global.ps or _sprintPress(c)
+
+# --- Beating a sprinting presser (every AI side) ----------------------------------------------
+# An opponent charging at the carrier (a human pressing always sprints): the carrier plays it to a
+# free team-mate with a clear lane straight away, or back to the keeper, instead of dribbling on.
+# Possession sides do it from further out (scaled up by tdata.possession).
+const ESCAPE_RANGE = 16.0        # presser within this...
+const ESCAPE_RANGE_POSS = 8.0    # ...plus this much more for a full possession side
+const ESCAPE_CLOSING = 12.0      # ...closing on the carrier at least this fast (units/s)
+
+func _sprintPress(c):
+	var range_ = (ESCAPE_RANGE + ESCAPE_RANGE_POSS * (tdata.possession if tdata else 0.0)) * Global.ps
+	for i in range(1, opponent.players.size()):
+		var o = opponent.players[i]
+		if o.carded > 1 or not o.visible:
+			continue
+		var rel = Vector2(c.translation.x - o.translation.x, c.translation.z - o.translation.z)
+		var d = rel.length()
+		if d > range_ or d < 0.1:
+			continue
+		var closing = Vector2(o.velocity.x, o.velocity.z).dot(rel / d) - Vector2(c.velocity.x, c.velocity.z).dot(rel / d)
+		if closing > ESCAPE_CLOSING:
+			return true
+	return false
+
+# The escape pass for a side without the possession style: a free team-mate, or null.
+func _escapePass(c):
+	if _possStyle() or not _sprintPress(c):
+		return null
+	return _possBest(c, 0.0, POSS_TIGHT * 0.5, POSS_RISK_PRESSED)
 
 # The possession pass: the best free team-mate down a clear, short lane, or null to keep the ball
 # (carry it or wait for a run). fallback is the ordinary choice, used once the move is urgent.
@@ -3345,7 +3400,10 @@ func _possPass(c, fallback):
 	if best == null and pressed:
 		# Under pressure: settle for a tighter option rather than lose it.
 		best = _possBest(c, urgency, POSS_TIGHT * 0.5, POSS_RISK_PRESSED)
-	if best == null and (pressed or urgency >= 1.0) and fallback != null:
+	if best == null and _possNearestOpp(c.translation) < POSS_DANGER * Global.ps:
+		# About to be tackled: a bounce pass to anyone with a clear lane beats losing it.
+		best = _possBest(c, urgency, POSS_CONTACT, POSS_RISK_DANGER)
+	if best == null and urgency >= 1.0 and fallback != null:
 		return fallback
 	return best
 
@@ -3396,16 +3454,22 @@ func _possBest(c, urgency, tight, maxRisk, betterThan = - 1.0):
 		var d = Vector2(tpt.x - from.x, tpt.z - from.z).length()
 		if d < POSS_MIN * Global.ps or d > maxLen:
 			continue
+		if abs(tpt.z) > (90.0 - POSS_EDGE) * Global.ps or abs(tpt.x) > (140.0 - POSS_EDGE) * Global.ps:
+			continue
 		var free = _possNearestOpp(tpt)
 		var gain = (tpt.x - from.x) * playDir / Global.ps
 		var need = tight
 		if gain > 0.0 and from.x * playDir > POSS_FINAL * Global.ps:
 			need *= POSS_FINAL_TIGHT
-		if free < need * Global.ps:
+		if not _possReceiverOk(from, tpt, need * Global.ps):
+			continue
+		# Nobody standing in the ball's path, from the passer's feet on.
+		if not _possLaneClear(from, tpt, POSS_LANE * Global.ps):
 			continue
 		if betterThan >= 0.0 and (free < POSS_FREE * Global.ps or Vector2(goal.x - tpt.x, goal.z - tpt.z).length() > betterThan - POSS_BETTER * Global.ps):
 			continue
-		if _thruRisk(Vector3(tpt.x, 0.0, tpt.z), m) > (maxRisk if need == tight else max(maxRisk, POSS_RISK_PRESSED)):
+		# A pass into feet: only the ball's path counts, the receiver is already on the spot.
+		if _thruRisk(Vector3(tpt.x, 0.0, tpt.z), m, 0.0, true) > (maxRisk if need == tight else max(maxRisk, POSS_RISK_PRESSED)):
 			continue
 		var open = smoothstep(need * Global.ps, POSS_FREE * Global.ps, free)
 		var sc = open * 2.0

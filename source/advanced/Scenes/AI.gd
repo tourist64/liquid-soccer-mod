@@ -1464,10 +1464,23 @@ func findPass():
 					bestscore = pscore
 					bestplayer = myTeam.players[i]
 		
+	# Charged by a sprinting presser: any side moves it to a free team-mate or back to the keeper.
+	var escaping = false
+	if not myTeam._possStyle() and myTeam._sprintPress(myPlayer):
+		var escape = myTeam._escapePass(myPlayer)
+		if escape != null:
+			bestplayer = escape
+			escaping = true
+		elif bestplayer == null and _backPassToKeeper():
+			return
 	# Possession sides pick their own pass: short, safe, to a free man (or keep it for now).
 	if myTeam._possStyle():
 		bestplayer = myTeam._possPass(myPlayer, bestplayer)
-		if bestplayer == null and not myTeam._possPressed(myPlayer):
+		if bestplayer == null:
+			# Nothing safe on: under pressure in our half roll it back to the keeper, otherwise
+			# keep it and turn away (posessionState) rather than force a pass or sprint into him.
+			if myTeam._possPressed(myPlayer):
+				var _back = _backPassToKeeper()
 			return
 				
 	if bestplayer != null:
@@ -1504,7 +1517,7 @@ func findPass():
 			if true:
 				myPlayer.canControl = false
 				
-				if myTeam.zone > 2 and rand_range(0.0, 1.0) < myTeam.tictacs and myTeam._possThroughOk(pos, bestplayer):
+				if myTeam.zone > 2 and not escaping and rand_range(0.0, 1.0) < myTeam.tictacs and myTeam._possThroughOk(pos, bestplayer):
 		
 					_thruPassAI(pd, bestplayer)
 					bestplayer.AI._receivePass(pos, pd, 2)
@@ -1512,8 +1525,8 @@ func findPass():
 				else:
 					pd = (bestplayer.translation + bestplayer.velocity * bestplayer.dSmart + (myGoal - bestplayer.translation) * 0.05) - pos
 					# Possession sides play it into feet.
-					if myTeam._possStyle():
-						pd = (bestplayer.translation + bestplayer.velocity * 0.2) - pos
+					if myTeam._possStyle() or escaping:
+						pd = myTeam._possAim(bestplayer.translation + bestplayer.velocity * 0.2) - pos
 					if Global.elevenMode:
 						pd = myTeam._safePassSpot(pos + pd, bestplayer) - pos
 		

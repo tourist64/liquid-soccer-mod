@@ -21,6 +21,7 @@ tictacs = 1.0
 aggression = 5.0
 approach = 8.0
 possession = 0.85
+counterPress = 1.0
 league = "Eng"
 player0 = {
 "aggression": 5.0,

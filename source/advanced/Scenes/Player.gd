@@ -1230,8 +1230,10 @@ const BALL_WIN_BONUS = 2.0
 func _holdScore(holder):
 	var hold = holder.pAgility
 	if not Global.elevenMode:
-		# Even the best dribblers lose about one challenge in eight.
-		return min(hold, TACKLE_ROLL * 0.88)
+		# Even the best dribblers lose about one challenge in eight; possession sides are
+		# press-resistant and lose fewer (see Team.POSS_PRESS_RESIST).
+		var poss = holder.myTeam.tdata.possession if holder.get("myTeam") != null and holder.myTeam.tdata != null else 0.0
+		return min(hold + poss * holder.myTeam.POSS_PRESS_RESIST if poss > 0.0 else hold, TACKLE_ROLL * (0.88 + 0.09 * poss))
 	var res = holder.get("pPressRes")
 	res = res if res else 0.0
 	var holderStr = holder.get("pStrength")
