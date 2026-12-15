@@ -1153,10 +1153,9 @@ func tryFKLongPass():
 			myTeam.passto.AI._receivePass(pos, myTeam.passDir, 1)
 	
 		
-		myTeam.passDir.y += 28
 		myTeam.posession = false
-	
-		myPlayer.ball._passBall(myTeam.passDir * 0.8, myPlayer)
+		# Same lob as in open play (it used a flat lift of 28 at the 100-unit pass cap, so it flew low).
+		myPlayer._lobLongPass()
 		
 	else:
 		myPlayer.chipPass( not myTeam.AIteam)
