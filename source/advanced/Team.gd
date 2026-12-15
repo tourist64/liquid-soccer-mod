@@ -78,6 +78,11 @@ export (String) var setPieceTaker = ""
 # around it, the carrier plays short safe passes to free team-mates and only goes forward, through
 # or for goal when a clear opening appears. Tuned by the POSS_* constants in Scenes/Team.gd.
 export (float) var possession = 0.0
+# With the possession style on: how readily the side goes long instead, a through ball or a lob
+# over the top for a forward on the last line with open grass behind it (0-1). 0 = never, the
+# pure short-passing game (Barcelona, Man City). Above DIRECT_LOB (Scenes/Team.gd) it lobs when
+# the ground lane is shut, and its poachers hold the last line on the ball as well. Real Madrid ~0.8.
+export (float) var direct = 0.0
 
 
 export var player0 = {

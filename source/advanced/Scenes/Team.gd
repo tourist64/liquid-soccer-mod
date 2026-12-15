@@ -802,7 +802,7 @@ const KEEPER_SPEED = 30.0
 const KEEPER_REACH = 4.0
 const KEEPER_MARGIN = 0.5
 var thruDeep = false
-func _openBehind(spot, r):
+func _openBehind(spot, r, space = DEEP_SPACE):
 	var spotDepth = spot.x * playDir
 	var lineDepth = - 1000.0
 	# The runner is already flying; a defender level with him has to turn first. Both at their
@@ -821,7 +821,7 @@ func _openBehind(spot, r):
 		var defT = max(0.0, (o.translation - spot).length() - DEF_REACH) / max(o.pBurst, 1.0) + DEEP_TURN
 		if runT + DEEP_RACE_MARGIN > defT:
 			return false
-	if 140.0 * Global.ps - lineDepth < DEEP_SPACE * Global.ps:
+	if 140.0 * Global.ps - lineDepth < space * Global.ps:
 		return false
 	var k = opponent.players[0].translation
 	k.y = 0.0
@@ -3173,7 +3173,7 @@ func _counterBonus():
 	return counter * 2.5
 
 # --- Possession style (tdata.possession, 0-1) -------------------------------------------------
-# Arsenal, Barcelona, Man City, Spain: with the ball, a midfield three holds a triangle around it
+# Arsenal, Barcelona, Man City, Spain (and, going long more, Real Madrid and PSG): with the ball, a midfield three holds a triangle around it
 # (one pivot behind, two ahead either side) so the carrier always has short options. The carrier
 # plays short, safe passes to a free team-mate down a clear lane, keeps it in that three where he
 # can, and only plays forward, in behind or at goal when a clear opening appears. The longer a
@@ -3195,7 +3195,12 @@ const POSS_PRESS_RESIST = 3.0    # extra hold score in challenges (x possession)
 const POSS_TOUCH = 0.1           # seconds a free carrier takes on the ball before passing
 const POSS_SHIELD = 14.0         # with an opponent this close and no pass on, carry it away from him
 const POSS_CARRY_BACK = 0.3      # ...but mostly sideways: at most this much of the turn is backwards
+const POSS_ARRIVE = 1.0          # the ball must reach the receiver before any opponent can (x the ball's travel time)
+const POSS_ARRIVE_PRESSED = 0.6  # ...relaxed to this when the carrier is pressed and nothing cleaner is on
+const POSS_CARRY_BACK_HIGH = 0.85  # in the other half he may turn right round and dribble back to keep it
+const POSS_CARRY_ALL = 0.5       # sides without the style: how hard a pressed carrier with no safe pass turns away
 const POSS_PATIENCE = 6.0        # seconds of possession before they start forcing it
+const POSS_DIRECT_HURRY = 0.35   # a side that goes long (tdata.direct 1) runs out of patience this much sooner
 const POSS_MID_BONUS = 0.6       # preference for a pass into the midfield three
 const POSS_FORWARD = 1.2         # weight on ground gained (more as patience runs out)
 const POSS_SHOT_RANGE = 75.0     # inside this range they shoot as normal; beyond it only with a clear lane
@@ -3221,7 +3226,7 @@ func _possStyle():
 # 0 at the start of a move, 1 once POSS_PATIENCE has gone by.
 func _possUrgency():
 	var secs = float(Engine.get_physics_frames() - possSince) / max(Engine.iterations_per_second, 1)
-	return smoothstep(0.0, POSS_PATIENCE, secs)
+	return smoothstep(0.0, POSS_PATIENCE * (1.0 - POSS_DIRECT_HURRY * clamp(tdata.direct, 0.0, 1.0)), secs)
 
 # The midfield three: the three middle players of the attacking shape, by depth.
 func _possMids():
@@ -3332,6 +3337,30 @@ func _possLaneClear(a, b, width, skipKeeper = false):
 			return false
 	return true
 
+# The receiver gets it before any opponent can step in: the ball's travel time (as a pass into
+# feet is hit, about 80-100 units/s losing 0.55 a unit) against each opponent's run to his feet.
+# Stops the short pass that's cut out just in front of him or nicked on his first touch.
+func _possArrivalOk(from, tpt, share):
+	if share <= 0.0:
+		return true
+	var D = Vector2(tpt.x - from.x, tpt.z - from.z).length()
+	var v0 = clamp(D * 1.5, 80.0, 100.0)
+	if D * 0.55 + 45.0 > v0:
+		v0 = D * 0.55 + 45.0
+	var ballT = D / ((v0 + max(v0 - D * 0.55, 20.0)) * 0.5) * share
+	for o in opponent.players:
+		if o.carded > 1 or not o.visible:
+			continue
+		var d = Vector2(o.translation.x - tpt.x, o.translation.z - tpt.z).length()
+		if max(0.0, d - DEF_REACH) / DEF_SPEED + DEF_REACT < ballT:
+			return false
+	return true
+
+# A pass a side without the possession style was about to play: clear lane, receiver gets there first.
+func _passSafe(c, m):
+	var tpt = m.translation + m.velocity * 0.1
+	return _possLaneClear(c.translation, tpt, POSS_LANE * Global.ps) and _possArrivalOk(c.translation, tpt, POSS_ARRIVE_PRESSED)
+
 # A team-mate is an option if nobody is touch-tight on him and nobody close to him is on the
 # passer's side (a marker behind him can't get to a ball played into his feet first).
 func _possReceiverOk(from, tpt, need):
@@ -3388,6 +3417,7 @@ func _escapePass(c):
 # The possession pass: the best free team-mate down a clear, short lane, or null to keep the ball
 # (carry it or wait for a run). fallback is the ordinary choice, used once the move is urgent.
 func _possPass(c, fallback):
+	possDirectSpot = null
 	var now = Engine.get_physics_frames()
 	if c != possHolder:
 		possHolder = c
@@ -3396,6 +3426,9 @@ func _possPass(c, fallback):
 	var urgency = _possUrgency()
 	if not pressed and float(now - possHeldFrom) / max(Engine.iterations_per_second, 1) < POSS_TOUCH:
 		return null
+	var direct = _possDirect(c)
+	if direct != null:
+		return direct
 	var best = _possBest(c, urgency, POSS_TIGHT, POSS_RISK)
 	if best == null and pressed:
 		# Under pressure: settle for a tighter option rather than lose it.
@@ -3410,7 +3443,9 @@ func _possPass(c, fallback):
 # Carrying it with nobody to pass to: a possession side turns away from the nearest opponent
 # into space instead of running into him, and waits for the next pass to open up.
 func _possCarry(c, t):
-	if not _possStyle() or c.translation.x * playDir > POSS_FINAL * Global.ps:
+	if tdata == null or c.translation.x * playDir > POSS_FINAL * Global.ps:
+		return t
+	if not _possStyle() and not (AIteam and _possPressed(c)):
 		return t
 	var near = null
 	var nd = POSS_SHIELD * Global.ps
@@ -3429,15 +3464,17 @@ func _possCarry(c, t):
 	if away.length_squared() < 0.01:
 		return t
 	away = away.normalized()
-	# Turn away sideways, not back towards our own goal (losing it there is how you concede).
-	if away.x * playDir < - POSS_CARRY_BACK:
-		away.x = - POSS_CARRY_BACK * playDir
-		away.z = sign(away.z if abs(away.z) > 0.01 else - c.translation.z + 0.01) * sqrt(1.0 - POSS_CARRY_BACK * POSS_CARRY_BACK)
+	# In our half turn away sideways, not back towards our own goal (losing it there is how you
+	# concede); in theirs he may turn right round and dribble back to keep it.
+	var back = POSS_CARRY_BACK_HIGH if c.translation.x * playDir > 0.0 else POSS_CARRY_BACK
+	if away.x * playDir < - back:
+		away.x = - back * playDir
+		away.z = sign(away.z if abs(away.z) > 0.01 else - c.translation.z + 0.01) * sqrt(1.0 - back * back)
 	var safe = c.translation + away * 15.0 * Global.ps
 	safe.x = clamp(safe.x, - 130.0 * Global.ps, 130.0 * Global.ps)
 	safe.z = clamp(safe.z, - 82.0 * Global.ps, 82.0 * Global.ps)
 	safe.y = t.y
-	var w = tdata.possession * (1.0 - nd / (POSS_SHIELD * Global.ps)) * (1.0 - _possUrgency() * 0.5)
+	var w = (tdata.possession * (1.0 - _possUrgency() * 0.5) if _possStyle() else POSS_CARRY_ALL) * (1.0 - nd / (POSS_SHIELD * Global.ps))
 	return t.linear_interpolate(safe, clamp(w * 1.5, 0.0, 1.0))
 
 func _possBest(c, urgency, tight, maxRisk, betterThan = - 1.0):
@@ -3466,6 +3503,8 @@ func _possBest(c, urgency, tight, maxRisk, betterThan = - 1.0):
 		# Nobody standing in the ball's path, from the passer's feet on.
 		if not _possLaneClear(from, tpt, POSS_LANE * Global.ps):
 			continue
+		if not _possArrivalOk(from, tpt, POSS_ARRIVE if need == tight and maxRisk <= POSS_RISK else (POSS_ARRIVE_PRESSED if maxRisk <= POSS_RISK_PRESSED else 0.0)):
+			continue
 		if betterThan >= 0.0 and (free < POSS_FREE * Global.ps or Vector2(goal.x - tpt.x, goal.z - tpt.z).length() > betterThan - POSS_BETTER * Global.ps):
 			continue
 		# A pass into feet: only the ball's path counts, the receiver is already on the spot.
@@ -3485,6 +3524,73 @@ func _possBest(c, urgency, tight, maxRisk, betterThan = - 1.0):
 			bestScore = sc
 			best = m
 	return best
+
+# --- Going long (tdata.direct, 0-1, possession sides only) ----------------------------------
+# Real Madrid keep the ball but their forwards stay on the last line, and when one of them has open
+# grass behind it they go long at once: along the ground if the lane is clean, otherwise (direct
+# above DIRECT_LOB) a lob over the top. The spot must pass _openBehind: space behind a high line,
+# the runner winning the sprint against every defender and beating the keeper. The higher direct,
+# the further behind the line the runner may start and the shorter the ball may be.
+const DIRECT_LINE = 14.0         # a runner up to this far short of the last line (x direct) counts
+const DIRECT_MIN = [70.0, 45.0]  # shortest long ball at direct 0 and at 1
+const DIRECT_AHEAD = 10.0        # the runner at least this far ahead of the ball
+const DIRECT_LEADS = [48.0, 40.0, 32.0, 24.0, 16.0]  # how far beyond the runner, along his run, it lands
+const DIRECT_SPACE = 40.0        # at direct 1 the last line may sit this deep (DEEP_SPACE at 0)
+const DIRECT_LOB = 0.5           # direct above this lobs it when the ground lane is shut
+var possDirectSpot = null
+var possDirectLob = false
+var directBalls = 0
+var directAt = - 100000
+
+func _possDirect(c):
+	possDirectSpot = null
+	possDirectLob = false
+	if tdata == null or tdata.direct <= 0.0:
+		return null
+	var from = c.translation
+	from.y = 0.0
+	var line = _onsideLine()
+	var minLen = lerp(DIRECT_MIN[0], DIRECT_MIN[1], clamp(tdata.direct, 0.0, 1.0)) * Global.ps
+	var best = null
+	var bestScore = - 1e9
+	for i in range(1, Global.squad):
+		var m = players[i]
+		if m == c or m.carded > 1 or not m.visible or _isOffsidePosition(m):
+			continue
+		var depth = m.translation.x * playDir
+		if depth < line - DIRECT_LINE * tdata.direct * Global.ps or depth < from.x * playDir + DIRECT_AHEAD * Global.ps:
+			continue
+		var toGoal = goal - m.translation
+		toGoal.y = 0.0
+		var run = m.velocity
+		run.y = 0.0
+		var dir = toGoal.normalized()
+		if run.length() > 3.0 and run.normalized().dot(Vector3(playDir, 0, 0)) > 0.3:
+			dir = (run.normalized() + dir).normalized()
+		for lead in DIRECT_LEADS:
+			var spot = m.translation + dir * lead * Global.ps
+			spot.y = 0.0
+			spot.x = clamp(spot.x, - (140.0 - POSS_EDGE * 2.0) * Global.ps, (140.0 - POSS_EDGE * 2.0) * Global.ps)
+			spot.z = clamp(spot.z, - (90.0 - POSS_EDGE) * Global.ps, (90.0 - POSS_EDGE) * Global.ps)
+			var d = Vector2(spot.x - from.x, spot.z - from.z).length()
+			if d < minLen or not _openBehind(spot, m, lerp(DEEP_SPACE, DIRECT_SPACE, clamp(tdata.direct, 0.0, 1.0))):
+				continue
+			var lob = _thruRisk(spot, m, 0.0, true) > DEEP_LANE_TOLERANCE
+			if lob and tdata.direct <= DIRECT_LOB:
+				continue
+			var sc = (spot.x - from.x) * playDir / Global.ps - (10.0 if lob else 0.0) - abs(spot.z) / Global.ps * 0.2
+			if sc > bestScore:
+				bestScore = sc
+				best = m
+				possDirectSpot = spot
+				possDirectLob = lob
+			break
+	return best
+
+# Counted for the headless sim runner (tools/headless-sim), which also reads directAt.
+func _directPlayed():
+	directBalls += 1
+	directAt = Engine.get_physics_frames()
 
 # A through ball for a possession side only when the spot is open and the lane is clean.
 func _possThroughOk(from, mate):
@@ -3576,8 +3682,15 @@ func _isPoacher(pid):
 	return _playerName(p.get_meta("squadSlot") if p.has_meta("squadSlot") else pid) in POACHERS
 
 func _poacherPos(p, pid):
-	if not Global.gameOn or isCorner or _onTheBall() or not _isPoacher(pid):
+	if not Global.gameOn or isCorner or not _isPoacher(pid):
 		return p
+	if _onTheBall():
+		# A side that goes long (tdata.direct) keeps them on the last line on the ball too, so the
+		# ball over the top is always on; the carrier himself is left alone.
+		if not _possStyle() or tdata.direct <= DIRECT_LOB or players[pid] == ball.player:
+			return p
+		var line = (_onsideLine() - ONSIDE_MARGIN) * playDir
+		return Vector3(line, p.y, p.z) if line * playDir > p.x * playDir else p
 	return Vector3((_onsideLine() - ONSIDE_MARGIN) * playDir, p.y, p.z)
 
 # --- Outlet winger -------------------------------------------------------------------------

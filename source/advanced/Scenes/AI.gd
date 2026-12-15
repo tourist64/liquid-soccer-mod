@@ -1473,6 +1473,16 @@ func findPass():
 			escaping = true
 		elif bestplayer == null and _backPassToKeeper():
 			return
+	# Pressed with the pass he picked about to be cut out (a ball into feet, not a lob): play a
+	# safe one, back or sideways, or keep it and turn away (posessionState) instead of forcing it.
+	if not myTeam._possStyle() and not escaping and bestplayer != null and myTeam.AIteam and myTeam._possPressed(myPlayer) \
+			and (bestplayer.translation - pos).length_squared() <= 4900 and not myTeam._passSafe(myPlayer, bestplayer):
+		var safe = myTeam._possBest(myPlayer, 0.0, POSS_SAFE_TIGHT, myTeam.POSS_RISK_PRESSED)
+		if safe != null:
+			bestplayer = safe
+			escaping = true
+		elif myTeam._possNearestOpp(pos) > myTeam.POSS_DANGER * Global.ps:
+			return
 	# Possession sides pick their own pass: short, safe, to a free man (or keep it for now).
 	if myTeam._possStyle():
 		bestplayer = myTeam._possPass(myPlayer, bestplayer)
@@ -1481,6 +1491,9 @@ func findPass():
 			# keep it and turn away (posessionState) rather than force a pass or sprint into him.
 			if myTeam._possPressed(myPlayer):
 				var _back = _backPassToKeeper()
+			return
+		if myTeam.possDirectSpot != null and not myPlayer.ball._isFree():
+			_directBall(bestplayer, myTeam.possDirectSpot, myTeam.possDirectLob)
 			return
 				
 	if bestplayer != null:
@@ -1553,6 +1566,35 @@ func findPass():
 		if myPlayer.pSpeed <= myPlayer.pDSpeed:
 			myPlayer._burst()
 			myPlayer.myfx.emitting = Global.doParticles
+
+const POSS_SAFE_TIGHT = 3.5
+
+# The long ball of a side that goes direct (Team._possDirect): into the runner's path behind the
+# line, along the ground (hit like a deep through ball) or lobbed over the top.
+func _directBall(mate, spot, lob):
+	myTeam._directPlayed()
+	myPlayer.canControl = false
+	var pd = spot - Global.ballpos
+	pd.y = 0.0
+	if lob:
+		pd = myPlayer._loftAt(spot, mate)
+		myTeam._passTo(mate)
+		myTeam.posession = false
+		_losePosession()
+		mate.AI._receivePass(pos, pd, 1)
+	else:
+		myTeam.passDir = pd + Vector3(0, 1, 0)
+		var flat = pd.length()
+		var reach = min(flat * THRU_DECEL + THRU_ARRIVE_DEEP, THRU_MAX_SPEED)
+		myPlayer.ball._passBall(myTeam.passDir * 1.5, myPlayer, reach)
+		myTeam._passTo(mate)
+		myTeam.posession = false
+		_losePosession()
+		mate.AI._receivePass(pos, pd, 2)
+	myTeam.opponent.pressTarget(mate, lob)
+	yield(get_tree().create_timer(0.25), "timeout")
+	myPlayer.canControl = true
+	changeState(pstate.PLAYING)
 
 # Pressed in our own half with every team-mate blocked off: roll it back to the keeper, who
 # comes to meet it and boots it clear first time.

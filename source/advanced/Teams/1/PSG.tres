@@ -23,6 +23,8 @@ level = 0.0
 tictacs = 1.0
 aggression = 6.0
 approach = 1.0
+possession = 0.75
+direct = 0.3
 League = 2
 player0 = {
 "aggression": 7.0,
