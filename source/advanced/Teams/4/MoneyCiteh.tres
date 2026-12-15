@@ -23,6 +23,7 @@ level = 0
 tictacs = 1.0
 aggression = 6.0
 approach = 5.0
+possession = 0.85
 League = 0
 counter = 0.2
 cornerOutlets = 1

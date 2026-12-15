@@ -23,6 +23,7 @@ level = 1
 tictacs = 3.0
 aggression = 8
 approach = 9.0
+possession = 0.85
 League = 0
 pepLine = 1.0
 counterPress = 1.0

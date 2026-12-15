@@ -24,6 +24,7 @@ level = 0.0
 tictacs = 3.0
 aggression = 9
 approach = 5.0
+possession = 0.8
 League = 0
 unitShape = 1.0
 crossing = 1.2

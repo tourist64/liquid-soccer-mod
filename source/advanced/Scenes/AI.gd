@@ -854,7 +854,7 @@ func kickerState():
 		
 func posessionState():
 	
-	var ttarget = myTeam._getPosessionPos(myPlayer.myID, myPlayer.translation, false)
+	var ttarget = myTeam._possCarry(myPlayer, myTeam._getPosessionPos(myPlayer.myID, myPlayer.translation, false))
 	
 	ttarget.y = 0.15
 	
@@ -1225,7 +1225,7 @@ func _thruPassAI( var _D, var candidate):
 	if Global.elevenMode:
 		passPos = myTeam._safePassSpot(passPos, candidate)
 	var pd = passPos - Global.ballpos
-	if rand_range(0, 1) > myPlayer.pAgility:
+	if rand_range(0, 1) > myPlayer.pAgility and not myTeam._possStyle():
 		pd.y += 6
 		pd *= 0.5
 	myPlayer.ball._passBall(pd * 0.1, myPlayer)
@@ -1464,6 +1464,11 @@ func findPass():
 					bestscore = pscore
 					bestplayer = myTeam.players[i]
 		
+	# Possession sides pick their own pass: short, safe, to a free man (or keep it for now).
+	if myTeam._possStyle():
+		bestplayer = myTeam._possPass(myPlayer, bestplayer)
+		if bestplayer == null and not myTeam._possPressed(myPlayer):
+			return
 				
 	if bestplayer != null:
 		
@@ -1499,13 +1504,16 @@ func findPass():
 			if true:
 				myPlayer.canControl = false
 				
-				if myTeam.zone > 2 and rand_range(0.0, 1.0) < myTeam.tictacs:
+				if myTeam.zone > 2 and rand_range(0.0, 1.0) < myTeam.tictacs and myTeam._possThroughOk(pos, bestplayer):
 		
 					_thruPassAI(pd, bestplayer)
 					bestplayer.AI._receivePass(pos, pd, 2)
 				
 				else:
 					pd = (bestplayer.translation + bestplayer.velocity * bestplayer.dSmart + (myGoal - bestplayer.translation) * 0.05) - pos
+					# Possession sides play it into feet.
+					if myTeam._possStyle():
+						pd = (bestplayer.translation + bestplayer.velocity * 0.2) - pos
 					if Global.elevenMode:
 						pd = myTeam._safePassSpot(pos + pd, bestplayer) - pos
 		
@@ -1590,7 +1598,10 @@ func _updatePosition():
 					if px > 80 * Global.ps:
 						
 						
-						myPlayer.chipPass(false)
+						if myTeam._possKeepItShort(myPlayer, true):
+							findPass()
+						else:
+							myPlayer.chipPass(false)
 					else:
 						findPass()
 				else:
@@ -1599,7 +1610,7 @@ func _updatePosition():
 						var ds = rand_range(0.0, 1.0)
 						deltashot = max(deltashot, 0.45 * myPlayer.pLongShot)
 					
-						if ds < deltashot:
+						if ds < deltashot and not myTeam._possHoldShot(myPlayer):
 							tryShot()
 						else:
 							findPass()

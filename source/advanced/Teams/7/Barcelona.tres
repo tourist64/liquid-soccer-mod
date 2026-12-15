@@ -23,6 +23,7 @@ level = 0
 tictacs = 3.0
 aggression = 9
 approach = 2.0
+possession = 0.9
 League = 1
 offsideTrap = 1.0
 boxDrop = 0.0

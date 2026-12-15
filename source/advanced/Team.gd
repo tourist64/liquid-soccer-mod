@@ -74,6 +74,10 @@ export (float) var pressTrap = 0.0
 export (float) var crossMark = 0.0
 # Name of the player who takes every corner and free kick when he's on the pitch ("" = none).
 export (String) var setPieceTaker = ""
+# Possession style (0-1), Arsenal/Barcelona style: on the ball a midfield three holds a triangle
+# around it, the carrier plays short safe passes to free team-mates and only goes forward, through
+# or for goal when a clear opening appears. Tuned by the POSS_* constants in Scenes/Team.gd.
+export (float) var possession = 0.0
 
 
 export var player0 = {
