@@ -254,6 +254,11 @@ const FC_MAP = {"speed": [0.0, 0.11458, 11.0], "shoot": [-1.17, 0.1208, 10.0], "
 const FC_GK_MAP = {"speed": [3.09, 0.0576, 8.0], "shoot": [0.0, 0.1, 10.0], "curl": [-7.09, 0.1609, 10.0],
 	"agility": [-6.09, 0.1852, 12.0], "smart": [-3.16, 0.1521, 12.0], "aggression": [0.0, 0.1, 10.0],
 	"strength": [0.0, 0.1, 10.0], "aerial": [0.0, 0.1, 10.0]}
+# Explosive acceleration (FC 27 Quick Step PlayStyle, "explosive": true in the squad file):
+# 1 extra pace in game numbers, on top of the conversion and past its cap.
+const EXPLOSIVE_PACE = 1.0
+# One-off pace exceptions, in game numbers, set after the conversion and past its cap of 11.
+const PACE_OVERRIDES = {"K Mbappe": 13.0}
 
 # One squad entry in game numbers.
 func gameStats(pp, keeper):
@@ -264,6 +269,10 @@ func gameStats(pp, keeper):
 	for k in m:
 		if out.has(k):
 			out[k] = clamp(m[k][0] + float(out[k]) * m[k][1], 1.0, m[k][2])
+	if not keeper and out.get("explosive", false):
+		out["speed"] = float(out["speed"]) + EXPLOSIVE_PACE
+	if not keeper and PACE_OVERRIDES.has(out.get("name", "")):
+		out["speed"] = PACE_OVERRIDES[out["name"]]
 	return out
 
 # A copy of the whole team in game numbers (itself if it already is).

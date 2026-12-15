@@ -183,6 +183,10 @@ func _on_swapButton_pressed():
 	_initMap(myTeam)
 	
 func copyDict( var p1, var p2):
+	# Drop keys the incoming player doesn't have (like "explosive"), so they don't stay with the slot.
+	for k in p2.keys():
+		if not p1.has(k):
+			p2.erase(k)
 	var keys = p1.keys()
 	for i in range(keys.size()):
 		p2[keys[i]] = p1.get(keys[i])
