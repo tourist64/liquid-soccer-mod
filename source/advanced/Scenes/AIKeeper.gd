@@ -1430,6 +1430,31 @@ func _tackled():
 
 func _hasBall():
 	return (state == pstate.CAUGHT)
+
+# The ball at his feet rather than in his hands (a pass back he has trapped).
+func _ballAtFeet():
+	return ball.player == myPlayer and ball._isTrapped()
+
+# A human keeper with the ball at his feet passes it along the ground, towards the way he is
+# pushing (or straight upfield); with nobody that way he boots it clear instead.
+func _footPass(lookD):
+	if _diving() or not _ballAtFeet():
+		return
+	lookD.y = 0.0
+	if lookD.length_squared() < 0.04:
+		lookD = Vector3( - sign(dGoal.x), 0.0, 0.0)
+	if not myTeam._findPass(pos, lookD, 0):
+		_clearBall()
+		return
+	var d = myTeam.passDir
+	d.y += 2
+	myPlayer.ball._passBall(d, self)
+	myTeam.posession = false
+	myTeam.momentum = true
+	myTeam.opponent.momentum = false
+	_losePosession()
+	if Global.pswitch == 1:
+		myTeam._switchPControl(myTeam.passto)
 func _clearBall():
 	if _diving():
 		return
