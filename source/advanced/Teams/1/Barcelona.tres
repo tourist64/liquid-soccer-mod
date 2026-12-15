@@ -24,6 +24,7 @@ tictacs = 2.0
 aggression = 8
 approach = 2.0
 possession = 0.9
+counterPress = 1.0
 League = 1
 offsideTrap = 1.0
 boxDrop = 1.0

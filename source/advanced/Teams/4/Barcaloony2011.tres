@@ -24,6 +24,7 @@ tictacs = 1.0
 aggression = 8.0
 approach = 5.0
 possession = 1.0
+counterPress = 1.0
 League = 1
 counter = 0.1
 cornerOutlets = 1

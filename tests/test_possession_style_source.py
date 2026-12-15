@@ -55,5 +55,39 @@ class PossessionStyleSourceTests(unittest.TestCase):
         self.assertLess(max_len * 1.15, 70.0)
 
 
+
+class PossessionPassSafetySourceTests(unittest.TestCase):
+    def test_pass_choice_skips_pressed_receivers_and_blocked_lanes(self):
+        team = TEAM.read_text(encoding="utf-8")
+        body = team[team.index("func _possBest("):team.index("# A through ball for a possession side")]
+        self.assertIn("_possReceiverOk(from, tpt, need * Global.ps)", body)
+        self.assertIn("_possLaneClear(from, tpt, POSS_LANE * Global.ps)", body)
+        self.assertIn("POSS_EDGE", body)
+
+    def test_possession_pass_aim_stays_inside_the_pitch(self):
+        ai = AI.read_text(encoding="utf-8")
+        self.assertIn("myTeam._possAim(bestplayer.translation", ai)
+
+    def test_no_forced_pass_when_nothing_is_on(self):
+        ai = AI.read_text(encoding="utf-8")
+        body = ai[ai.index("if myTeam._possStyle():"):ai.index("if bestplayer != null:", ai.index("if myTeam._possStyle():"))]
+        self.assertIn("_backPassToKeeper()", body)
+        self.assertIn("return", body)
+        team = TEAM.read_text(encoding="utf-8")
+        self.assertIn("if best == null and urgency >= 1.0 and fallback != null:", team)
+
+
+
+class SprintPressEscapeSourceTests(unittest.TestCase):
+    def test_every_ai_side_escapes_a_sprinting_presser(self):
+        ai = AI.read_text(encoding="utf-8")
+        body = ai[ai.index("func findPass():"):ai.index("func _backPassToKeeper")]
+        self.assertIn("if not myTeam._possStyle() and myTeam._sprintPress(myPlayer):", body)
+        self.assertIn("myTeam._escapePass(myPlayer)", body)
+        team = TEAM.read_text(encoding="utf-8")
+        self.assertIn("func _sprintPress(c):", team)
+        self.assertIn("return _possNearestOpp(c.translation) < POSS_PRESSED * Global.ps or _sprintPress(c)", team)
+
+
 if __name__ == "__main__":
     unittest.main()
