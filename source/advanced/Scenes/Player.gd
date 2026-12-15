@@ -245,6 +245,28 @@ func _lobLaunch(flat):
 	v.y = g * (hang / fade - 1.0 / LOB_AIR_DRAG)
 	return v
 
+# The lob itself, aimed with myTeam.passDir / myTeam.passto. Open-play chips and lobbed free kicks
+# both go through here, so a set piece lob flies the same arc as one in play.
+func _lobLongPass():
+	var h = 0.4 + smoothstep(0, 100, myTeam.passDir.length())
+	
+	if Global.elevenMode:
+		if myTeam.passto:
+			var landed = _lobTo(myTeam.passto)
+			if myTeam.passto.isAI:
+				myTeam.passto.AI._receivePass(translation, landed, 1)
+		else:
+			_loftAt(translation + Vector3(myTeam.passDir.x, 0.0, myTeam.passDir.z))
+	else:
+		# Lobs aren't capped at the usual pass pace: from anywhere on the pitch they can carry all the way to the far end.
+		var flat = Vector3(myTeam.passDir.x, 0.0, myTeam.passDir.z)
+		if flat.length() > LOB_SLOW_FROM:
+			# _passBall adds 5 of lift itself.
+			var lob = _lobLaunch(flat) - Vector3(0, 5, 0)
+			ball._passBall(lob, self, lob.length())
+		else:
+			ball._passBall((myTeam.passDir + Vector3(0, h * 30.0, 0)) * 0.8, self, clamp(myTeam.passDir.length() * 1.1, 0.0, LOB_MAX_PACE))
+
 func chipPass( var human):
 	
 	
@@ -341,24 +363,7 @@ func chipPass( var human):
 		var passV = myTeam._findLongPass(translation, - transform.basis.z, myID)
 		if (passV):
 			
-			var h = 0.4 + smoothstep(0, 100, myTeam.passDir.length())
-			
-			if Global.elevenMode:
-				if myTeam.passto:
-					var landed = _lobTo(myTeam.passto)
-					if myTeam.passto.isAI:
-						myTeam.passto.AI._receivePass(translation, landed, 1)
-				else:
-					_loftAt(translation + Vector3(myTeam.passDir.x, 0.0, myTeam.passDir.z))
-			else:
-				# Lobs aren't capped at the usual pass pace: from anywhere on the pitch they can carry all the way to the far end.
-				var flat = Vector3(myTeam.passDir.x, 0.0, myTeam.passDir.z)
-				if flat.length() > LOB_SLOW_FROM:
-					# _passBall adds 5 of lift itself.
-					var lob = _lobLaunch(flat) - Vector3(0, 5, 0)
-					ball._passBall(lob, self, lob.length())
-				else:
-					ball._passBall((myTeam.passDir + Vector3(0, h * 30.0, 0)) * 0.8, self, clamp(myTeam.passDir.length() * 1.1, 0.0, LOB_MAX_PACE))
+			_lobLongPass()
 			
 			myTeam.momentum = true
 			myTeam.opponent.momentum = false

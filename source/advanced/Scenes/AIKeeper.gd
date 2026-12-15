@@ -356,12 +356,9 @@ func _meetingPass():
 	var _close = seek()
 	vel *= BACKPASS_PACE * (1.3 if _attackerChasing(bp) else 1.0)
 	view = Global.ballpos
-	# Once he gets there he collects it cleanly.
+	# Once he gets there he boots it clear first time: no trap, no standing on it.
 	if Global.gameOn and (Global.ballpos - pos).length() < RUSH_COLLECT_DIST * Global.ps * (1.6 if _attackerChasing(bp) else 1.0) and Global.ballpos.y < 4.0 and myPlayer.canControl:
-		ball._ballTrapped(myPlayer)
-		_posession()
-		myPlayer.emit_signal("posession", myPlayer.myID)
-		meetUntil = 0
+		_bootFirstTouch()
 	return true
 
 # A team-mate only keeps a loose ball from him if he is clearly nearer to it.
@@ -593,11 +590,15 @@ func tryPass( var isThrow):
 func _goesLong():
 	return myPlayer.has_meta("longKeeper") and myPlayer.get_meta("longKeeper")
 
-func tryLongPass():
+func tryLongPass(lookD = null):
 	if _launchToStar():
 		return
-	
-	myTeam._findLongPass(pos, myPlayer.transform.basis.z, myPlayer.myID)
+	if lookD == null:
+		lookD = myPlayer.transform.basis.z
+	if not myTeam._findLongPass(pos, lookD, myPlayer.myID):
+		# Nobody that way: straight up the pitch. (passDir was left over from the last pass,
+		# which after a pass back pointed at his own net.)
+		myTeam.passDir = Vector3( - sign(dGoal.x) * BOOT_LENGTH * Global.ps, 0.0, - pos.z * 0.5)
 	
 	myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 0
 	myTeam.passDir.y += rand_range(80, 100)
@@ -616,10 +617,9 @@ func posessionState():
 	target.y = 0
 	if _diving():
 		return
-	# The ball has come to his feet (a pass back): turn upfield and boot it straight away.
-	if ball.player == myPlayer and ball._isTrapped():
-		view = Vector3( - sign(dGoal.x) * 70.0 * Global.ps, 0.0, clamp(pos.z, - 25.0, 25.0))
-		_clearBall()
+	# The ball has come to his feet (a pass back): boot it straight away.
+	if _ballAtFeet():
+		_bootFirstTouch()
 	
 		
 	
@@ -1223,6 +1223,11 @@ func _updateData(p, v):
 func _update():
 	
 	_checkGoalThreat()
+	# Safety net: a ball that has ended up at his feet by any route is booted clear at once,
+	# whatever state he is in. (The ball rolling into his collect area right after he trapped it
+	# put him back in ACTIVE, which never deals with a ball at his feet, so he stood on it.)
+	if Global.gameOn and _ballAtFeet():
+		_bootFirstTouch()
 	stateFunc[state].call_func()
 	
 	myPlayer.acc += vel
@@ -1435,26 +1440,52 @@ func _hasBall():
 func _ballAtFeet():
 	return ball.player == myPlayer and ball._isTrapped()
 
-# A human keeper with the ball at his feet passes it along the ground, towards the way he is
-# pushing (or straight upfield); with nobody that way he boots it clear instead.
-func _footPass(lookD):
-	if _diving() or not _ballAtFeet():
+const BOOT_LENGTH = 110.0         # a boot with nobody to aim at goes this far up the pitch
+const WEAK_BALL_PACE = 55.0       # a ball on the ground slower than this (a pass back, a shot with
+const WEAK_BALL_HEIGHT = 2.5      # no power, a loose ball) is booted on first touch, not caught
+
+# A keeper never keeps the ball at his feet: a pass back, a weak shot or a loose ball he gets to
+# is booted upfield the moment he touches it, with no wind-up. AI and human keepers alike.
+func _bootFirstTouch():
+	if not Global.gameOn:
 		return
-	lookD.y = 0.0
-	if lookD.length_squared() < 0.04:
-		lookD = Vector3( - sign(dGoal.x), 0.0, 0.0)
-	if not myTeam._findPass(pos, lookD, 0):
-		_clearBall()
-		return
-	var d = myTeam.passDir
-	d.y += 2
-	myPlayer.ball._passBall(d, self)
-	myTeam.posession = false
-	myTeam.momentum = true
-	myTeam.opponent.momentum = false
-	_losePosession()
-	if Global.pswitch == 1:
-		myTeam._switchPControl(myTeam.passto)
+	meetUntil = 0
+	doKick = false
+	view = Vector3( - sign(dGoal.x) * 70.0 * Global.ps, 0.0, clamp(pos.z, - 25.0, 25.0))
+	# Out of any dive first (a collecting dive he is still in), so nothing waits on it.
+	diving = false
+	# The boot runs straight through his own save area: keep his hands off it while it leaves.
+	myPlayer.canSave = false
+	myPlayer.canControl = true
+	myPlayer.ball.lastPlayer = myPlayer
+	tryLongPass(Vector3( - sign(dGoal.x), 0.0, 0.0))
+	myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 0
+	# The kick is only for show now; its animation still hands him back to his normal state.
+	myPlayer.myAState.travel("kick")
+	divevel = myPlayer.velocity * 0.3
+	state = pstate.CLEARING
+	tostate = pstate.ACTIVE if DZ else pstate.DEFEND
+	yield(get_tree().create_timer(0.3), "timeout")
+	myPlayer.canSave = true
+	# Should the kick animation be cut short, don't leave him stuck in it.
+	yield(get_tree().create_timer(1.2), "timeout")
+	if state == pstate.CLEARING and not doKick:
+		diving = false
+		forceChangeState(tostate)
+
+# A ball on the ground that reaches him and is his to boot first time: any pass or loose ball,
+# and a shot only when it has no power left. Strong shots are left to be saved.
+func _isWeakBall():
+	if not Global.gameOn or Global.penOn or Global.penShoot:
+		return false
+	if ball._isTrapped() and ball.player == myPlayer:
+		return true
+	if not ball._isFree() or Global.ballpos.y >= WEAK_BALL_HEIGHT:
+		return false
+	if ball._isShooting():
+		return Global.ballvel.length() < WEAK_BALL_PACE
+	return true
+
 func _clearBall():
 	if _diving():
 		return
@@ -1470,9 +1501,15 @@ func _clearBall():
 func _kickBall():
 	
 	
-	if state == pstate.CLEARING and Global.gameOn and doKick:
+	# Only a ball he still has: one nicked off his feet during the wind-up is not his to kick.
+	if state == pstate.CLEARING and Global.gameOn and doKick and ball.player == myPlayer:
 		_losePosession()
+		# A ball booted from his feet runs straight through his own save area, and he used to
+		# parry his own clearance sideways. Keep his hands off it while it leaves.
+		myPlayer.canSave = false
 		tryLongPass()
+		yield(get_tree().create_timer(0.3), "timeout")
+		myPlayer.canSave = true
 	
 	
 	

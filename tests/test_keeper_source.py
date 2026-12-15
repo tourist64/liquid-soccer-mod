@@ -12,19 +12,53 @@ def _body(source, name):
 
 
 class KeeperSourceTests(unittest.TestCase):
-    def test_human_keeper_kick_buttons_release_ball_at_feet(self):
+    def test_human_keeper_boots_ball_at_feet_without_a_button(self):
         body = _body((SCENES / "Keeper.gd").read_text(encoding="utf-8"), "checkInput")
         self.assertIn("AI._ballAtFeet()", body)
+        self.assertIn("AI._bootFirstTouch()", body)
+        # Checked before any button, so he never dribbles it.
+        self.assertLess(body.index("AI._bootFirstTouch()"), body.index("Input.is_action_pressed(cchip)"))
+        self.assertNotIn("_footPass", body)
+        # Kick buttons still send away a ball in his hands.
         for action in ("cshoot", "cthru", "cchip"):
             self.assertIn("Input.is_action_pressed(%s)" % action, body)
-        self.assertIn("AI._footPass(passD)", body)
 
-    def test_keeper_ai_has_foot_helpers(self):
+    def test_ai_keeper_boots_ball_at_feet_whatever_his_state(self):
         source = (SCENES / "AIKeeper.gd").read_text(encoding="utf-8")
-        self.assertIn("ball._isTrapped()", _body(source, "_ballAtFeet"))
-        foot = _body(source, "_footPass")
-        self.assertIn("_passBall", foot)
-        self.assertIn("_clearBall()", foot)
+        update = _body(source, "_update")
+        self.assertIn("_ballAtFeet()", update)
+        self.assertIn("_bootFirstTouch()", update)
+        # Checked before the state function runs, so ACTIVE/DEFEND can't leave him holding it.
+        self.assertLess(update.index("_bootFirstTouch()"), update.index("stateFunc[state]"))
+
+    def test_ai_keeper_never_traps_a_pass_back(self):
+        meet = _body((SCENES / "AIKeeper.gd").read_text(encoding="utf-8"), "_meetingPass")
+        self.assertNotIn("_ballTrapped", meet)
+        self.assertIn("_bootFirstTouch()", meet)
+
+    def test_first_touch_boot_is_immediate_and_upfield(self):
+        source = (SCENES / "AIKeeper.gd").read_text(encoding="utf-8")
+        boot = _body(source, "_bootFirstTouch")
+        # The ball leaves at once: the kick animation is only for show.
+        self.assertIn("tryLongPass(", boot)
+        self.assertIn("doKick = false", boot)
+        self.assertLess(boot.index("tryLongPass("), boot.index('travel("kick")'))
+        self.assertLess(boot.index("myPlayer.canSave = false"), boot.index("tryLongPass("))
+        # With nobody to aim at, a long ball goes up the pitch, never along a stale passDir.
+        self.assertIn("BOOT_LENGTH", _body(source, "tryLongPass"))
+
+    def test_weak_balls_are_booted_strong_shots_saved(self):
+        weak = _body((SCENES / "AIKeeper.gd").read_text(encoding="utf-8"), "_isWeakBall")
+        self.assertIn("WEAK_BALL_PACE", weak)
+        self.assertIn("Global.penOn", weak)
+        save = _body((SCENES / "Keeper.gd").read_text(encoding="utf-8"), "doSave")
+        self.assertLess(save.index("AI._isWeakBall()"), save.index("ball._ballCaught(self)"))
+
+    def test_keeper_does_not_parry_his_own_clearance(self):
+        kick = _body((SCENES / "AIKeeper.gd").read_text(encoding="utf-8"), "_kickBall")
+        self.assertIn("ball.player == myPlayer", kick)
+        self.assertLess(kick.index("myPlayer.canSave = false"), kick.index("tryLongPass()"))
+        self.assertIn("myPlayer.canSave = true", kick)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,18 @@ class TeamSourceTests(unittest.TestCase):
                     owners.add(lines[i + 1])
         self.assertEqual(owners, {'"name": "K Mbappe",'})
 
+    def test_ai_corner_keeps_a_man_on_mbappe(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        corner = source[source.index("func _corner( var side, var e):"):source.index("func _defendCorner():")]
+        self.assertIn("_pickMbappeWatch()", corner)
+        pick = source[source.index("func _pickMbappeWatch():"):source.index("func _isMbappeWatch(pid):")]
+        self.assertIn("not AIteam", pick)
+        self.assertIn("Game.kickTaker", pick)
+        for func in ("func _getPlayPos(pid):", "func _getDefendPos(pid):", "func _getMarkPosition( var pid):"):
+            body = source[source.index(func):]
+            body = body[:body.index("\nfunc ", 1)]
+            self.assertIn("_isMbappeWatch(pid)", body, func)
+
 
 if __name__ == "__main__":
     unittest.main()
