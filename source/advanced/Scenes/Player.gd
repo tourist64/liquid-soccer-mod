@@ -79,6 +79,7 @@ const DRAG_COOLDOWN = 900
 const DRAG_GUARD_MS = 700
 const DRAG_STAMINA = 0.03
 var lastDrag = 0
+var containFlashAt = 0
 # First-time shots and passes: press shoot or pass as the ball is coming to you and it is struck
 # the moment it arrives, without taking a touch. Armed for FIRST_TIME_WINDOW ms.
 const FIRST_TIME_WINDOW = 700
@@ -502,6 +503,7 @@ func shoot( var targ):
 		shotcurl.z *= 1.4
 		shotSpeed *= FINESSE_SPEED
 		finesse = false
+		_flashMove("FINESSE")
 	shotV = shotV * min(shotSpeed * Global.SHOT_SPEED, Global.SHOT_SPEED_CAP)
 	
 	
@@ -791,6 +793,8 @@ func checkInput():
 		if (AI._hasBall()):
 			shooting = false
 			lowshot = Input.is_action_pressed(clow)
+			if lowshot:
+				_flashMove("LOW")
 			chipPass(true)
 		elif ismov and Global.gameOn:
 			isAI = true
@@ -859,6 +863,9 @@ func checkInput():
 		if face.length() > 0.1:
 			view = face.normalized()
 		containing = true
+		if containFlashAt < OS.get_ticks_msec() - 1500:
+			_flashMove("CONTAIN")
+		containFlashAt = OS.get_ticks_msec()
 			
 	elif (Input.is_action_just_pressed(cswitch)):
 		var cp = myTeam._closestSPToBall()
@@ -972,6 +979,7 @@ func _standTackle():
 	if to.length() > STAND_RANGE:
 		return
 	lastStand = now
+	_flashMove("STAND TACKLE")
 	var dir = to.normalized()
 	view = dir
 	velocity += dir * 20.0
@@ -996,6 +1004,13 @@ func _standTackle():
 		holder.AI._fouled()
 		myTeam._foul(translation, self)
 
+# A message on screen for moves the human player pulls off (not the AI's).
+func _flashMove(text):
+	if isAI or myTeam == null or myTeam.AIteam and not (Global.pswitch > 1):
+		return
+	if myTeam.Game != null:
+		myTeam.Game._flashMove(text)
+
 func _armFirstTime(kind):
 	if not Global.gameOn or Global.penOn or AI.isSP or not ball._isFree() or ball._isShooting():
 		return
@@ -1003,6 +1018,7 @@ func _armFirstTime(kind):
 		return
 	firstKind = kind
 	firstUntil = OS.get_ticks_msec() + FIRST_TIME_WINDOW
+	_flashMove("FIRST TIME")
 
 func _firstTimeTick():
 	if OS.get_ticks_msec() > firstUntil or not Global.gameOn or AI._hasBall() or ball._isTrapped():
@@ -1043,6 +1059,7 @@ func _dragBack():
 		return
 	lastDrag = now
 	skillUntil = now + DRAG_GUARD_MS
+	_flashMove("DRAG BACK")
 	stamina = max(stamina - DRAG_STAMINA, 0.0)
 	var d = - velocity
 	d.y = 0.0
