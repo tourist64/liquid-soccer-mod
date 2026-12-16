@@ -82,6 +82,15 @@ var splayer = 7
 var needSub = false
 var nextState = 0
 var fkWaitTicks = 0
+
+# Free kicks from too far out to shoot: the attackers can line up to head the ball in.
+# fkRoutine: 0 usual shape, 1 line on the edge of the box, 2 line on the penalty spot, 3 staggered lines.
+const FK_ROUTINES = ["Normal", "Edge of the box", "Penalty spot line", "Staggered lines"]
+const FAR_FK_DEPTH = 58.0
+var fkLineOn = false
+var fkRoutine = 0
+var fkPopup = null
+var fkPopupToken = 0
 var setupWaitStart = 0
 var bookingWaitTicks = 0
 var subteam = null
@@ -1134,6 +1143,10 @@ func Goal():
 
 func goGamePen():
 	
+	if fkLineOn:
+		_fkTeam()._startFkRun()
+		fkLineOn = false
+	_hideFkPopup()
 	$VPC / VP / GameGroup / Stadium._relax()
 	ref._gameOn()
 	ball.oob = false
@@ -1470,6 +1483,8 @@ func fkSetup():
 			if fkzone < 3:
 				if abs(resetPos.z) > 30 * Global.ps:
 					fktype = 2
+			if fkLineOn and fkRoutine > 0:
+				fktype = 2
 			state = gameState.RESTARTFKAI
 			$Timers / Timer.wait_time = 0.5
 			$Timers / Timer.start()
@@ -2170,6 +2185,8 @@ func _foul( var _position, var victim, var offender):
 	
 	fkai = victim.AIteam
 	targetgoal = victim.goal
+	fkLineOn = _farFK()
+	_hideFkPopup()
 	if not fkai:
 		setControls(fkteam)
 	state = gameState.FREEKICK
@@ -2189,11 +2206,93 @@ func _offsideCall( var victim):
 	fkteam = victim.teamID
 	fkai = victim.AIteam
 	targetgoal = victim.goal
+	fkLineOn = _farFK()
+	_hideFkPopup()
 	if not fkai:
 		setControls(fkteam)
 	state = gameState.FREEKICK
 	$Timers / Timer.wait_time = 1
 	$Timers / Timer.start()
+
+# --- Free kick line-ups (from too far out to shoot) ----------------------------------------------
+func _farFK():
+	if fkend == 0 or targetgoal == null or Global.penOn:
+		return false
+	return abs(targetgoal.x - resetPos.x) >= FAR_FK_DEPTH * Global.ps
+
+func _fkTeam():
+	return team1 if fkteam == 1 else team2
+
+# Which line-up this free kick starts with: the AI picks one (usually a line); you start from the
+# one you used last (the usual shape the first time) and change it with the through-ball key.
+func _planFkRoutine():
+	if not fkLineOn:
+		fkRoutine = 0
+		return
+	if fkai:
+		var r = randi() % 100
+		fkRoutine = 0 if r < 30 else 1 + (r % 3)
+	elif Global.has_meta("fkRoutinePref"):
+		fkRoutine = int(Global.get_meta("fkRoutinePref"))
+	else:
+		fkRoutine = 0
+
+func _thruAction():
+	return fkpass.replace("pass", "thru")
+
+func _input(event):
+	if not fkLineOn or fkai or not (state == gameState.FKSETUP or state == gameState.RESTARTFK):
+		return
+	if event is InputEventKey and event.is_pressed() and not event.is_echo() and event.is_action_pressed(_thruAction()):
+		_cycleFkRoutine()
+
+func _cycleFkRoutine():
+	fkRoutine = (fkRoutine + 1) % FK_ROUTINES.size()
+	Global.set_meta("fkRoutinePref", fkRoutine)
+	_fkTeam()._replanFkLine()
+	_showFkPopup()
+	hud._hideScorer()
+	state = gameState.FKSETUP
+	$Timers / Timer.wait_time = 0.1
+	$Timers / Timer.start()
+
+func _hideFkPopup():
+	fkPopupToken += 1
+	if fkPopup != null and is_instance_valid(fkPopup):
+		fkPopup.visible = false
+
+func _showFkPopup():
+	if not fkLineOn:
+		_hideFkPopup()
+		return
+	if fkPopup == null or not is_instance_valid(fkPopup):
+		fkPopup = load("res://Scenes/FkLineup.gd").new()
+		hud.add_child(fkPopup)
+		fkPopup.rect_position = Vector2(14, 92)
+		fkPopup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var team = _fkTeam()
+	var ps = Global.ps
+	var spots = []
+	for pid in team.fkLineSpots:
+		var s = team.fkLineSpots[pid]
+		var depth = abs(team.goal.x - s.x) / ps
+		if depth <= 110.0:
+			spots.append(Vector2(s.z / ps, depth))
+	var kick = Vector2(resetPos.z / ps, abs(team.goal.x - resetPos.x) / ps)
+	var hint = ""
+	if not fkai:
+		var key = "<" + OS.get_scancode_string(Global.config.get_value("game", "thruk")) + ">"
+		hint = key + " change line-up"
+	var title = "SET PIECE LINE-UP" if not fkai else str(team.tdata.shortname) + " SET PIECE"
+	var font = hud.get_node("goalscorer").get("custom_fonts/font")
+	fkPopup.setup(font, FK_ROUTINES[fkRoutine], kick, spots, hint, sign(team.goal.x), title)
+	fkPopup.visible = true
+	fkPopupToken += 1
+	if fkai:
+		var tok = fkPopupToken
+		yield(get_tree().create_timer(4.0), "timeout")
+		if tok == fkPopupToken and fkPopup != null and is_instance_valid(fkPopup):
+			fkPopup.visible = false
 
 func _penalty( var offender, var fteam):
 	$Sounds / WhistleSounds.play()
@@ -2203,6 +2302,8 @@ func _penalty( var offender, var fteam):
 	gametimer.paused = true
 	mainCam.shake = 10
 	
+	fkLineOn = false
+	_hideFkPopup()
 	state = gameState.PENALTY
 	ball._initialize()
 	resetPos = Vector3( - 100 * Global.ps * penend, 1, 0)

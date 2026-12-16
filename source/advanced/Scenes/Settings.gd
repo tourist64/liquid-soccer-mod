@@ -9,6 +9,7 @@ var ckey = 0
 
 
 func _ready():
+	_buildExtraPanel()
 	$ColorRect / GameButton.grab_focus()
 	
 	Global.joypads = Input.get_connected_joypads()
@@ -376,7 +377,103 @@ func buildString( var s):
 		retstring += "\n"
 	
 	return retstring
+# --- Extra keys (switch, low, contain, stand tackle, drag back, finesse) -------------------------
+var extraPanel = null
+var extraLearning = false
+var extraIdx = 0
+var extraNames = []
+var extraKeyLabels = []
+var extraPrompt = null
+
+func _extraLabel(like, text, x, y, w, h, align):
+	var l = like.duplicate(0)
+	l.text = text
+	l.align = align
+	l.anchor_left = 0.0
+	l.anchor_right = 0.0
+	l.anchor_top = 0.0
+	l.anchor_bottom = 0.0
+	l.margin_left = x
+	l.margin_top = y
+	l.margin_right = x + w
+	l.margin_bottom = y + h
+	extraPanel.add_child(l)
+	return l
+
+func _buildExtraPanel():
+	var kb = $ColorRect / Keyboard
+	extraPanel = ColorRect.new()
+	extraPanel.color = kb.color
+	extraPanel.anchor_left = kb.anchor_left
+	extraPanel.anchor_right = kb.anchor_right
+	extraPanel.anchor_top = 0.67
+	extraPanel.anchor_bottom = 0.98
+	extraPanel.margin_right = kb.margin_right
+	extraPanel.visible = false
+	$ColorRect.add_child(extraPanel)
+	var like = kb.get_node("UDLRLabel")
+	var keyLike = kb.get_node("UDLRKeys")
+	_extraLabel(like, "extra moves", 150, 4, 220, 26, 1)
+	var cols = [[0, 3, 20], [3, 6, 270]]
+	for c in cols:
+		var names = ""
+		for i in range(c[0], c[1]):
+			names += Global.EXTRA_NAMES[Global.EXTRA_ORDER[i]] + " :\n"
+		_extraLabel(like, names.strip_edges(), c[2], 34, 150, 90, 2)
+		var kl = _extraLabel(keyLike, "", c[2] + 160, 34, 60, 90, 1)
+		extraKeyLabels.append(kl)
+	var b = kb.get_node("setKeysButton").duplicate(0)
+	b.text = "set extra keys..."
+	b.anchor_left = 0.0
+	b.anchor_right = 0.0
+	b.anchor_top = 0.0
+	b.anchor_bottom = 0.0
+	b.margin_left = 20
+	b.margin_top = 134
+	b.margin_right = 220
+	b.margin_bottom = 166
+	extraPanel.add_child(b)
+	b.connect("pressed", self, "_on_extraSet_pressed")
+	extraPrompt = _extraLabel(like, "", 240, 136, 260, 26, 0)
+	_refreshExtra()
+
+func _refreshExtra():
+	for col in range(2):
+		var t = ""
+		for i in range(col * 3, col * 3 + 3):
+			t += OS.get_scancode_string(Global.extrak[Global.EXTRA_ORDER[i]]) + "\n"
+		extraKeyLabels[col].text = t.strip_edges()
+
+func _process(_delta):
+	if extraPanel != null:
+		extraPanel.visible = $ColorRect / Keyboard.visible
+
+func _on_extraSet_pressed():
+	if learning:
+		return
+	extraLearning = true
+	extraIdx = 0
+	extraPrompt.text = "press key for: " + Global.EXTRA_NAMES[Global.EXTRA_ORDER[0]]
+
 func _input(event):
+	if extraLearning:
+		if event is InputEventKey and event.is_pressed():
+			get_tree().set_input_as_handled()
+			Global.extrak[Global.EXTRA_ORDER[extraIdx]] = event.physical_scancode
+			extraIdx += 1
+			_refreshExtra()
+			if extraIdx >= Global.EXTRA_ORDER.size():
+				extraLearning = false
+				extraPrompt.text = "keys updated!"
+				Global._setKeyConfig()
+				Global.updateKeyBinding()
+				Global._saveConfig()
+			else:
+				extraPrompt.text = "press key for: " + Global.EXTRA_NAMES[Global.EXTRA_ORDER[extraIdx]]
+		return
+	_input_main(event)
+
+func _input_main(event):
 	if learning:
 		if event is InputEventKey and event.is_pressed():
 			var key = (OS.get_scancode_string(event.physical_scancode))
@@ -463,6 +560,7 @@ func _on_KeyDefaultButton_pressed():
 	learning = false
 	Global.setupKeys()
 	grabKeys()
+	_refreshExtra()
 	Global._setKeyConfig()
 	Global.updateKeyBinding()
 	$ColorRect / Keyboard / pressLabel.text = "keys updated!"

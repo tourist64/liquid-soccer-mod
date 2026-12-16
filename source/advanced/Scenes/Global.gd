@@ -84,6 +84,12 @@ var shoulderk = []
 var udlr = "WSAD"
 var butts = "MJLI"
 var shoulder = "QEPO"
+# Extra keyboard actions (set on the Settings keyboard page). switch/low already existed as
+# controller buttons; contain, stand, drag and finesse are the newer moves.
+const EXTRA_ORDER = ["switch", "low", "contain", "stand", "drag", "finesse"]
+const EXTRA_NAMES = {"switch": "switch player", "low": "low pass / cross", "contain": "contain", "stand": "stand tackle", "drag": "drag back", "finesse": "finesse shot"}
+const EXTRA_DEFAULTS = {"switch": "Q", "low": "O", "contain": "K", "stand": "N", "drag": "R", "finesse": "F"}
+var extrak = {}
 var touchPad = null
 var isTouch = false
 
@@ -541,6 +547,12 @@ func _applyConfig():
 		config.set_value("game", "R2", shoulderk[3])
 	else:
 		shoulderk[3] = ctrl
+	for n in EXTRA_ORDER:
+		ctrl = config.get_value("game", "xk_" + n, - 1)
+		if ctrl < 0:
+			config.set_value("game", "xk_" + n, extrak[n])
+		else:
+			extrak[n] = ctrl
 	firstrun = config.get_value("game", "firstrun", - 1)
 	if firstrun == - 1:
 		config.set_value("game", "firstrun", 1)
@@ -582,6 +594,8 @@ func setupKeys():
 	udlrk.clear()
 	buttsk.clear()
 	shoulderk.clear()
+	for n in EXTRA_ORDER:
+		extrak[n] = OS.find_scancode_from_string(EXTRA_DEFAULTS[n])
 	for i in range(0, 4):
 		udlrk.append(OS.find_scancode_from_string(udlr[i]))
 		buttsk.append(OS.find_scancode_from_string(butts[i]))
@@ -610,6 +624,14 @@ func updateKeyBinding():
 
 
 	change_action_key("p1_burst", shoulderk[2])
+	for n in EXTRA_ORDER:
+		var act = "p1_" + n
+		if not InputMap.has_action(act):
+			InputMap.add_action(act)
+		change_action_key(act, extrak[n])
+		# The second (online) player has no keys for these.
+		if not InputMap.has_action("p2_" + n):
+			InputMap.add_action("p2_" + n)
 	
 
 
@@ -633,6 +655,8 @@ func _setKeyConfig():
 	
 	
 	config.set_value("game", "R1", shoulderk[2])
+	for n in EXTRA_ORDER:
+		config.set_value("game", "xk_" + n, extrak[n])
 	
 	
 func on_commercial_break_done( var _response):
@@ -848,3 +872,12 @@ func setElevenMode(on):
 		config.set_value("gfx", "camtype", elevenPrevCamtype)
 		camtype = elevenPrevCamtype
 		elevenPrevCamtype = null
+
+# Shot speeds, as a share of the old arcade speeds. A ball hit at 100-165 units a second against a
+# player sprint of about 28 was 4-5 times faster than a sprint; real shots are 3 to 4 times, so
+# open-play shots, volleys and set pieces are slowed (and given a touch more lift so they still reach
+# the goal), and headers more so. Nobody can hit harder than SHOT_SPEED_CAP.
+const SHOT_SPEED = 0.75
+const SHOT_SPEED_CAP = 135.0
+const FK_SHOT_SPEED = 0.85
+const HEADER_SPEED = 0.8

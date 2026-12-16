@@ -68,6 +68,7 @@ func _ready():
 	else:
 		Global.isTouch = true
 	setupPauseControls()
+	_addTacticsButtons()
 	
 	if Global.tournament and Global.tournament.leg == 2:
 		$Aggregate.visible = true
@@ -82,13 +83,77 @@ func _ready():
 		$DialogSettings / CamButton.add_item("classic")
 		$DialogSettings / CamButton.select(Global.config.get_value("gfx", "elevenview", 0))
 	
+const TACT_NAMES = ["Defensive", "Balanced", "Attacking"]
+const LINE_NAMES = ["Deep", "Normal", "High"]
+var tactBtns = []
+func _addTacticsButtons():
+	if not has_node("DialogPause/SettingsButton"):
+		return
+	var like = $DialogPause / SettingsButton
+	for i in range(2):
+		var b = like.duplicate(0)
+		b.name = "TactButton" + str(i)
+		b.anchor_top = 0.262 + 0.16 * (i + 1)
+		b.anchor_bottom = b.anchor_top + 0.032
+		$DialogPause.add_child(b)
+		b.connect("pressed", self, "_on_tactics_pressed", [i])
+		tactBtns.append(b)
+	_refreshTactics()
+
+func _humanTeam():
+	return game.team1 if game != null else null
+
+func _on_tactics_pressed(which):
+	var t = _humanTeam()
+	if t == null:
+		return
+	if which == 0:
+		t.tactMentality = (t.tactMentality + 2) % 3 - 1
+	else:
+		t.tactLine = (t.tactLine + 2) % 3 - 1
+	_refreshTactics()
+
+func _refreshTactics():
+	var t = _humanTeam()
+	if t == null or tactBtns.size() < 2:
+		return
+	tactBtns[0].text = "Mentality: " + TACT_NAMES[t.tactMentality + 1]
+	tactBtns[1].text = "Def line: " + LINE_NAMES[t.tactLine + 1]
+
+# Stamina bar for the player you control (bottom left, under the scoreboard).
+var stamBack = null
+var stamFill = null
+func _updateStaminaBar():
+	if stamBack == null:
+		stamBack = ColorRect.new()
+		stamBack.color = Color(0, 0, 0, 0.55)
+		stamBack.rect_position = Vector2(66, 84)
+		stamBack.rect_size = Vector2(120, 8)
+		add_child(stamBack)
+		stamFill = ColorRect.new()
+		stamFill.rect_position = Vector2(1, 1)
+		stamFill.rect_size = Vector2(118, 6)
+		stamBack.add_child(stamFill)
+	var t = _humanTeam()
+	var p = t.cplayer if t != null else null
+	if p == null or not is_instance_valid(p) or p.get("stamina") == null or not Global.gameOn:
+		stamBack.visible = false
+		return
+	stamBack.visible = true
+	var st = clamp(p.stamina, 0.0, 1.0)
+	stamFill.rect_size.x = 118.0 * st
+	stamFill.color = Color(0.35, 0.85, 0.4).linear_interpolate(Color(0.9, 0.25, 0.2), 1.0 - st)
+
 func _process(_delta):
+	if game != null:
+		_updateStaminaBar()
 	if Input.is_action_just_pressed("ui_cancel"):
 			
 			if game.state != game.gameState.WINNER and game.state != game.gameState.LAP:
 				
 				if not $DialogPause.visible:
 					showDialog($DialogPause)
+					_refreshTactics()
 					PokiSDK.gameplayStop()
 				
 					if Global.isTutorial:
@@ -306,7 +371,7 @@ func _checkGoal( var ball, var scorer):
 		txt = Global.ll.longcommentary[1]
 	elif ((gp - sp).length() > 80):
 		txt = Global.ll.longcommentary[0]
-	elif ((ball.linear_velocity).length() > 110):
+	elif ((ball.linear_velocity).length() > 110 * Global.SHOT_SPEED):
 		if rt < 0.25:
 			txt = Global.ll.longcommentary[2]
 		elif rt < 0.5:

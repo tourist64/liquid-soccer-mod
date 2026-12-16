@@ -247,6 +247,9 @@ func setPlayerParams( var p, var i):
 	p.set("pCloseRange", pp.get("closeRange", 0.0))
 	p.set("pPressRes", pp.get("pressRes", 0.0))
 	p.set("pBallWin", pp.get("ballWin", 0.0))
+	# FC stamina and tackling (defending) ratings, 0 to 1.
+	p.set("pStamina", float(pp.get("stamina", 70.0)) * 0.01)
+	p.set("pTackle", float(pp.get("tackle", 60.0)) * 0.01)
 	if Global.elevenMode and p.get("myTrapArea") != null:
 		p.myTrapArea.scale = Vector3.ONE * lerp(1.0, 1.4, pp.get("ballWin", 0.0))
 	cpdata = pp
@@ -256,6 +259,8 @@ func setPlayerParams( var p, var i):
 		# Keeper class from agility and smart (8.5 and below = 0, 10 = 0.75, Raya 10.5 = 1, Neuer 12 = 1.75): top keepers come
 		# out further and quicker to narrow the angle (AIKeeper.moveKeeper).
 		p.set_meta("rushClass", clamp((float(pp["agility"]) + float(pp["smart"])) * 0.5 - 8.5, 0.0, 3.5) * 0.5)
+		# Rating behind his reaction time (AIKeeper._reactTime).
+		p.set_meta("keeperRating", (float(pp["agility"]) + float(pp["smart"])) * 0.5)
 		# Keepers rated above 8.5 (agility and smart) track the ball sharply: quicker footwork
 		# and dives that stop right on the ball's line (AIKeeper.seek, Keeper.gd).
 		p.set_meta("sharpKeeper", (float(pp["agility"]) + float(pp["smart"])) * 0.5 > SHARP_KEEPER_RATING)
@@ -1200,8 +1205,125 @@ func setDefend():
 	
 	players[0].AI._defend()
 		
+# --- Free kicks from too far out to shoot: line-ups ----------------------------------------------
+# The attackers take a line to head the ball in (Game.fkRoutine: 1 edge of the box, 2 penalty spot
+# line, 3 two staggered lines). The two deepest men stay back; after the kick the line runs in (_fkRun).
+var fkLineSpots = {}
+var fkRunUntil = 0
+var fkRunSpots = {}
+const FK_RUN_TIME = 3200
+const FK_STAY_BACK = 2
+
+func _headScore(i):
+	return players[i].pAerial + 0.3 * players[i].pStrength
+
+func _planFkLine():
+	fkLineSpots.clear()
+	fkRunSpots.clear()
+	if Game.fkRoutine <= 0 or not Game.fkLineOn:
+		return
+	var ps = Global.ps
+	var kicker = Game.kickTaker
+	var runners = []
+	for i in range(1, Global.squad):
+		if players[i] != kicker and players[i].carded < 2:
+			runners.append(i)
+	# The deepest men hold their usual shape.
+	var stay = 0
+	if runners.size() >= 6:
+		stay = FK_STAY_BACK
+	elif runners.size() >= 4:
+		stay = 1
+	runners.sort_custom(self, "_deeperFirst")
+	var going = runners.slice(stay, runners.size() - 1)
+	var n = going.size()
+	if n == 0:
+		return
+	var ballDepth = abs(goal.x - Game.resetPos.x)
+	# Nobody lines up nearer the goal line than their last outfield defender (that is offside).
+	var defLine = 1000.0
+	for j in range(1, Global.squad):
+		var o = opponent.players[j]
+		if o.carded > 1:
+			continue
+		var dd = abs(goal.x - o.translation.x)
+		var tgt = o.AI.target
+		if typeof(tgt) == TYPE_VECTOR3:
+			dd = min(dd, abs(goal.x - tgt.x))
+		defLine = min(defLine, dd)
+	var minDepth = defLine + 3.0 * ps if defLine < 999.0 else 0.0
+	var farBack = ballDepth - 22.0 * ps
+	var rows = []   # [depth, count]
+	match Game.fkRoutine:
+		1:
+			rows = [[min(max(52.0 * ps, minDepth), farBack), n]]
+		2:
+			rows = [[min(max(38.0 * ps, minDepth), farBack), n]]
+		_:
+			var rear = max(32.0 * ps, minDepth)
+			var front = max(50.0 * ps, rear + 12.0 * ps)
+			rows = [[min(front, farBack), int(ceil(n / 2.0))], [min(rear, farBack), n - int(ceil(n / 2.0))]]
+	var slots = []
+	var half = 34.0 * ps if Game.fkRoutine != 2 else 26.0 * ps
+	for r in rows:
+		var cnt = r[1]
+		for k in range(cnt):
+			var z = lerp( - half, half, (k + 0.5) / cnt)
+			if Game.fkRoutine == 3 and r[0] < rows[0][0]:
+				z *= 0.8
+			slots.append(Vector2(max(r[0], 14.0 * ps), z))
+	# Most central slots go to the best headers.
+	slots.sort_custom(self, "_moreCentral")
+	going.sort_custom(self, "_betterHeader")
+	for k in range(going.size()):
+		var s = slots[k]
+		fkLineSpots[going[k]] = Vector3(goal.x - sign(goal.x) * s.x, 0.0, s.y)
+		fkRunSpots[going[k]] = Vector3(goal.x - sign(goal.x) * min(s.x, 26.0 * ps), 0.0, s.y * 0.5)
+	for k in range(stay):
+		fkLineSpots[runners[k]] = _getPlayPos(runners[k])
+
+func _deeperFirst(a, b):
+	var da = tdata.def[min(a - 1, tdata.def.size() - 1)].y
+	var db = tdata.def[min(b - 1, tdata.def.size() - 1)].y
+	return da > db
+
+func _moreCentral(a, b):
+	return abs(a.y) < abs(b.y)
+
+func _betterHeader(a, b):
+	return _headScore(a) > _headScore(b)
+
+# The taker picked a different line-up while waiting: send everyone to the new spots.
+func _replanFkLine():
+	_planFkLine()
+	Global.teamsReady[teamID - 1] = false
+	for i in range(0, Global.squad):
+		players[i].AI._attackFK()
+		players[i].isAI = true
+		players[i]._loseControl()
+	if Game.kickTaker != null:
+		Game.kickTaker.AI.isSP = true
+		Game.kickTaker.AI.setTarget(Game.resetPos + dGoal * 0.06)
+	state = teamState.LINEUP
+
+# After the kick the line surges into the box for a moment.
+func _startFkRun():
+	if fkRunSpots.empty():
+		return
+	fkRunUntil = OS.get_ticks_msec() + FK_RUN_TIME
+
+func _fkRun(p, pid):
+	if fkRunUntil <= OS.get_ticks_msec() or not fkRunSpots.has(pid):
+		return p
+	if ball.state == ball.bstate.TRAPPED and ball.player != null and ball.player.get("myTeam") == self and ball.player != players[pid]:
+		fkRunUntil = 0
+		return p
+	return fkRunSpots[pid]
+
 func _getSupportFKPos( var pid):
 	
+	if Game.fkend != 0 and Game.fkLineOn and Game.fkRoutine > 0 and fkLineSpots.has(pid):
+		return fkLineSpots[pid]
 	if Game.fkend != 0:
 		# An attacking free kick (in their half): send everyone but the last man up.
 		if tdata.allUp != "" and pid > 0 and Game.resetPos.x * sign(goal.x) > 0.0:
@@ -1226,6 +1348,21 @@ func _looseBall():
 		return false
 	return not posession and passto == null and not opponent.posession and opponent.passto == null
 
+# --- Tactics (pause menu): mentality moves the whole team up or back, the defensive line moves the
+# back line on top of that. -1 / 0 / +1.
+var tactMentality = 0
+var tactLine = 0
+const TACT_MENTALITY_SHIFT = 9.0
+const TACT_LINE_SHIFT = 8.0
+func _tactShift(p, pid):
+	if pid == 0 or (tactMentality == 0 and tactLine == 0) or not Global.gameOn:
+		return p
+	var dx = tactMentality * TACT_MENTALITY_SHIFT
+	if _lineIds().has(pid):
+		dx += tactLine * TACT_LINE_SHIFT
+	p.x = clamp(p.x + playDir * dx * Global.ps, - 130.0 * Global.ps, 130.0 * Global.ps)
+	return p
+
 func _getPlayPos(pid):
 	# Our corner against Mbappe: one man stays goal side of him on halfway.
 	if _isMbappeWatch(pid):
@@ -1237,11 +1374,15 @@ func _getPlayPos(pid):
 		return _lastManSpot()
 	if Global.gameOn and not isCorner and not _onTheBall() and _isStayUp(pid):
 		return _stayUpSpot(players[pid])
+	if fkRunUntil > OS.get_ticks_msec():
+		var run = _fkRun(Vector3.ZERO, pid)
+		if run != Vector3.ZERO:
+			return run
 	var p = _holdForCross(_holdLine(_keepOnside(_crashPos(_poacherPos(_overlapRun(_possTriangle(_getPlayPosRaw(pid), pid), pid), pid), pid), pid), pid), pid)
 	# The anchor screens the middle without the ball instead of drifting wide.
 	if tdata.anchorId == pid and not _onTheBall():
 		p.z = clamp(p.z, - ANCHOR_HALF_WIDTH * Global.ps, ANCHOR_HALF_WIDTH * Global.ps)
-	return _boxDropPos(_fullBackTuck(p, pid), pid)
+	return _tactShift(_boxDropPos(_fullBackTuck(p, pid), pid), pid)
 
 # --- Full-backs who tuck in -----------------------------------------------------------------
 # They hold their flank, but once the ball is near our goal and central or on the far side,
@@ -2669,6 +2810,23 @@ func _fouled( var position):
 	momentum = true
 	Global.teamsReady[teamID - 1] = false
 	
+	# A fouled goalkeeper (AIKeeper._fouled does nothing) leaves Game.kickTaker pointing at
+	# whoever took the last restart, possibly on the other team, and the free kick never
+	# gets set up. Fall back to our closest available outfield player.
+	if not _isValidKickTaker(Game.kickTaker):
+		Game.kickTaker = _closestFreeKickTaker()
+	var specialist = _setPieceSpecialist()
+	if specialist:
+		Game.kickTaker = specialist
+	# Far free kicks: the line-up (Game.fkRoutine) is planned once the taker is known.
+	fkLineSpots.clear()
+	fkRunSpots.clear()
+	fkRunUntil = 0
+	if Game.fkLineOn:
+		Game._planFkRoutine()
+		_planFkLine()
+		Game._showFkPopup()
+	
 	for i in range(0, Global.squad):
 		players[i].AI._attackFK()
 		players[i].isAI = true
@@ -2678,14 +2836,6 @@ func _fouled( var position):
 		
 	
 	
-	# A fouled goalkeeper (AIKeeper._fouled does nothing) leaves Game.kickTaker pointing at
-	# whoever took the last restart, possibly on the other team, and the free kick never
-	# gets set up. Fall back to our closest available outfield player.
-	if not _isValidKickTaker(Game.kickTaker):
-		Game.kickTaker = _closestFreeKickTaker()
-	var specialist = _setPieceSpecialist()
-	if specialist:
-		Game.kickTaker = specialist
 	Game.kickTaker.AI.isSP = true
 	Game.kickTaker.AI.setTarget(position + dGoal * 0.06)
 	state = teamState.LINEUP
@@ -3907,6 +4057,52 @@ func _crossTarget(crosser, low = false, setPiece = false):
 	if specialist:
 		miss = min(miss, 1.0)
 	return best.translation + Vector3(rand_range( - miss, miss), 0.0, rand_range( - miss, miss))
+
+# Crosses don't always drop into the box: with a team-mate open just outside it (or an open man in
+# it) the ball can go to him instead. Returns the team-mate to aim at, or null for the usual drop.
+const OPEN_CROSS_CHANCE = 0.55
+const OPEN_CROSS_MIN_DEPTH = 16.0      # off the goal line
+const OPEN_CROSS_MAX_DEPTH = 92.0      # about 45 beyond the edge of the box
+const OPEN_CROSS_HALF_WIDTH = 62.0
+const OPEN_CROSS_MIN_DIST = 24.0       # from the crosser
+const OPEN_CROSS_FREE = 11.0           # nearest opponent at least this far: he is open
+func _openCrossMate(crosser, _low):
+	if randf() > OPEN_CROSS_CHANCE:
+		return null
+	var ps = Global.ps
+	var cdepth = abs(goal.x - crosser.translation.x)
+	var best = null
+	var bestScore = - 1000.0
+	var bestFree = 0.0
+	for i in range(1, Global.squad):
+		var p = players[i]
+		if p == crosser or p.carded > 1 or _isOffsidePosition(p):
+			continue
+		var depth = abs(goal.x - p.translation.x)
+		if depth < OPEN_CROSS_MIN_DEPTH * ps or depth > OPEN_CROSS_MAX_DEPTH * ps or depth > cdepth + 10.0 * ps:
+			continue
+		if abs(p.translation.z) > OPEN_CROSS_HALF_WIDTH * ps:
+			continue
+		var dist = Vector2(p.translation.x - crosser.translation.x, p.translation.z - crosser.translation.z).length()
+		if dist < OPEN_CROSS_MIN_DIST * ps:
+			continue
+		var free = 40.0
+		for j in range(1, Global.squad):
+			var o = opponent.players[j]
+			if o.carded > 1:
+				continue
+			free = min(free, Vector2(p.translation.x - o.translation.x, p.translation.z - o.translation.z).length())
+		if free < OPEN_CROSS_FREE * ps:
+			continue
+		var score = min(free, 30.0) + (1.0 - depth / (OPEN_CROSS_MAX_DEPTH * ps)) * 14.0 - dist * 0.1
+		if depth < 48.0 * ps:
+			score += 6.0
+		score += rand_range(0.0, 6.0)
+		if score > bestScore:
+			bestScore = score
+			best = p
+			bestFree = free
+	return best
 
 # --- 11v11 offside --------------------------------------------------------------------
 # Supporting attackers stay level with the second-last opponent, or the ball if it is further

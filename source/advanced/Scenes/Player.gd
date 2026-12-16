@@ -49,6 +49,44 @@ var lastview = null
 var lastlean = 0.0
 var shotdir = Vector3.ZERO
 var shotcharge = 0
+# Stamina (1 = fresh). Running drains it, standing and walking recover it; tired players
+# are slower and can't burst as often. Tune the numbers here.
+var stamina = 1.0
+var pStamina = 0.7   # FC stamina rating: fitter players drain slower and recover faster
+var pTackle = 0.6    # FC tackling rating: better tacklers win the ball more and foul less
+const STAM_RUN_DRAIN = 0.0042   # per second at full tilt (a match is a few minutes of play)
+const STAM_BURST_COST = 0.05
+const STAM_REST_GAIN = 0.02
+const STAM_MIN_BURST = 0.12
+const STAM_SLOW = 0.010         # extra drag per frame at zero stamina
+# Contain: hold the through ball key without the ball to jockey the man on it.
+const CONTAIN_GAP = 7.0
+const CONTAIN_PACE = 0.72
+var containing = false
+# Stand tackle (shoot key without the ball, close to the carrier).
+const STAND_RANGE = 9.0
+const STAND_REACH = 6.0
+const STAND_COOLDOWN = 1100
+const STAND_WIN = 0.85          # share of a slide's chance
+const STAND_FOUL = 0.12         # chance a failed stand tackle is a foul
+var lastStand = 0
+# Finesse shot: hold the pass key as you release the shot for a curled, slightly softer strike.
+const FINESSE_CURL = 1.9
+const FINESSE_SPEED = 0.9
+var finesse = false
+# Drag back (switch key with the ball): a sharp turn that shrugs off the next challenge.
+const DRAG_COOLDOWN = 900
+const DRAG_GUARD_MS = 700
+const DRAG_STAMINA = 0.03
+var lastDrag = 0
+# First-time shots and passes: press shoot or pass as the ball is coming to you and it is struck
+# the moment it arrives, without taking a touch. Armed for FIRST_TIME_WINDOW ms.
+const FIRST_TIME_WINDOW = 700
+const FIRST_TIME_RANGE = 36.0     # squared distance (6 units) at which the touch happens
+const FIRST_TIME_ARM_DIST = 40.0  # ball must be within this to arm it
+var firstUntil = 0
+var firstKind = 0                 # 0 shot, 1 pass
+var skillUntil = 0
 var lowshot = false
 var shotTimer
 var shotcurl = Vector3.ZERO
@@ -91,6 +129,10 @@ var cchip = "p1_chip"
 var cthru = "p1_thru"
 var cswitch = "p1_switch"
 var cburst = "p1_burst"
+var ccontain = "p1_contain"
+var cstand = "p1_stand"
+var cdrag = "p1_drag"
+var cfinesse = "p1_finesse"
 var clow = "p1_low"
 var cud = 1
 var clr = 0
@@ -194,6 +236,10 @@ func _initP2Controls():
 	cthru = "p2_thru"
 	cswitch = "p2_switch"
 	cburst = "p2_burst"
+	ccontain = "p2_contain"
+	cstand = "p2_stand"
+	cdrag = "p2_drag"
+	cfinesse = "p2_finesse"
 
 func _inputAction(action):
 	if Global.multiplayer_mode and myTeam and myTeam.teamID == 2 and action.begins_with("p1_"):
@@ -333,6 +379,18 @@ func chipPass( var human):
 				picked = myTeam._crossTarget(self, false, true)
 				if picked != null:
 					crossto = Vector3(picked.x, crossto.y, picked.z)
+			# An open team-mate (just outside the box too) can be the target instead of the usual drop.
+			var openMate = null
+			if picked == null and not AI.isSP and not Global.elevenMode:
+				openMate = myTeam._openCrossMate(self, lowshot)
+				if openMate != null:
+					crossto = Vector3(openMate.translation.x + openMate.velocity.x * 0.45, crossto.y, openMate.translation.z + openMate.velocity.z * 0.45)
+					picked = openMate
+				else:
+					# The ball now lands where it is aimed, so push the old drop out to where those crosses ended up.
+					var drop = crossto - translation
+					crossto = translation + drop * 1.2
+					crossto.x = clamp(crossto.x, - 141.0 * Global.ps, 141.0 * Global.ps)
 			var curl = Vector3( - myTeam.playDir * swing, - 0.2, 0) * pCurl
 			if picked != null:
 				# Half the swing, so the ball still arrives where the man is.
@@ -342,7 +400,9 @@ func chipPass( var human):
 			
 			
 			crossto -= translation
-			ball._crossBall(crossto, self, curl, lowshot)
+			ball._crossBall(crossto, self, curl, lowshot, true)
+			if openMate != null and myTeam.AIteam and openMate.isAI:
+				openMate.AI._receivePass(translation, crossto, 1)
 			lowshot = false
 			myTeam.posession = false
 			AI._losePosession()
@@ -362,7 +422,6 @@ func chipPass( var human):
 	else:
 		var passV = myTeam._findLongPass(translation, - transform.basis.z, myID)
 		if (passV):
-			
 			_lobLongPass()
 			
 			myTeam.momentum = true
@@ -420,9 +479,12 @@ func shoot( var targ):
 	var coffset = smoothstep(0.0, 130.0 * Global.ps, abs(Global.ballpos.x))
 	shotV.z += - shotcurl.z * lerp(35.0, 2.0, coffset) * pCurl
 	var longRange = pLongShot * smoothstep(55.0, 110.0, shotV.length())
+	var shotDist = shotV.length()
 	shotV = shotV.normalized()
 	shotcurl.z *= 1.1
 	var yadd = range_lerp(pShoot, 0.0, 1.0, 0.35, 0.075) * (1.0 - CLOSE_LIFT_CUT * closeRange)
+	# Slower shots drop sooner, so lift them a little more the further they have to go.
+	yadd *= lerp(1.1, 1.5, clamp(shotDist / (100.0 * Global.ps), 0.0, 1.0))
 	if lowshot:
 		yadd *= lerp(0.5, 0.01, pShoot)
 		shotcurl.y *= 0.05
@@ -434,7 +496,13 @@ func shoot( var targ):
 		shotV.y += 0.05
 		shotcurl.y = shotcurl.y * - 2.1
 		shotcharge *= 1.1
-	shotV = shotV * lerp(100, lerp(130, 165, pShoot), 1.0 - shotcharge) * (1.0 + 0.2 * longRange) * (1.0 + CLOSE_POWER * closeRange)
+	var shotSpeed = lerp(100, lerp(130, 165, pShoot), 1.0 - shotcharge) * (1.0 + 0.2 * longRange) * (1.0 + CLOSE_POWER * closeRange)
+	if finesse:
+		shotcurl.y *= FINESSE_CURL
+		shotcurl.z *= 1.4
+		shotSpeed *= FINESSE_SPEED
+		finesse = false
+	shotV = shotV * min(shotSpeed * Global.SHOT_SPEED, Global.SHOT_SPEED_CAP)
 	
 	
 	canControl = false
@@ -463,8 +531,8 @@ func setPieceShoot( var targ):
 	
 	myTeam.posession = false
 	shotV = shotV.normalized()
-	shotV += Vector3(0, 0.1 * (1.0 - shotcharge), 0)
-	shotV = shotV * lerp(120, 150, 1.0 - shotcharge) * _fkPower()
+	shotV += Vector3(0, 0.12 * (1.0 - shotcharge), 0)
+	shotV = shotV * lerp(120, 150, 1.0 - shotcharge) * _fkPower() * Global.FK_SHOT_SPEED
 	
 	ball._shootBall(self, shotV, shotcurl)
 	myTeam._pshot(myID, shotV, shotcurl * 2.0, 2, AI.isFK)
@@ -508,9 +576,9 @@ func volleyShoot( var ai):
 	var mul = 1.0
 	if lowshot:
 		mul = lerp(0.7, 0.01, pShoot)
-	shotdir += Vector3(0, 0.6 * (1.0 - shotcharge) * (1.0 - pShoot) * mul, 0)
+	shotdir += Vector3(0, 0.75 * (1.0 - shotcharge) * (1.0 - pShoot) * mul, 0)
 	
-	shotdir = shotdir * lerp(100, 170, 1.0 - shotcharge)
+	shotdir = shotdir * min(lerp(100, 170, 1.0 - shotcharge) * Global.SHOT_SPEED, Global.SHOT_SPEED_CAP)
 	ball._shootBall(self, shotdir, shotcurl)
 	myTeam._shot(myID, shotdir, shotcurl, 1)
 	
@@ -581,6 +649,13 @@ func checkInput():
 	var mov = Vector2.ZERO
 	if not canControl:
 		return
+	if firstUntil > 0:
+		_firstTimeTick()
+	if Global.gameOn and not careerLock:
+		if Input.is_action_just_pressed(cstand) and not AI._hasBall():
+			_standTackle()
+		if Input.is_action_just_pressed(cdrag) and AI._hasBall():
+			_dragBack()
 	
 	
 	
@@ -651,6 +726,8 @@ func checkInput():
 			shotV = lerp(myGoalL, myGoalR, smoothstep( - 1.0, 1.0, aim))
 			
 			shotdir = shotV
+		elif not careerLock:
+			_armFirstTime(0)
 			
 	elif (Input.is_action_pressed(cshoot)):
 		if Global.gameOn:
@@ -683,6 +760,7 @@ func checkInput():
 	elif (Input.is_action_just_released(cshoot)):
 		
 		lowshot = Input.is_action_pressed(cthru)
+		finesse = Input.is_action_pressed(cfinesse) and not lowshot
 		AI.isFK = false
 		
 		if shooting:
@@ -756,6 +834,8 @@ func checkInput():
 				ball._passBall(velocity, self)
 			
 			AI._losePosession()
+		elif not careerLock:
+			_armFirstTime(1)
 				
 	elif Input.is_action_pressed(cpass) and not careerLock:
 		if ( not AI._hasBall()):
@@ -764,12 +844,29 @@ func checkInput():
 			mov.y = vm.z
 			mov = mov.normalized()
 			
+	elif Input.is_action_pressed(ccontain) and not careerLock and Global.gameOn and not AI._hasBall() and myTeam.opponent.posession and ball.player != null and ball.player != self:
+		# Contain: stay goal side of the carrier, facing him, at a safe distance.
+		var carrier = ball.player.translation
+		var own = Vector3( - myTeam.playDir * 138.0 * Global.ps, 0.0, 0.0)
+		var tgt = carrier + (own - carrier).normalized() * CONTAIN_GAP
+		var dv = tgt - translation
+		if dv.length() < 1.5:
+			mov = Vector2.ZERO
+		else:
+			mov = Vector2(dv.x, dv.z).normalized() * CONTAIN_PACE
+		var face = carrier - translation
+		face.y = 0.0
+		if face.length() > 0.1:
+			view = face.normalized()
+		containing = true
+			
 	elif (Input.is_action_just_pressed(cswitch)):
 		var cp = myTeam._closestSPToBall()
 		myTeam._switchPControl(cp)
 		
 	elif (Input.is_action_just_pressed(cburst)):
-		if pSpeed <= pOSpeed:
+		if pSpeed <= pOSpeed and stamina > STAM_MIN_BURST:
+			stamina = max(stamina - STAM_BURST_COST, 0.0)
 			_burst()
 			inertia = 0.999
 			myfx.emitting = Global.doParticles
@@ -858,6 +955,111 @@ func _loseControl():
 	isAI = true
 	indicator.visible = careerLock
 	
+
+# A stand tackle: a short lunge at the man on the ball. Safer than a slide (lower chance, rarely a
+# foul), and it keeps you on your feet.
+func _standTackle():
+	if not Global.gameOn or Global.penOn or ball.player == null or ball.player == self:
+		return
+	if not myTeam.opponent.posession or not ball._isTrapped():
+		return
+	var now = OS.get_ticks_msec()
+	if now - lastStand < STAND_COOLDOWN:
+		return
+	var holder = ball.player
+	var to = holder.translation - translation
+	to.y = 0.0
+	if to.length() > STAND_RANGE:
+		return
+	lastStand = now
+	var dir = to.normalized()
+	view = dir
+	velocity += dir * 20.0
+	_briefNoControl()
+	yield(get_tree().create_timer(0.14), "timeout")
+	if not ball._isTrapped() or ball.player != holder or not Global.gameOn:
+		return
+	var gap = holder.translation - translation
+	gap.y = 0.0
+	if gap.length() > STAND_REACH:
+		return
+	var keep = clamp(_holdScore(holder) / TACKLE_ROLL, 0.0, 1.0)
+	var win = clamp((1.0 - keep) * STAND_WIN * lerp(0.8, 1.2, clamp(pAggression, 0.0, 1.0)) * lerp(0.7, 1.3, clamp(pTackle, 0.0, 1.0)) + 0.1, 0.1, 0.8)
+	if randf() < win:
+		if holder.has_method("_push"):
+			holder._push(velocity)
+		ball._tapBall((Vector3(0, 0.5, 0) + dir * 1.0) * 30, self)
+		myTeam.opponent._lostPosession(myTeam.opponent.zone > 2)
+		tackledBall = true
+	elif randf() < STAND_FOUL and not ball._isShooting():
+		hardFoul = false
+		holder.AI._fouled()
+		myTeam._foul(translation, self)
+
+func _armFirstTime(kind):
+	if not Global.gameOn or Global.penOn or AI.isSP or not ball._isFree() or ball._isShooting():
+		return
+	if (translation - Global.ballpos).length() > FIRST_TIME_ARM_DIST or Global.ballpos.y > 6.0:
+		return
+	firstKind = kind
+	firstUntil = OS.get_ticks_msec() + FIRST_TIME_WINDOW
+
+func _firstTimeTick():
+	if OS.get_ticks_msec() > firstUntil or not Global.gameOn or AI._hasBall() or ball._isTrapped():
+		firstUntil = 0
+		return
+	if not ball._isFree() or Global.ballpos.y > 5.0:
+		return
+	if (translation - Global.ballpos).length_squared() > FIRST_TIME_RANGE:
+		return
+	firstUntil = 0
+	shooting = false
+	if firstKind == 0:
+		lowshot = Input.is_action_pressed(clow)
+		volleyShoot(false)
+	else:
+		var passD = Vector3.ZERO
+		if (_inputAction("p1_left")):
+			passD.x = - 1
+		elif (_inputAction("p1_right")):
+			passD.x = 1
+		if (_inputAction("p1_up")):
+			passD.z = - 1
+		elif (_inputAction("p1_down")):
+			passD.z = 1
+		passD.x += Input.get_joy_axis(myC, clr)
+		passD.z += Input.get_joy_axis(myC, cud) * jflip
+		var passV = myTeam._findPass(translation, passD, myID)
+		if passV:
+			ball._passBall(myTeam.passDir * 1.5, self)
+		else:
+			ball._passBall(Vector3(Global.ballvel.x, 0.0, Global.ballvel.z) * 0.8 + (- transform.basis.z) * 20.0, self)
+		myTeam.posession = false
+		AI._losePosession()
+
+func _dragBack():
+	var now = OS.get_ticks_msec()
+	if now - lastDrag < DRAG_COOLDOWN or stamina < 0.05:
+		return
+	lastDrag = now
+	skillUntil = now + DRAG_GUARD_MS
+	stamina = max(stamina - DRAG_STAMINA, 0.0)
+	var d = - velocity
+	d.y = 0.0
+	if d.length() < 1.0:
+		d = transform.basis.z
+		d.y = 0.0
+	d = d.normalized()
+	view = d
+	velocity = d * min(velocity.length() * 0.8 + 6.0, 22.0)
+
+func _staminaTick(delta):
+	var sp2 = velocity.length()
+	if sp2 > 9.0:
+		stamina -= STAM_RUN_DRAIN * lerp(1.6, 0.6, clamp(pStamina, 0.0, 1.0)) * clamp(sp2 / 30.0, 0.0, 1.6) * delta
+	else:
+		stamina += STAM_REST_GAIN * lerp(0.7, 1.3, clamp(pStamina, 0.0, 1.0)) * delta
+	stamina = clamp(stamina, 0.0, 1.0)
 
 func _burst():
 	var fromspeed = dBurst
@@ -1049,7 +1251,11 @@ func _physics_process(delta):
 			# Already beyond it (the line stepped up or he got pushed): get back onside now.
 			if past > ONSIDE_HARD_MARGIN:
 				velocity.x = - myTeam.playDir * max(abs(velocity.x), pOSpeed * ONSIDE_RETREAT_PACE)
+		if Global.gameOn:
+			_staminaTick(delta)
 		velocity = move_and_slide(velocity, up, false, 4)
+		if stamina < 0.5:
+			velocity *= pow(1.0 - STAM_SLOW * (1.0 - stamina * 2.0), delta / 0.01666667)
 		_update_movement_animation()
 		
 		var newt = transform.looking_at(translation + view * 5.0, up.normalized())
@@ -1194,7 +1400,7 @@ func _on_TrapArea_body_entered(body):
 					# Only other footballers can be fouled (anything else would crash the engine).
 					if b == myCollider or b.get_parent() == null or b.get_parent().get("myTeam") == null or b.get_parent().get("AI") == null:
 						continue
-					if b.get_parent().myTeam.teamID != myTeam.teamID and not ball._isShooting() and randf() >= pBallWin * 0.7:
+					if b.get_parent().myTeam.teamID != myTeam.teamID and not ball._isShooting() and randf() >= clamp(pBallWin * 0.7 + (pTackle - 0.6) * 0.6, 0.0, 1.0):
 						fouled = true
 						hardFoul = false
 						b.get_parent().AI._fouled()
@@ -1229,6 +1435,8 @@ const BALL_WIN_BONUS = 2.0
 
 func _holdScore(holder):
 	var hold = holder.pAgility
+	if holder.get("skillUntil") != null and holder.skillUntil > OS.get_ticks_msec():
+		hold += 3.0
 	if not Global.elevenMode:
 		# Even the best dribblers lose about one challenge in eight; possession sides are
 		# press-resistant and lose fewer (see Team.POSS_PRESS_RESIST).
@@ -1262,7 +1470,7 @@ func _contactChallenge(holder):
 		return false
 	lastContact = OS.get_ticks_msec()
 	var keep = clamp(_holdScore(holder) / TACKLE_ROLL, 0.0, 1.0)
-	var win = (1.0 - keep) * lerp(CONTACT_AGG_MIN, CONTACT_AGG_MAX, clamp(pAggression, 0.0, 1.0))
+	var win = (1.0 - keep) * lerp(CONTACT_AGG_MIN, CONTACT_AGG_MAX, clamp(pAggression, 0.0, 1.0)) * lerp(0.85, 1.2, clamp(pTackle, 0.0, 1.0))
 	if randf() >= win:
 		return false
 	if holder.has_method("_push"):
@@ -1330,7 +1538,7 @@ func _on_HeadArea_body_entered(_body):
 			shotV.y = rand_range(1.5, 4.5)
 			shotV = shotV - ball.translation
 			
-			var headPower = lerp(82.0, 105.0, pAerial) if aerialRated else 92.0
+			var headPower = (lerp(82.0, 105.0, pAerial) if aerialRated else 92.0) * Global.HEADER_SPEED
 			var headdir = shotV.normalized() * headPower
 			# The ball keeps a quarter of its pace when it's struck (SmartBall._shootBall); take the
 			# cross's leftover speed off so the header goes where he aims, not on towards the far post.
