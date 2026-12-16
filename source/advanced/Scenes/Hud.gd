@@ -120,6 +120,27 @@ func _refreshTactics():
 	tactBtns[0].text = "Mentality: " + TACT_NAMES[t.tactMentality + 1]
 	tactBtns[1].text = "Def line: " + LINE_NAMES[t.tactLine + 1]
 
+# Short on-screen flash when one of the new moves fires (FINESSE, DRAG BACK, ...).
+var flashLabel = null
+var flashUntil = 0
+func _flash(text):
+	if flashLabel == null:
+		flashLabel = $goalscorer.duplicate(0)
+		flashLabel.anchor_left = 0.0
+		flashLabel.anchor_right = 1.0
+		flashLabel.anchor_top = 0.0
+		flashLabel.anchor_bottom = 0.0
+		flashLabel.margin_left = 0.0
+		flashLabel.margin_right = 0.0
+		flashLabel.margin_top = 500.0
+		flashLabel.margin_bottom = 550.0
+		flashLabel.align = 1
+		flashLabel.modulate = Color(0.96, 0.8, 0.44, 1.0)
+		add_child(flashLabel)
+	flashLabel.text = text
+	flashLabel.visible = true
+	flashUntil = OS.get_ticks_msec() + 900
+
 # Stamina bar for the player you control (bottom left, under the scoreboard).
 var stamBack = null
 var stamFill = null
@@ -147,6 +168,8 @@ func _updateStaminaBar():
 func _process(_delta):
 	if game != null:
 		_updateStaminaBar()
+	if flashLabel != null and flashLabel.visible and OS.get_ticks_msec() > flashUntil:
+		flashLabel.visible = false
 	if Input.is_action_just_pressed("ui_cancel"):
 			
 			if game.state != game.gameState.WINNER and game.state != game.gameState.LAP:

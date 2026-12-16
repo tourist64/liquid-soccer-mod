@@ -2256,6 +2256,11 @@ func _cycleFkRoutine():
 	$Timers / Timer.wait_time = 0.1
 	$Timers / Timer.start()
 
+# Flash a short message on screen for a move the human player just pulled off.
+func _flashMove(text):
+	if hud != null and hud.has_method("_flash"):
+		hud._flash(text)
+
 func _hideFkPopup():
 	fkPopupToken += 1
 	if fkPopup != null and is_instance_valid(fkPopup):
