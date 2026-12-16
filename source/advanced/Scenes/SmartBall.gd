@@ -325,7 +325,7 @@ func _passBall( var direction, var passer, var maxSpeed = 0.0):
 	lobbed = false
 	
 	
-func _crossBall( var direction, var passer, var curld, var islow):
+func _crossBall( var direction, var passer, var curld, var islow, var exact = false):
 	passGuard = false
 	if _callOffside(passer):
 		return
@@ -354,10 +354,17 @@ func _crossBall( var direction, var passer, var curld, var islow):
 		dl *= 1.1
 	isShot = false
 	
-	if Global.elevenMode:
+	if Global.elevenMode or (exact and not cornerBall):
+		# Crosses land where they are aimed, flying at a realistic pace (about 20 m/s lofted, a bit
+		# more along the ground) instead of the old rockets that carried a third past their aim.
 		linear_velocity = Vector3.ZERO
 		curl = curld * CROSS_CURL
-		apply_central_impulse(_crossVelocity(direction, islow))
+		var off = direction
+		if not Global.elevenMode:
+			var cside = passer.get("myTeam") if passer != null else null
+			if cside != null and cside.tdata.get("crossPace") != null and cside.tdata.crossPace < 1.0:
+				off *= cside.tdata.crossPace
+		apply_central_impulse(_crossVelocity(off, islow, not Global.elevenMode))
 	else:
 		var lift = high
 		# Open-play crosses carry past their aim in this game; some sides play them shorter.
@@ -611,8 +618,12 @@ func _loftVelocity(offset, hang):
 	flight.y = 0.5 * 20.0 * gravity_scale * hang
 	return flight
 
-func _crossVelocity(direction, islow):
+const LOW_CROSS_MIN_8 = 62.0
+const LOW_CROSS_MAX_8 = 86.0
+func _crossVelocity(direction, islow, arcade = false):
 	var flat = Vector3(direction.x, 0.0, direction.z)
+	if islow and arcade:
+		return flat.normalized() * clamp(flat.length() * 0.9, LOW_CROSS_MIN_8, LOW_CROSS_MAX_8) + Vector3(0, 6.0, 0)
 	# A little quicker than a lob over the same distance.
 	var hang = clamp(0.95 + flat.length() / 95.0, 1.4, 2.9)
 	if islow:

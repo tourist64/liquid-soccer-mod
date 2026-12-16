@@ -67,7 +67,8 @@ func setButtons():
 	$TextureRect / HelpButton.text = "?"
 	$TextureRect / PracticeButton.text = Global.ll.menus[6]
 	_addCareerButton()
-	
+	_addOnlineButton()
+	Global.multiplayer_mode = false
 	
 	
 # The career button sits bottom left, built here so the menu scene is unchanged.
@@ -88,6 +89,33 @@ func _addCareerButton():
 	$TextureRect.add_child(b)
 	$TextureRect.move_child(b, $TextureRect / Transition.get_index())
 	var _c = b.connect("pressed", self, "_on_CareerButton_pressed")
+
+# Online 8v8 (the original room based multiplayer), bottom right.
+func _addOnlineButton():
+	if $TextureRect.has_node("OnlineButton"):
+		return
+	var like = $TextureRect / MultiplayerButton
+	var b = like.duplicate(0)
+	b.name = "OnlineButton"
+	b.text = "Online 8v8"
+	b.anchor_left = 0.76
+	b.anchor_right = 0.96
+	b.anchor_top = 0.895
+	b.anchor_bottom = 0.985
+	for m in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		b.set(m, 0.0)
+	$TextureRect.add_child(b)
+	$TextureRect.move_child(b, $TextureRect / Transition.get_index())
+	var _c = b.connect("pressed", self, "_on_OnlineButton_pressed")
+
+func _on_OnlineButton_pressed():
+	Global.setEightMode(true)
+	Global.isPenalties = false
+	Global.tournament = null
+	Global.doShootout = false
+	trans._wipeOff()
+	yield(trans.tween, "tween_completed")
+	var _foo = get_tree().change_scene("res://Scenes/Multiplayer.tscn")
 
 func _on_CareerButton_pressed():
 	Global.isPenalties = false

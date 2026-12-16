@@ -793,7 +793,7 @@ func incomingState():
 	
 	
 	var shotvel = R.length()
-	if shotvel < 90 and (dcount > 0):
+	if shotvel < 90 * Global.SHOT_SPEED and (dcount > 0):
 		changeState(pstate.ACTIVE)
 		return
 	
@@ -818,7 +818,7 @@ func incomingState():
 			intP.z *= rand_range( - 1, 1)
 	
 	if pen:
-		intP.y *= 0.5 + 0.5 * smoothstep(90, 180, shotDir.length())
+		intP.y *= 0.5 + 0.5 * smoothstep(90 * Global.FK_SHOT_SPEED, 180 * Global.FK_SHOT_SPEED, shotDir.length())
 	
 	intP.x = clamp(intP.x, - 135.0 * Global.ps, 135.0 * Global.ps)
 	var zLim = 20.0 if pen else max(20.0, _shotReachZ())
@@ -1234,6 +1234,26 @@ func _update():
 	myPlayer.target = target
 	myPlayer.view = view
 	
+# Reaction time: from the ball being struck to the keeper committing to a dive. About a quarter of a
+# second for an ordinary keeper (humans need 0.2 to 0.3 s to read a shot); the best (Courtois, Neuer,
+# Oblak) are about 0.16 s and a weak keeper about 0.36 s. Close shots are therefore beaten more
+# often than long ones, as in real life, and better keepers beat more of them.
+const REACT_SLOW = 0.36
+const REACT_FAST = 0.16
+func _reactTime():
+	var kr = myPlayer.get_meta("keeperRating") if myPlayer.has_meta("keeperRating") else 8.5
+	return lerp(REACT_SLOW, REACT_FAST, clamp((kr - 7.5) / 4.0, 0.0, 1.0))
+
+# He has seen the shot: only dive if it is still a live shot and he isn't already busy.
+func _reactIncoming():
+	yield(get_tree().create_timer(_reactTime()), "timeout")
+	if not is_instance_valid(myPlayer) or _diving() or state == pstate.INCOMING:
+		return
+	if ball.state != ball.bstate.SHOOTING:
+		return
+	dcount = 0
+	changeState(pstate.INCOMING)
+
 func _shotIncoming( var A, var shotV, var _curl, var stype):
 	
 	myPlayer._loseControl()
@@ -1250,9 +1270,7 @@ func _shotIncoming( var A, var shotV, var _curl, var stype):
 		
 		myPlayer._savePenalty()
 	elif DZ and not _diving():
-		dcount = 0
-		
-		call_deferred("changeState", pstate.INCOMING)
+		call_deferred("_reactIncoming")
 	else:
 		call_deferred("longshotCalcTarget")
 
@@ -1295,7 +1313,9 @@ func _rushClass():
 
 func longshotCalcTarget():
 		# Top keepers read a long shot almost at once.
-		yield(get_tree().create_timer(lerp(0.1, 0.03, _rushClass())), "timeout")
+		yield(get_tree().create_timer(_reactTime()), "timeout")
+		if ball.state != ball.bstate.SHOOTING or _diving():
+			return
 		longTarget = intersectShot(Global.ballvel)
 		
 		

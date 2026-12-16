@@ -608,6 +608,38 @@ func defendState():
 			myPlayer.myfx.emitting = Global.doParticles
 	else:
 		myPlayer.myfx.emitting = false
+const AI_CONTAIN_GAP = 7.0
+const AI_CONTAIN_RANGE = 30.0
+const AI_CONTAIN_DEPTH = 100.0    # only inside this distance of our own goal line
+const AI_CONTAIN_MAX_AGG = 0.9    # the most aggressive defenders still charge in
+const AI_STAND_CHANCE = 0.02      # per frame while in range, scaled by aggression
+const AI_STAND_RANGE = 8.5
+
+func _containTarget():
+	if not myTeam.opponent.posession or myPlayer.ball.player == null or not myPlayer.ball._isTrapped() or myPlayer.ball.player == myPlayer:
+		return null
+	if not myTeam._lineIds().has(myPlayer.myID) or myPlayer.pAggression > AI_CONTAIN_MAX_AGG:
+		return null
+	var carrier = myPlayer.ball.player.translation
+	if Vector2(carrier.x - pos.x, carrier.z - pos.z).length() > AI_CONTAIN_RANGE * Global.ps:
+		return null
+	if abs(carrier.x - myTeam.dGoal.x) > AI_CONTAIN_DEPTH * Global.ps:
+		return null
+	var gap = myTeam.dGoal - carrier
+	gap.y = 0.0
+	if gap.length() < 3.0:
+		return null
+	return carrier + gap.normalized() * AI_CONTAIN_GAP
+
+func _aiStandTackle():
+	if not myTeam.opponent.posession or myPlayer.ball.player == null or not myPlayer.ball._isTrapped() or myPlayer.ball.player == myPlayer:
+		return
+	var d = Vector2(myPlayer.ball.player.translation.x - pos.x, myPlayer.ball.player.translation.z - pos.z).length()
+	if d > AI_STAND_RANGE:
+		return
+	if randf() < AI_STAND_CHANCE * (0.5 + myPlayer.pAggression):
+		myPlayer._standTackle()
+
 func pressState():
 	
 	
@@ -638,14 +670,20 @@ func pressState():
 		target = closestPToBallDefendNew()
 		
 	
+	# Back-line players jockey the carrier (stay goal side, a few units off) and then try a stand
+	# tackle, instead of diving in. Forwards and midfielders keep pressing as before.
+	var containing = _containTarget()
+	if containing != null:
+		target = containing
+	
 	target.y = 0.05
 	atarget = target
 	
 	var _close = seek(target)
 	
+	_aiStandTackle()
 	
-	
-	if myPlayer.pSpeed <= myPlayer.pOSpeed:
+	if containing == null and myPlayer.pSpeed <= myPlayer.pOSpeed:
 		if (rand_range(0, 1) > 0.1):
 			myPlayer._burst()
 			myPlayer.myfx.emitting = Global.doParticles
@@ -852,6 +890,8 @@ func kickerState():
 		myPlayer.canControl = true
 		changeState(pstate.PLAYING)
 		
+const AI_DRAG_CHANCE = 0.012    # per frame while pressured, scaled by agility
+
 func posessionState():
 	
 	var ttarget = myTeam._possCarry(myPlayer, myTeam._getPosessionPos(myPlayer.myID, myPlayer.translation, false))
@@ -868,6 +908,16 @@ func posessionState():
 	var itarget = myPlayer.translation + newacc * 0.5
 	
 	var bodies = myPlayer.TA.get_overlapping_bodies()
+	
+	# Pressured in midfield or defence: sometimes turn away from the challenge (drag back).
+	if myTeam.zone < 3 and bodies.size() > 0 and Global.gameOn and randf() < AI_DRAG_CHANCE * (0.5 + myPlayer.pAgility * 0.1):
+		for b in bodies:
+			var pp = b.get_parent()
+			if pp != null and pp != myPlayer and pp.get("myTeam") != null and pp.myTeam.teamID != myTeam.teamID:
+				var ahead = (pp.translation - myPlayer.translation).dot(- myPlayer.transform.basis.z)
+				if ahead > 0.0 and (pp.translation - myPlayer.translation).length() < 7.0 * Global.ps:
+					myPlayer._dragBack()
+					break
 	
 	newacc = Vector3.ZERO
 	threat = 0.0
@@ -1265,7 +1315,17 @@ func tryShot():
 		myPlayer.shotcurl = Vector3(0.0, rand_range( - 1.0, 1.0), rand_range( - 0.5, 0.5)) * myPlayer.pCurl
 		
 		myPlayer.shotdir = t
+		# Good curlers try a finesse shot from the edge of the box and beyond.
+		var goalDist = (myPlayer.translation - myGoal).length()
+		if goalDist > AI_FINESSE_MIN * Global.ps and goalDist < AI_FINESSE_MAX * Global.ps and not myPlayer.lowshot:
+			if randf() < AI_FINESSE_BASE + AI_FINESSE_CURL * clamp(myPlayer.pCurl, 0.0, 1.0):
+				myPlayer.finesse = true
 		
+const AI_FINESSE_MIN = 22.0
+const AI_FINESSE_MAX = 85.0
+const AI_FINESSE_BASE = 0.1
+const AI_FINESSE_CURL = 0.5
+
 func tryVolley():
 	
 	var dir = rand_range( - 1.0, 1.0)
@@ -1301,7 +1361,7 @@ func _tryHeader():
 			shotV = mid + (shotV - mid) * myPlayer.HEADER_AIM_WIDTH
 			shotV = shotV - translation
 			
-			var headdir = (shotV.normalized() + Vector3(0, - 0.125, 0)) * 83.5
+			var headdir = (shotV.normalized() + Vector3(0, - 0.125, 0)) * 83.5 * Global.HEADER_SPEED
 			myPlayer.ball._shootBall(myPlayer, headdir, Vector3(0, 0, 0))
 			var stype = 3
 			if state == pstate.DIVINGH:
@@ -1329,7 +1389,7 @@ func _tryBicycleKick():
 		var sdir = (t - pos).normalized()
 		sdir.y -= 0.1
 		myPlayer.shotcharge = rand_range(0.1, 0.8)
-		sdir *= lerp(100, 180, 1.0 - myPlayer.shotcharge)
+		sdir *= min(lerp(100, 180, 1.0 - myPlayer.shotcharge) * Global.SHOT_SPEED, Global.SHOT_SPEED_CAP)
 		myPlayer.ball._shootBall(myPlayer, sdir, Vector3(0, 0, 0))
 		var stype = 5
 		myTeam._shot(myPlayer.myID, sdir, Vector3.ZERO, stype)
@@ -2213,7 +2273,7 @@ func _tapIn():
 	# Safety: only ever towards the goal we attack.
 	if sign(t.x - Global.ballpos.x) != sign(g.x) and abs(Global.ballpos.x) < abs(g.x):
 		return
-	var shotV = (t - Global.ballpos).normalized() * lerp(110.0, 140.0, myPlayer.pShoot)
+	var shotV = (t - Global.ballpos).normalized() * lerp(110.0, 140.0, myPlayer.pShoot) * Global.SHOT_SPEED
 	shotV.y = 2.0
 	myPlayer.myAState.travel("scissor" if Global.ballpos.y > 2.0 else "shot")
 	myPlayer.ball._shootBall(myPlayer, shotV, Vector3.ZERO)
