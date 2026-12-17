@@ -1420,8 +1420,17 @@ var tactLine = 0
 # Pressing (pause menu): -1 low block, 0 balanced, 1 high press.
 var tactPress = 0
 const HIGH_PRESS_EXTRA = 1
-const TACT_MENTALITY_SHIFT = 9.0
+const TACT_MENTALITY_SHIFT = 15.0
 const TACT_LINE_SHIFT = 8.0
+# AI sides pick their mentality from the score and the clock, like a manager would.
+func _aiMentality(diff, left):
+	var m = 0
+	if diff < -1 or (diff < 0 and left < 0.4):
+		m = 1
+	elif (diff > 1 and left < 0.5) or (diff > 0 and left < 0.25):
+		m = -1
+	tactMentality = m
+
 func _tactShift(p, pid):
 	if pid == 0 or (tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:
 		return p
@@ -1449,11 +1458,12 @@ func _getPlayPos(pid):
 		var run = _fkRun(Vector3.ZERO, pid)
 		if run != Vector3.ZERO:
 			return run
-	var p = _holdForCross(_holdLine(_keepOnside(_crashPos(_poacherPos(_smartRuns(_overlapRun(_possTriangle(_getPlayPosRaw(pid), pid), pid), pid), pid), pid), pid), pid), pid)
+	# Tactics shift first, so the offside check and the back line's hold still apply on top of it.
+	var p = _holdForCross(_holdLine(_keepOnside(_crashPos(_poacherPos(_smartRuns(_overlapRun(_possTriangle(_tactShift(_getPlayPosRaw(pid), pid), pid), pid), pid), pid), pid), pid), pid), pid)
 	# The anchor screens the middle without the ball instead of drifting wide.
 	if tdata.anchorId == pid and not _onTheBall():
 		p.z = clamp(p.z, - ANCHOR_HALF_WIDTH * Global.ps, ANCHOR_HALF_WIDTH * Global.ps)
-	return _tactShift(_boxDropPos(_fullBackTuck(p, pid), pid), pid)
+	return _boxDropPos(_fullBackTuck(p, pid), pid)
 
 # --- Smarter off-the-ball runs (every side) --------------------------------------------------
 # With the ball in midfield the front two attack the space on the last line, drifting into the
@@ -1477,8 +1487,13 @@ func _runRoles(c):
 		if players[i] != c and players[i].carded < 2:
 			ids.append(i)
 	ids.sort_custom(self, "_fartherForward")
-	runForwards = ids.slice(0, min(1, ids.size() - 1)) if ids.size() > 0 else []
+	# Two runners in behind (slice end is inclusive); attacking mentality sends a third.
+	var nRun = 2 if tactMentality > 0 else 1
+	runForwards = ids.slice(0, min(nRun, ids.size() - 1)) if ids.size() > 0 else []
 	runUnder = -1
+	# Defensive mentality: no midfield underlap, he stays to screen.
+	if tactMentality < 0:
+		return
 	var line = _lineIds()
 	var best = 1e9
 	for i in ids:
@@ -2150,7 +2165,7 @@ func _holdLine(p, pid):
 		lineFrame = Engine.get_physics_frames()
 		var total = 0.0
 		for id in ids:
-			total += _keepOnside(_getPlayPosRaw(id), id).x
+			total += _keepOnside(_tactShift(_getPlayPosRaw(id), id), id).x
 		var line = abs(total / ids.size() - dGoal.x)
 		var ballDepth = abs(Global.ballpos.x - dGoal.x)
 		if tdata.offsideTrap > 0.0:
