@@ -656,6 +656,19 @@ func _careerAssist(mov):
 			mov = mov.normalized()
 	return mov
 
+# The finesse key is a shoot key of its own (press, hold to power, release), and also works
+# held with shoot or tapped just before it (FINESSE_ARM_MS).
+const FINESSE_ARM_MS = 700
+var finesseArm = 0
+func _shotJust():
+	return Input.is_action_just_pressed(cshoot) or (Input.is_action_just_pressed(cfinesse) and AI._hasBall())
+func _shotHeld():
+	return Input.is_action_pressed(cshoot) or (shooting and Input.is_action_pressed(cfinesse))
+func _shotReleased():
+	if Input.is_action_pressed(cshoot) or Input.is_action_pressed(cfinesse):
+		return false
+	return Input.is_action_just_released(cshoot) or (shooting and Input.is_action_just_released(cfinesse))
+
 func checkInput():
 	var mov = Vector2.ZERO
 	if not canControl:
@@ -710,7 +723,9 @@ func checkInput():
 		if careerLock:
 			mov = _careerAssist(mov)
 		
-	if (Input.is_action_just_pressed(cshoot)):
+	if Input.is_action_just_pressed(cfinesse):
+		finesseArm = OS.get_ticks_msec() + FINESSE_ARM_MS
+	if (_shotJust()):
 		if (AI._hasBall()):
 			
 			spm.set_shader_param("progress", 0.0)
@@ -740,7 +755,7 @@ func checkInput():
 		elif not careerLock:
 			_armFirstTime(0)
 			
-	elif (Input.is_action_pressed(cshoot)):
+	elif (_shotHeld()):
 		if Global.gameOn:
 			if not shooting and (AI.state != AI.pstate.SHOOT) and not AI._hasBall() and not ball._isShooting():
 				shooting = false
@@ -768,10 +783,13 @@ func checkInput():
 			elif shooting:
 				shotcharge += 0.048
 				spm.set_shader_param("progress", shotcharge + 1.0)
-	elif (Input.is_action_just_released(cshoot)):
+	elif (_shotReleased()):
 		
 		lowshot = Input.is_action_pressed(cthru)
-		finesse = Input.is_action_pressed(cfinesse) and not lowshot
+		# Finesse: shoot with the finesse key itself, hold it with shoot, or tap it just before.
+		if shooting:
+			finesse = (Input.is_action_pressed(cfinesse) or Input.is_action_just_released(cfinesse) or OS.get_ticks_msec() < finesseArm) and not lowshot
+		finesseArm = 0
 		AI.isFK = false
 		
 		if shooting:
@@ -1640,6 +1658,10 @@ func _doNewShot():
 	
 	elif shooting:
 		shooting = false
+		# The kick animation strikes the ball while the key may still be held: read finesse here too.
+		if not isAI and not finesse:
+			finesse = (Input.is_action_pressed(cfinesse) or OS.get_ticks_msec() < finesseArm) and not lowshot
+		finesseArm = 0
 		
 		var m = Vector2(Input.get_joy_axis(myC, clr), Input.get_joy_axis(myC, cud))
 		if Global.touchPad.isActive():
