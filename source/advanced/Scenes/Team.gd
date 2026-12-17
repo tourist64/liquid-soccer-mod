@@ -1029,6 +1029,37 @@ func pressTarget( var targ, var long):
 	if cand:
 		cand.AI._intercept(targ, long)
 
+# Corner aimed with the marker: the two nearest team-mates run to the spot; control moves to the
+# nearer one just before the ball arrives so you can head it.
+const MARKER_SWITCH_DELAY = 1.6
+func _attackMarker(spot, taker):
+	var first = null
+	var second = null
+	var d1 = 1e12
+	var d2 = 1e12
+	for i in range(1, Global.squad):
+		var p = players[i]
+		if p == taker or p.carded > 1:
+			continue
+		var d = p.translation.distance_squared_to(spot)
+		if d < d1:
+			second = first
+			d2 = d1
+			first = p
+			d1 = d
+		elif d < d2:
+			second = p
+			d2 = d
+	for r in [first, second]:
+		if r != null:
+			r.isAI = true
+			r.AI._receivePass(spot, Vector3.ZERO, 0)
+	if first == null:
+		return
+	yield(get_tree().create_timer(MARKER_SWITCH_DELAY), "timeout")
+	if Global.gameOn and not AIteam and is_instance_valid(first):
+		_switchPControl(first)
+
 func _closestPToP( var target):
 	var dist = 500000
 	var CP = null
@@ -2856,6 +2887,8 @@ func _halfTime():
 	posession = false
 	for player in players:
 		player.AI._pause()
+		# everyone comes out for the second half fresh
+		player.stamina = 1.0
 		
 func _fullTime( var wewon):
 	state = teamState.ENDGAME
