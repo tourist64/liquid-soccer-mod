@@ -72,6 +72,7 @@ const STAND_FOUL = 0.12         # chance a failed stand tackle is a foul
 var lastStand = 0
 # Finesse shot: hold the pass key as you release the shot for a curled, slightly softer strike.
 const FINESSE_CURL = 1.9
+const CROSS_MIN_CURL = 0.55
 const FINESSE_SPEED = 0.9
 var finesse = false
 # Drag back (switch key with the ball): a sharp turn that shrugs off the next challenge.
@@ -314,11 +315,13 @@ func _lobLongPass():
 		else:
 			ball._passBall((myTeam.passDir + Vector3(0, h * 30.0, 0)) * 0.8, self, clamp(myTeam.passDir.length() * 1.1, 0.0, LOB_MAX_PACE))
 
+# Human crossing position: wide in the attacking end. L then lofts a cross and the through-ball
+# key whips a ground cross here, whichever way the player is facing, with no need to hold O.
+func _wideAttackPos():
+	return Global.ballpos.x * myTeam.playDir > 55.0 * Global.ps and abs(Global.ballpos.z) > 24.0 * Global.ps
+
 func chipPass( var human):
-	
-	
-	
-	if myTeam.zone == 3:
+	if myTeam.zone == 3 or (human and _wideAttackPos()):
 			
 			canControl = false
 			var crossto = (myGoal * rand_range(0.7, 0.8))
@@ -376,6 +379,12 @@ func chipPass( var human):
 				if picked != null:
 					crossto = Vector3(picked.x, crossto.y, picked.z)
 			# Corners and set-piece crosses are aimed at the best header in the box.
+			if picked == null and AI.isSP and myTeam.cornerSpot != null:
+				var miss = lerp(7.0, 1.5, clamp(max(myTeam.tdata.crossing, myTeam.tdata.setPieces) * 0.5 + pCurl * 0.05, 0.0, 1.0))
+				var cs = myTeam.cornerSpot
+				crossto = Vector3(cs.x + rand_range( - miss, miss), crossto.y, cs.z + rand_range( - miss, miss))
+				picked = cs
+				myTeam.cornerSpot = null
 			if picked == null and AI.isSP:
 				picked = myTeam._crossTarget(self, false, true)
 				if picked != null:
@@ -392,10 +401,8 @@ func chipPass( var human):
 					var drop = crossto - translation
 					crossto = translation + drop * 1.2
 					crossto.x = clamp(crossto.x, - 141.0 * Global.ps, 141.0 * Global.ps)
-			var curl = Vector3( - myTeam.playDir * swing, - 0.2, 0) * pCurl
-			if picked != null:
-				# Half the swing, so the ball still arrives where the man is.
-				curl *= 0.5
+			# Every cross bends (even from a poor crosser); the ball is aimed off to allow for it, so it still lands on the target.
+			var curl = Vector3( - myTeam.playDir * swing, - 0.2, 0) * max(pCurl, CROSS_MIN_CURL)
 			var cp = myTeam._closestPToP(crossto)
 			
 			
@@ -899,7 +906,7 @@ func checkInput():
 			
 			lowshot = Input.is_action_pressed(clow)
 			
-			if myTeam.zone == 3 and abs(Global.ballpos.z) > 25:
+			if (myTeam.zone == 3 and abs(Global.ballpos.z) > 25) or _wideAttackPos():
 				shooting = false
 				lowshot = true
 				chipPass(true)
@@ -1070,12 +1077,19 @@ func _dragBack():
 	view = d
 	velocity = d * min(velocity.length() * 0.8 + 6.0, 22.0)
 
+# How fast this player tires, from his FC stamina rating: a 93 (Bellingham, Valverde) uses about a
+# fifth of the energy of an average player and almost never runs out; a 60 tires one and a half
+# times as fast, a 45 two and a half times.
+func _stamDrainMul():
+	var t = pow(clamp((pStamina - 0.45) / 0.5, 0.0, 1.0), 0.8)
+	return lerp(2.4, 0.15, t)
+
 func _staminaTick(delta):
 	var sp2 = velocity.length()
 	if sp2 > 9.0:
-		stamina -= STAM_RUN_DRAIN * lerp(1.6, 0.6, clamp(pStamina, 0.0, 1.0)) * clamp(sp2 / 30.0, 0.0, 1.6) * delta
+		stamina -= STAM_RUN_DRAIN * _stamDrainMul() * clamp(sp2 / 30.0, 0.0, 1.6) * delta
 	else:
-		stamina += STAM_REST_GAIN * lerp(0.7, 1.3, clamp(pStamina, 0.0, 1.0)) * delta
+		stamina += STAM_REST_GAIN * lerp(0.6, 1.6, clamp((pStamina - 0.45) / 0.5, 0.0, 1.0)) * delta
 	stamina = clamp(stamina, 0.0, 1.0)
 
 func _burst():

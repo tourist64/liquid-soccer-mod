@@ -114,6 +114,8 @@ var adsource = adfrom.GOGAME
 signal adDone
 
 
+var ms = preload("res://Scenes/MatchStats.gd").new()
+
 func _ready():
 	
 	randomize()

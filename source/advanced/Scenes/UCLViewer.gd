@@ -8,7 +8,7 @@ const UCL = preload("res://Scenes/UCL.gd")
 const BG = Color(0.03, 0.06, 0.20)
 const PANEL = Color(0.06, 0.11, 0.30, 0.92)
 const LINE = Color(0.20, 0.30, 0.60, 0.6)
-const GOLD = Color(0.96, 0.80, 0.44)
+const GOLD = Color(0.31, 0.96, 0.66)
 const WHITE = Color(0.95, 0.96, 1.0)
 const DIM = Color(0.62, 0.68, 0.85)
 const ZONE_TOP = Color(0.10, 0.45, 0.28, 0.55)
@@ -30,10 +30,10 @@ var trans
 func _ready():
 	Global.tType = 6
 	Global.isPenalties = false
-	fTitle = _font("res://Res/Republiko-Outline3.otf", 34)
-	fBig = _font("res://Res/OLDBLEND.ttf", 24)
-	fMed = _font("res://Res/OLDBLEND.ttf", 18)
-	fSmall = _font("res://Res/OLDBLEND.ttf", 13)
+	fTitle = _font("res://Res/FCHeavy.ttf", 34)
+	fBig = _font("res://Res/FCBold.ttf", 24)
+	fMed = _font("res://Res/FCBold.ttf", 18)
+	fSmall = _font("res://Res/FCBold.ttf", 13)
 	_rect(self, Vector2.ZERO, Vector2(1031, 580), BG)
 	# A few faint stars in the background.
 	var rng = RandomNumberGenerator.new()

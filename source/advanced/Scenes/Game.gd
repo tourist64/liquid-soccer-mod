@@ -88,6 +88,7 @@ var fkWaitTicks = 0
 const FK_ROUTINES = ["Normal", "Edge of the box", "Penalty spot line", "Staggered lines"]
 const FAR_FK_DEPTH = 58.0
 var fkLineOn = false
+var cornerOn = false
 var fkRoutine = 0
 var fkPopup = null
 var fkPopupToken = 0
@@ -326,6 +327,7 @@ func _ready():
 	
 	Global._fadeOut()
 	Global.game = self
+	Global.ms.reset()
 	Global.isTutorial = false
 	frame = 0
 	fframe = 0.0
@@ -912,6 +914,8 @@ func _physics_process(delta):
 		ball.visible = true
 	if mp_replica:
 		return
+	if Global.gameOn and team1 != null and team2 != null:
+		Global.ms.possessionTick(team1.posession, team2.posession)
 	_mp_update_blobs()
 	if state == gameState.REPLAY:
 		
@@ -1116,6 +1120,7 @@ func Goal():
 	mainCam.set_target_node(goalscorer)
 	mainCam._setCelebrate()
 	hud._showScorer(team1Scored, goalscorer.myID, lastAssist)
+	Global.ms.goal(team1Scored, goalscorer, lastAssist)
 	if team1Scored:
 		t1scorer.append(goalscorer.myID)
 	else:
@@ -2173,6 +2178,7 @@ func setControls( var t):
 		
 
 func _foul( var _position, var victim, var offender):
+	cornerOn = false
 	$Sounds / WhistleSounds.play()
 	_crowdReact($Sounds / CrowdFoul, CROWD_REACT_DUCK_DB)
 	mainCam.shake = 10
@@ -2200,6 +2206,8 @@ func _foul( var _position, var victim, var offender):
 	$Timers / Timer.start()
 	
 func _offsideCall( var victim):
+	cornerOn = false
+	Global.ms.offside(3 - victim.teamID)
 	$Sounds / WhistleSounds.play()
 	gametimer.paused = true
 	hud._offside()
@@ -2241,6 +2249,11 @@ func _thruAction():
 	return fkpass.replace("pass", "thru")
 
 func _input(event):
+	if cornerOn and not fkai and (state == gameState.CORNER or state == gameState.RESTARTFK):
+		if event is InputEventKey and event.is_pressed() and not event.is_echo() and event.is_action_pressed(_thruAction()):
+			_fkTeam()._cycleCornerRoutine()
+			_showCornerHint()
+		return
 	if not fkLineOn or fkai or not (state == gameState.FKSETUP or state == gameState.RESTARTFK):
 		return
 	if event is InputEventKey and event.is_pressed() and not event.is_echo() and event.is_action_pressed(_thruAction()):
@@ -2260,6 +2273,17 @@ func _cycleFkRoutine():
 func _flashMove(text):
 	if hud != null and hud.has_method("_flash"):
 		hud._flash(text)
+
+func _showCornerHint():
+	var t = _fkTeam()
+	if hud == null or not hud.has_method("_cornerHint"):
+		return
+	var rname = t.CORNER_ROUTINES[t.cornerRoutine].to_upper()
+	if fkai:
+		hud._cornerHint(str(t.tdata.shortname) + " CORNER:  " + rname, "")
+	else:
+		var key = "<" + OS.get_scancode_string(Global.config.get_value("game", "thruk")) + ">"
+		hud._cornerHint("CORNER ROUTINE:  " + rname, key + " change routine")
 
 func _hideFkPopup():
 	fkPopupToken += 1
@@ -2492,6 +2516,7 @@ func throwin( var las):
 	resetPos.y = 0.1
 	state = gameState.THROWIN
 	hud._throwin()
+	cornerOn = false
 	
 	var side = 1
 	if abs(Global.ballpos.z) > Global.ballpos.z:
@@ -2566,9 +2591,15 @@ func checkCorner( var las):
 		setControls(2)
 	
 	ball.offsideExempt = true
+	cornerOn = false
 	match cstate:
 		0:
 			team1._corner(side, e)
+			Global.ms.corner(1)
+			cornerOn = true
+			fkteam = 1
+			fkai = team1.AIteam
+			_showCornerHint()
 			team2._defendCorner()
 			state = gameState.CORNER
 			hud._corner()
@@ -2577,6 +2608,11 @@ func checkCorner( var las):
 			fkteam = 1
 		1:
 			team2._corner(side, e)
+			Global.ms.corner(2)
+			cornerOn = true
+			fkteam = 2
+			fkai = team2.AIteam
+			_showCornerHint()
 			team1._defendCorner()
 			hud._corner()
 			state = gameState.CORNER

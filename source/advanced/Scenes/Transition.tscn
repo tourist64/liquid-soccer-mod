@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=2]
 
 [ext_resource path="res://Materials/Transition.tres" type="Material" id=1]
-[ext_resource path="res://Res/OLDBLEND.ttf" type="DynamicFontData" id=2]
+[ext_resource path="res://Res/FCBold.ttf" type="DynamicFontData" id=2]
 [ext_resource path="res://Scenes/Transition.gd" type="Script" id=3]
 [ext_resource path="res://Res/UI.tres" type="Theme" id=4]
 
@@ -19,7 +19,7 @@ anchor_bottom = 1.0
 rect_min_size = Vector2( 853, 480 )
 mouse_filter = 2
 theme = ExtResource( 4 )
-color = Color( 0.0941176, 0.215686, 0.321569, 1 )
+color = Color( 0.035, 0.05, 0.11, 1 )
 script = ExtResource( 3 )
 
 [node name="Tween" type="Tween" parent="."]
@@ -29,7 +29,7 @@ margin_left = 3.0
 margin_top = 208.0
 margin_right = 1034.0
 margin_bottom = 252.0
-custom_colors/font_color = Color( 0.960784, 0.796078, 0.439216, 1 )
+custom_colors/font_color = Color( 0.96, 0.97, 1, 1 )
 custom_fonts/font = SubResource( 1 )
 text = "loading..."
 align = 1

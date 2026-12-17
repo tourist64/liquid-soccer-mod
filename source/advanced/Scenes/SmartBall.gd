@@ -218,6 +218,7 @@ func _ballTrapped( var cplayer):
 		return
 	offsideFlags.clear()
 	if (Global.gameOn):
+		Global.ms.gainedBy(cplayer, player)
 		trail.render = false
 		state = bstate.TRAPPED
 		if player:
@@ -241,6 +242,10 @@ func _ballCaught( var cplayer):
 	
 	if not canSave:
 		return false
+	if isShot:
+		Global.ms.saved(cplayer)
+	else:
+		Global.ms.gainedBy(cplayer, null)
 	offsideFlags.clear()
 	# A keeper's catch in live play also ends any restart's exemption, so his long kick or throw
 	# afterwards is judged for offside like any other pass.
@@ -264,6 +269,8 @@ func _shootBall( var shootr, var direction, var curldirection):
 	if state == bstate.CAUGHT or _callOffside(shootr):
 		return
 	_recordOffside(shootr, direction)
+	if shootr != null and shootr.get("myGoal") != null:
+		Global.ms.shot(shootr, translation, shootr.myGoal)
 	state = bstate.SHOOTING
 	linear_velocity *= 0.25
 	linear_velocity.y = 0.01
@@ -295,6 +302,30 @@ func _noteTouch(passer):
 	if passer.get("myTeam") != null:
 		passer.myTeam._touched(passer.myID)
 
+# Pass accuracy by rating: elite passers (vision/passing ~90) put it on the money; weaker ones
+# are a few degrees off and sometimes mishit it, more so with an opponent close by.
+const PASS_ERR_POOR = 0.11      # radians of spread for a ~55 rated passer
+const PASS_MISHIT = 0.28        # a proper mishit
+func _passError(direction, passer):
+	if not Global.gameOn or passer == null or passer.get("pPass") == null:
+		return direction
+	var q = clamp((float(passer.pPass) - 0.6) / 0.35, 0.0, 1.0)
+	var spread = lerp(PASS_ERR_POOR, 0.008, q)
+	var pressure = 1.0
+	if passer.get("myTeam") != null and passer.myTeam.opponent != null:
+		for o in passer.myTeam.opponent.players:
+			if o != null and is_instance_valid(o) and o.translation.distance_to(passer.translation) < 7.0 * Global.ps:
+				pressure = 1.6
+				break
+	spread *= pressure
+	var ang = rand_range(- spread, spread)
+	var weight = 1.0 + rand_range(- spread, spread) * 0.8
+	if rand_range(0, 1) < lerp(0.10, 0.0, q) * pressure:
+		ang += PASS_MISHIT * (1 if randf() < 0.5 else -1)
+		weight *= rand_range(0.7, 1.25)
+	var flat = Vector3(direction.x, 0.0, direction.z).rotated(Vector3.UP, ang) * weight
+	return Vector3(flat.x, direction.y * weight, flat.z)
+
 func _passBall( var direction, var passer, var maxSpeed = 0.0):
 	# Keepers pass themselves as their AI node; the rest of the game expects the player.
 	if passer.get("myPlayer") != null:
@@ -303,8 +334,7 @@ func _passBall( var direction, var passer, var maxSpeed = 0.0):
 		return
 	_recordOffside(passer, direction)
 	_noteTouch(passer)
-	
-	
+	Global.ms.passMade(passer)
 	
 	oob = false
 	linear_velocity *= 0.1
@@ -314,7 +344,7 @@ func _passBall( var direction, var passer, var maxSpeed = 0.0):
 	player = null
 	
 	var dl = direction.length()
-	var dr = direction
+	var dr = _passError(direction, passer)
 	var ddl = max(minPassSpeed, min(dl, max(maxPassSpeed, maxSpeed)))
 	
 	isShot = false
@@ -331,6 +361,7 @@ func _crossBall( var direction, var passer, var curld, var islow, var exact = fa
 		return
 	_recordOffside(passer)
 	_noteTouch(passer)
+	Global.ms.passMade(passer)
 	cornerBall = abs(translation.x) > 130.0 * Global.ps and abs(translation.z) > 75.0 * Global.ps
 	
 	linear_velocity *= 0.25
@@ -359,12 +390,18 @@ func _crossBall( var direction, var passer, var curld, var islow, var exact = fa
 		# more along the ground) instead of the old rockets that carried a third past their aim.
 		linear_velocity = Vector3.ZERO
 		curl = curld * CROSS_CURL
+		curl.y = 0.0
 		var off = direction
 		if not Global.elevenMode:
 			var cside = passer.get("myTeam") if passer != null else null
 			if cside != null and cside.tdata.get("crossPace") != null and cside.tdata.crossPace < 1.0:
 				off *= cside.tdata.crossPace
-		apply_central_impulse(_crossVelocity(off, islow, not Global.elevenMode))
+		# The ball bends in flight (the curl pushes it sideways the whole way), so it is aimed off by
+		# however far the curl will carry it and still arrives where the cross was meant to go.
+		var arcadeX = not Global.elevenMode
+		var frames = _crossFlightTime(off, islow, arcadeX) * 60.0
+		var drift = Vector3(curl.x, 0.0, curl.z) * CROSS_DRIFT_PER_CURL * (frames - 49.0 * (1.0 - pow(0.98, frames)))
+		apply_central_impulse(_crossVelocity(off - drift, islow, arcadeX))
 	else:
 		var lift = high
 		# Open-play crosses carry past their aim in this game; some sides play them shorter.
@@ -406,6 +443,7 @@ func _loftBall( var flight, var passer):
 		return
 	_recordOffside(passer)
 	_noteTouch(passer)
+	Global.ms.passMade(passer)
 	oob = false
 	linear_velocity = Vector3.ZERO
 	state = bstate.OPEN
@@ -434,6 +472,7 @@ func _reflectSaved( var N, var ddir, var iUp: bool):
 	
 	if canSave:
 		canSave = false
+		Global.ms.saved(null)
 		
 	
 	
@@ -601,7 +640,10 @@ func _callOffside(toucher):
 # Air damping measured on the real ball is cancelled by a higher launch speed.
 const CORNER_PACE = 0.9
 const LOFT_DAMP = 0.39
-const CROSS_CURL = 0.4
+const CROSS_CURL = 0.55
+# Sideways distance a unit of curl carries the ball over a flight of N frames is this times
+# (N - 49 * (1 - 0.98^N)): the curl force fades by 2% a frame; 0.82 allows for air drag.
+const CROSS_DRIFT_PER_CURL = 0.694 * 0.82
 const LOW_CROSS_MIN = 90.0
 const LOW_CROSS_MAX = 112.0
 
@@ -617,6 +659,14 @@ func _loftVelocity(offset, hang):
 	var flight = Vector3(offset.x, 0.0, offset.z) / hang * (damped / (1.0 - exp( - damped)))
 	flight.y = 0.5 * 20.0 * gravity_scale * hang
 	return flight
+
+func _crossFlightTime(direction, islow, arcade = false):
+	var dist = Vector3(direction.x, 0.0, direction.z).length()
+	if islow and arcade:
+		return dist / clamp(dist * 0.9, LOW_CROSS_MIN_8, LOW_CROSS_MAX_8)
+	if islow:
+		return dist / clamp(dist * 1.2, LOW_CROSS_MIN, LOW_CROSS_MAX)
+	return clamp(0.95 + dist / 95.0, 1.4, 2.9)
 
 const LOW_CROSS_MIN_8 = 62.0
 const LOW_CROSS_MAX_8 = 86.0
