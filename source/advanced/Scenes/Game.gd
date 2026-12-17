@@ -600,6 +600,7 @@ func _mp_publish_replica_state(delta):
 		"score": [score.x, score.y],
 		"state": state,
 		"time": gametimer.time_left,
+		"clock": [_matchMinutes(), addedMins if Global.halfDone else 0],
 		"game_on": Global.gameOn,
 		"half": half
 	}
@@ -654,8 +655,13 @@ func _mp_apply_replica_state():
 	_mp_apply_replica_presentation()
 	Global.ballpos = rendered_ball.translation
 	Global.ballvel = rendered_ball.linear_velocity
-	var time_left = float(snapshot.get("time", gametimer.time_left))
-	hud._updateTime(time_left / 60.0, fmod(time_left, 60.0))
+	var clock = snapshot.get("clock", null)
+	if typeof(clock) == TYPE_ARRAY and clock.size() >= 2:
+		var cm = float(clock[0])
+		hud._updateClock(int(cm), int(fmod(cm * 60.0, 60.0)), int(clock[1]))
+	else:
+		var time_left = float(snapshot.get("time", gametimer.time_left))
+		hud._updateTime(time_left / 60.0, fmod(time_left, 60.0))
 	emit_signal("ballpos", rendered_ball.translation)
 func _mp_apply_referee_state(referee_state):
 	if typeof(referee_state) != TYPE_ARRAY or referee_state.size() < 8:
@@ -789,6 +795,8 @@ func _secondHalf():
 	gametimer.paused = true
 	gametimer.wait_time = Global.gameLength
 	gametimer.start()
+	if hud != null:
+		_showClock()
 	$Timers / Timer.start()
 	
 	
@@ -836,8 +844,7 @@ func _process(delta):
 			Global.ballvel = ball.player.velocity
 		if fframe > 60.0:
 			fframe = 0.0
-			var t = gametimer.time_left
-			hud._updateTime(t / 60, fmod(t, 60))
+			_showClock()
 		
 		if Global.doTrail:
 			ball.trail.process(delta)
@@ -1039,6 +1046,8 @@ func goIntro():
 	gametimer.wait_time = Global.gameLength
 	gametimer.paused = true
 	gametimer.start()
+	if hud != null:
+		_showClock()
 	$Timers / Timer.start()
 	
 	
@@ -2477,14 +2486,70 @@ func _on_GameTime_timeout():
 	
 	
 	if Global.halfDone:
+		# Added time is up, but the ref lets an attack play out (a little, never forever).
+		var advMax = max(2.0, float(Global.gameLength) / 30.0)
+		if advantageExtra < advMax and _attackOn():
+			var step = advMax / 4.0
+			advantageExtra += step
+			stoppageLen += step
+			gametimer.wait_time = step
+			gametimer.start()
+			return
 		gametimer.stop()
+		stoppageLen = 0.0
+		addedMins = 0
+		advantageExtra = 0.0
 		_halfOver()
 	else:
 		hud._injuryTime()
 		Global.halfDone = true
 	
-		gametimer.wait_time = 15 + rand_range(0, 8)
+		# 2 to 5 minutes of added time, at the match's own speed
+		gametimer.wait_time = max(3.0, float(Global.gameLength) * rand_range(0.045, 0.11))
+		stoppageLen = gametimer.wait_time
+		advantageExtra = 0.0
+		addedMins = max(1, int(round(stoppageLen * 45.0 / max(float(Global.gameLength), 1.0))))
 		gametimer.start()
+
+# --- Match clock ---------------------------------------------------------------------------
+# The clock reads 0-45 in the first half and 45-90 in the second, sped up to the match length;
+# added time carries on past 45 / 90 with the board showing how much was added.
+var stoppageLen = 0.0
+var addedMins = 0
+var advantageExtra = 0.0
+func _matchMinutes():
+	var L = max(float(Global.gameLength), 1.0)
+	var base = 45.0 * half
+	if half == 1 and halftime:
+		return 45.0
+	if gametimer.is_stopped():
+		# between halves the clock rests on 45:00; at the final whistle on 90:00
+		if state == gameState.GAMEOVER or state == gameState.WINNER:
+			return 90.0
+		return base
+	if Global.halfDone:
+		return base + 45.0 + max(stoppageLen - gametimer.time_left, 0.0) * 45.0 / L
+	return base + clamp(L - gametimer.time_left, 0.0, L) * 45.0 / L
+
+func _showClock():
+	var m = _matchMinutes()
+	hud._updateClock(int(m), int(fmod(m * 60.0, 60.0)), addedMins if Global.halfDone else 0)
+
+# An attack is on: a side has the ball (or it is in flight to them) in the final third.
+func _attackOn():
+	if not Global.gameOn or state != gameState.GAMEON or team1 == null or team2 == null:
+		return false
+	var bx = Global.ballpos.x
+	if abs(bx) < 70.0 * Global.ps:
+		return false
+	for t in [team1, team2]:
+		if sign(t.goal.x) != sign(bx):
+			continue
+		if t.posession or ball._isShooting() or ball._isCrossing():
+			return true
+		if ball._isFree() and abs(bx) > 100.0 * Global.ps:
+			return true
+	return false
 	
 	
 	
@@ -2611,9 +2676,12 @@ func throwin( var las):
 	gametimer.paused = true
 	$Sounds / WhistleSounds.play()
 	Global.gameOn = false
-	resetPos = Global.ballpos
+	# where it crossed the line, not wherever it has rolled since
+	resetPos = ball.oobpos if ball.oobpos != Vector3.ZERO else Global.ballpos
+	resetPos.x = clamp(resetPos.x, - 135.0 * Global.ps, 135.0 * Global.ps)
 	resetPos.z = sign(resetPos.z) * 92 * Global.ps
 	resetPos.y = 0.1
+	ball.pinAt = resetPos
 	state = gameState.THROWIN
 	hud._throwin()
 	cornerOn = false

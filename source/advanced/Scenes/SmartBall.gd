@@ -7,6 +7,7 @@ var isShot = false
 
 var curl = Vector3.ZERO
 var aimedCorner = false
+var pinAt = null
 # The ball in the air is a corner delivery (nobody has touched it since).
 var cornerBall = false
 var drag = Vector3.ZERO
@@ -147,6 +148,16 @@ func _physics_process(delta):
 			Game._shootoutMissed()
 	
 func _integrate_forces(pstate):
+	# A throw-in waiting to be taken: the ball stays on the touchline where it went out, so the
+	# players line up there (they used to follow it as it rolled back into the middle).
+	if pinAt != null:
+		if Global.gameOn or state != bstate.OPEN:
+			pinAt = null
+		else:
+			pstate.linear_velocity = Vector3.ZERO
+			pstate.angular_velocity = Vector3.ZERO
+			pstate.transform.origin = pinAt
+			return
 	if state == bstate.TRAPPED:
 		var diff = translation - (player.myArea.get_global_transform().origin)
 		diff.y = 0
@@ -238,6 +249,7 @@ func _ballFree():
 	isShot = false
 		
 func _ballCaught( var cplayer):
+	pinAt = null
 	cornerBall = false
 	passGuard = false
 	
