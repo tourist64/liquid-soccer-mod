@@ -6,6 +6,7 @@ var shooter = null
 var isShot = false
 
 var curl = Vector3.ZERO
+var aimedCorner = false
 # The ball in the air is a corner delivery (nobody has touched it since).
 var cornerBall = false
 var drag = Vector3.ZERO
@@ -385,7 +386,10 @@ func _crossBall( var direction, var passer, var curld, var islow, var exact = fa
 		dl *= 1.1
 	isShot = false
 	
-	if Global.elevenMode or (exact and not cornerBall):
+	# A corner aimed with the marker (Game.cornerAim) lands where it was aimed, like the other exact crosses.
+	var aimed = aimedCorner
+	aimedCorner = false
+	if Global.elevenMode or (exact and (aimed or not cornerBall)):
 		# Crosses land where they are aimed, flying at a realistic pace (about 20 m/s lofted, a bit
 		# more along the ground) instead of the old rockets that carried a third past their aim.
 		linear_velocity = Vector3.ZERO
@@ -401,6 +405,8 @@ func _crossBall( var direction, var passer, var curld, var islow, var exact = fa
 		var arcadeX = not Global.elevenMode
 		var frames = _crossFlightTime(off, islow, arcadeX) * 60.0
 		var drift = Vector3(curl.x, 0.0, curl.z) * CROSS_DRIFT_PER_CURL * (frames - 49.0 * (1.0 - pow(0.98, frames)))
+		if aimed:
+			drift *= AIMED_CORNER_DRIFT
 		apply_central_impulse(_crossVelocity(off - drift, islow, arcadeX))
 	else:
 		var lift = high
@@ -465,14 +471,16 @@ func _replay():
 
 func resetSave():
 	canSave = true
-func _reflectSaved( var N, var ddir, var iUp: bool):
+func _reflectSaved( var N, var ddir, var iUp: bool, var handling = 0.6):
 	if state == bstate.CAUGHT:
 		canSave = true
 		return
 	
 	if canSave:
 		canSave = false
-		Global.ms.saved(null)
+		# only a shot counts as a save (a punched cross does not)
+		if isShot:
+			Global.ms.saved(null)
 		
 	
 	
@@ -480,6 +488,14 @@ func _reflectSaved( var N, var ddir, var iUp: bool):
 		var face = sign(N.x)
 		
 		var bv = Vector3(rand_range(face * 0.95, face * 1.15), rand_range(0, 0.5), sign(ddir) * rand_range(1.2, 1.8))
+		if ddir == 0:
+			# Saved standing up: palmed away to the side nearer the post, not back into the six-yard box.
+			var zs = sign(translation.z) if abs(translation.z) > 1.0 else (1.0 if randf() < 0.5 else -1.0)
+			bv.z = zs * rand_range(0.6, 1.4)
+		# A poor keeper sometimes spills it back out in front of him for a rebound.
+		if randf() > lerp(0.55, 0.95, clamp(handling, 0.0, 1.0)):
+			bv.z *= 0.25
+			bv.x = face * rand_range(0.6, 0.9)
 		
 		if (iUp) and translation.y > 7.5 and not (Global.isPenalties):
 			bv.y = rand_range(1.1, 1.6)
@@ -641,6 +657,8 @@ func _callOffside(toucher):
 const CORNER_PACE = 0.9
 const LOFT_DAMP = 0.39
 const CROSS_CURL = 0.55
+# Share of the computed curl drift allowed for on a marker-aimed corner (measured in play).
+const AIMED_CORNER_DRIFT = 0.5
 # Sideways distance a unit of curl carries the ball over a flight of N frames is this times
 # (N - 49 * (1 - 0.98^N)): the curl force fades by 2% a frame; 0.82 allows for air drag.
 const CROSS_DRIFT_PER_CURL = 0.694 * 0.82

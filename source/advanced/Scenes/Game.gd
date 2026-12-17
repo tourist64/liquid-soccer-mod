@@ -916,6 +916,7 @@ func _physics_process(delta):
 		return
 	if Global.gameOn and team1 != null and team2 != null:
 		Global.ms.possessionTick(team1.posession, team2.posession)
+	_cornerMarkerTick(delta)
 	_mp_update_blobs()
 	if state == gameState.REPLAY:
 		
@@ -2249,11 +2250,6 @@ func _thruAction():
 	return fkpass.replace("pass", "thru")
 
 func _input(event):
-	if cornerOn and not fkai and (state == gameState.CORNER or state == gameState.RESTARTFK):
-		if event is InputEventKey and event.is_pressed() and not event.is_echo() and event.is_action_pressed(_thruAction()):
-			_fkTeam()._cycleCornerRoutine()
-			_showCornerHint()
-		return
 	if not fkLineOn or fkai or not (state == gameState.FKSETUP or state == gameState.RESTARTFK):
 		return
 	if event is InputEventKey and event.is_pressed() and not event.is_echo() and event.is_action_pressed(_thruAction()):
@@ -2275,15 +2271,115 @@ func _flashMove(text):
 		hud._flash(text)
 
 func _showCornerHint():
-	var t = _fkTeam()
 	if hud == null or not hud.has_method("_cornerHint"):
 		return
-	var rname = t.CORNER_ROUTINES[t.cornerRoutine].to_upper()
+	var t = _fkTeam()
 	if fkai:
-		hud._cornerHint(str(t.tdata.shortname) + " CORNER:  " + rname, "")
+		hud._cornerHint(str(t.tdata.shortname) + " CORNER", "")
 	else:
-		var key = "<" + OS.get_scancode_string(Global.config.get_value("game", "thruk")) + ">"
-		hud._cornerHint("CORNER ROUTINE:  " + rname, key + " change routine")
+		var key = "<" + OS.get_scancode_string(Global.config.get_value("game", "chipk")) + ">"
+		hud._cornerHint("CORNER", "move the marker, " + key + " to cross")
+
+# --- Corner marker -----------------------------------------------------------------------------
+# While you take a corner a marker shows where the ball will land; steer it with the direction
+# keys and cross with chip (Player.chipPass aims at it).
+var cornerAim = null
+var cornerMarker = null
+var cornerMarkerT = 0.0
+const MARKER_SPEED = 62.0
+
+func _marker():
+	if cornerMarker == null or not is_instance_valid(cornerMarker):
+		cornerMarker = Spatial.new()
+		var mat = SpatialMaterial.new()
+		mat.flags_unshaded = true
+		mat.flags_transparent = true
+		mat.albedo_color = Color(0.31, 0.96, 0.66, 0.85)
+		var ring = MeshInstance.new()
+		var cm = CylinderMesh.new()
+		cm.top_radius = 6.0 * Global.ps
+		cm.bottom_radius = 6.0 * Global.ps
+		cm.height = 0.2
+		cm.radial_segments = 32
+		ring.mesh = cm
+		ring.material_override = mat
+		cornerMarker.add_child(ring)
+		var hole = MeshInstance.new()
+		var hm = CylinderMesh.new()
+		hm.top_radius = 4.8 * Global.ps
+		hm.bottom_radius = 4.8 * Global.ps
+		hm.height = 0.3
+		hm.radial_segments = 32
+		hole.mesh = hm
+		var hmat = SpatialMaterial.new()
+		hmat.flags_unshaded = true
+		hmat.flags_transparent = true
+		hmat.albedo_color = Color(0.31, 0.96, 0.66, 0.22)
+		hole.material_override = hmat
+		hole.translation.y = 0.05
+		cornerMarker.add_child(hole)
+		var dot = MeshInstance.new()
+		var dm = CylinderMesh.new()
+		dm.top_radius = 1.1 * Global.ps
+		dm.bottom_radius = 1.1 * Global.ps
+		dm.height = 0.5
+		dot.mesh = dm
+		var dmat = SpatialMaterial.new()
+		dmat.flags_unshaded = true
+		dmat.albedo_color = Color(1, 1, 1, 1)
+		dot.material_override = dmat
+		dot.translation.y = 0.1
+		cornerMarker.add_child(dot)
+		$VPC / VP / GameGroup.add_child(cornerMarker)
+	return cornerMarker
+
+func _cornerMarkerTick(delta):
+	var active = cornerOn and not fkai and (state == gameState.CORNER or state == gameState.RESTARTFK)
+	if not active:
+		cornerAim = null
+		if cornerMarker != null and is_instance_valid(cornerMarker):
+			cornerMarker.visible = false
+		return
+	var t = _fkTeam()
+	var ps = Global.ps
+	var inward = - sign(t.goal.x)
+	var m = _marker()
+	if cornerAim == null:
+		# start on the penalty spot
+		cornerAim = Vector3(t.goal.x + inward * 36.0 * ps, 0.0, 0.0)
+	var d = Vector2.ZERO
+	if Input.is_action_pressed("p1_left"):
+		d.x -= 1.0
+	if Input.is_action_pressed("p1_right"):
+		d.x += 1.0
+	if Input.is_action_pressed("p1_up"):
+		d.y -= 1.0
+	if Input.is_action_pressed("p1_down"):
+		d.y += 1.0
+	var kt = kickTaker
+	if kt != null and kt.get("myC") != null:
+		var jx = Input.get_joy_axis(kt.myC, 0)
+		var jy = Input.get_joy_axis(kt.myC, 1)
+		if abs(jx) > 0.2:
+			d.x += jx
+		if abs(jy) > 0.2:
+			d.y += jy
+	if Global.touchPad.isActive():
+		var tp = Global.touchPad.get_force()
+		d += Vector2(tp.x, - tp.y)
+	if d.length() > 1.0:
+		d = d.normalized()
+	cornerAim.x += d.x * MARKER_SPEED * ps * delta
+	cornerAim.z += d.y * MARKER_SPEED * ps * delta
+	# stay in the box area: from the goal area out to the edge of the box and a bit beyond
+	var depth = clamp((cornerAim.x - t.goal.x) * inward, 4.0 * ps, 62.0 * ps)
+	cornerAim.x = t.goal.x + inward * depth
+	cornerAim.z = clamp(cornerAim.z, - 52.0 * ps, 52.0 * ps)
+	m.visible = true
+	cornerMarkerT += delta * 4.0
+	m.translation = Vector3(cornerAim.x, 0.15, cornerAim.z)
+	var s = 1.0 + 0.08 * sin(cornerMarkerT)
+	m.scale = Vector3(s, 1.0, s)
 
 func _hideFkPopup():
 	fkPopupToken += 1
@@ -2649,12 +2745,7 @@ func _oob( var lst):
 	
 	if state != gameState.GAMEON:
 		return
-	
-	
-	
-	
-	
-	
+	Global.ms.deadBall()
 	if abs(ball.oobpos.z) > 90.0 * Global.ps:
 		throwin(lst)
 	
