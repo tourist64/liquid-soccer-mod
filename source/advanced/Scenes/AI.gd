@@ -1479,7 +1479,8 @@ func findPass():
 				var dpl = dp.length_squared()
 			
 				if dgl < mdg.length_squared():
-					pscore += 1
+					# forward passes: favoured more when attacking, less when defensive
+					pscore += 1 + 0.4 * myTeam.tactMentality
 	
 				
 				if dpl < smallestd:
@@ -1724,6 +1725,8 @@ func _updatePosition():
 						var deltashot = Helper.biLerp(2.0, 0.1, 0.75, 0.25, smoothstep(0, 40 * Global.ps, pz), smoothstep(50 * Global.ps, 110 * Global.ps, px))
 						var ds = rand_range(0.0, 1.0)
 						deltashot = max(deltashot, 0.45 * myPlayer.pLongShot)
+						# attacking sides shoot on sight more, defensive ones work it for a better chance
+						deltashot *= 1.0 + 0.3 * myTeam.tactMentality
 					
 						if ds < deltashot and not myTeam._possHoldShot(myPlayer):
 							tryShot()

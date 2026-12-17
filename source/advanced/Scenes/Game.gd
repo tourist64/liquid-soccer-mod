@@ -1803,6 +1803,10 @@ func _updateRemontada():
 	var left = (gametimer.time_left + (length if half == 0 else 0.0)) / (2.0 * length)
 	team1._setRemontada(_isRealMadrid(team1.tdata) and score.x < score.y and left < 0.2)
 	team2._setRemontada(_isRealMadrid(team2.tdata) and score.y < score.x and left < 0.2)
+	if team1.AIteam:
+		team1._aiMentality(int(score.x - score.y), left)
+	if team2.AIteam:
+		team2._aiMentality(int(score.y - score.x), left)
 	# Diomande's defensive spot follows Madrid's score (see Team._setOutlet).
 	# The late lockdown only applies while the opponent has the ball; loose balls and Madrid's own
 	# possession are for sprinting forward on the counter.
