@@ -162,7 +162,7 @@ func setupFormation():
 const HUMAN_COURTOIS_NERF = 0.75
 const SHARP_KEEPER_RATING = 8.5
 const ELITE_KEEPER_RATING = 11.5
-const ELITE_FINGER_REACH = 9.0
+const ELITE_FINGER_REACH = 5.5
 const LONG_KEEPERS = ["T Courtois"]
 # A taller (or shorter) model; only players with a "height" entry differ from 1.
 # --- Real-life looks ----------------------------------------------------------------------
@@ -335,7 +335,7 @@ func setPlayerParams( var p, var i):
 		if kr >= ELITE_KEEPER_RATING:
 			reachF = ELITE_FINGER_REACH
 		elif kr > SHARP_KEEPER_RATING:
-			reachF = lerp(3.5, 5.0, min(p.get_meta("rushClass"), 1.0))
+			reachF = lerp(2.0, 3.5, min(p.get_meta("rushClass"), 1.0))
 		p.set_meta("fingerReach", reachF)
 		# Keepers who always go long: every goal kick, catch and ball at his feet is a lofted kick.
 		p.set_meta("longKeeper", str(pp.get("name", "")) in LONG_KEEPERS)
@@ -351,7 +351,10 @@ func setPlayerParams( var p, var i):
 			# reaches further into the top corners: Neuer about +50%.
 			saveBox.scale = Vector3(reach + 0.15 * p.get_meta("rushClass"), reach, reach)
 		var klev = Global.config.get_value("game", "skillLevel")
-		p.pDiveAgile = lerp(1.25, 3, klev)
+		# Dive acceleration: difficulty sets the level, the keeper's rating moves it 20% either way
+		# (about 7 = slowest, 12 = quickest), so a poor keeper is beaten where a top one gets there.
+		var rn = clamp((kr - 7.0) / 5.0, 0.0, 1.0)
+		p.pDiveAgile = lerp(1.25, 3, klev) * lerp(0.8, 1.2, rn)
 		
 		
 		
