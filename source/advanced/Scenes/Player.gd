@@ -49,14 +49,12 @@ var lastview = null
 var lastlean = 0.0
 var shotdir = Vector3.ZERO
 var shotcharge = 0
-# Stamina (1 = fresh). Running drains it, standing and walking recover it; tired players
+# Stamina (1 = fresh). Sprinting drains it, running and walking recover it; tired players
 # are slower and can't burst as often. Tune the numbers here.
 var stamina = 1.0
 var pStamina = 0.7   # FC stamina rating: fitter players drain slower and recover faster
 var pTackle = 0.6    # FC tackling rating: better tacklers win the ball more and foul less
-const STAM_RUN_DRAIN = 0.0042   # per second at full tilt (a match is a few minutes of play)
 const STAM_BURST_COST = 0.05
-const STAM_REST_GAIN = 0.02
 const STAM_MIN_BURST = 0.12
 const STAM_SLOW = 0.010         # extra drag per frame at zero stamina
 # Contain: hold the through ball key without the ball to jockey the man on it.
@@ -75,6 +73,7 @@ const FINESSE_CURL = 1.9
 const CROSS_MIN_CURL = 0.55
 const FINESSE_SPEED = 0.9
 var finesse = false
+var aimedSpot = null
 # Drag back (switch key with the ball): a sharp turn that shrugs off the next challenge.
 const DRAG_COOLDOWN = 900
 const DRAG_GUARD_MS = 700
@@ -379,7 +378,8 @@ func chipPass( var human):
 				if picked != null:
 					crossto = Vector3(picked.x, crossto.y, picked.z)
 			# Corners and set-piece crosses are aimed at the best header in the box.
-			if picked == null and AI.isSP and not myTeam.AIteam and myTeam.Game.cornerAim != null:
+			# (corners don't always set isSP, so the live marker itself says this is our aimed corner)
+			if picked == null and not myTeam.AIteam and myTeam.Game.cornerAim != null and myTeam.Game.kickTaker == self:
 				# Corner aimed with the marker: it lands there, give or take the taker's quality.
 				var miss = lerp(6.0, 1.0, clamp(max(myTeam.tdata.crossing, myTeam.tdata.setPieces) * 0.5 + pCurl * 0.05, 0.0, 1.0))
 				var cs = myTeam.Game.cornerAim
@@ -387,6 +387,7 @@ func chipPass( var human):
 				picked = cs
 				myTeam.Game.cornerAim = null
 				ball.aimedCorner = true
+				aimedSpot = Vector3(cs.x, 0.0, cs.z)
 			if picked == null and AI.isSP:
 				picked = myTeam._crossTarget(self, false, true)
 				if picked != null:
@@ -417,7 +418,11 @@ func chipPass( var human):
 			myTeam.posession = false
 			AI._losePosession()
 			myTeam.Game._cross()
-			if not myTeam.AIteam and cp:
+			if aimedSpot != null:
+				# Marker corner: the two nearest team-mates attack the spot, then you take over.
+				myTeam._attackMarker(aimedSpot, self)
+				aimedSpot = null
+			elif not myTeam.AIteam and cp:
 				myTeam._switchPControl(cp)
 			
 			yield(get_tree().create_timer(0.1), "timeout")
@@ -1104,12 +1109,19 @@ func _stamDrainMul():
 	var t = pow(clamp((pStamina - 0.45) / 0.5, 0.0, 1.0), 0.8)
 	return lerp(2.4, 0.15, t)
 
+# Only sprinting (a burst, pSpeed above his normal top speed) uses stamina. Running and jogging
+# win it back slowly, walking or standing quickly; fitter players recover faster.
+const STAM_SPRINT_DRAIN = 0.08   # per second while bursting, for an average player
+const STAM_RUN_GAIN = 0.03       # per second while running or jogging (about 30 s to refill)
+const STAM_WALK_GAIN = 0.08      # per second when walking or standing (about 12 s)
 func _staminaTick(delta):
 	var sp2 = velocity.length()
-	if sp2 > 9.0:
-		stamina -= STAM_RUN_DRAIN * _stamDrainMul() * clamp(sp2 / 30.0, 0.0, 1.6) * delta
+	var sprinting = (tSpeed.is_active() or pSpeed > pOSpeed + 0.5) and sp2 > 5.0
+	if sprinting:
+		stamina -= STAM_SPRINT_DRAIN * _stamDrainMul() * delta
 	else:
-		stamina += STAM_REST_GAIN * lerp(0.6, 1.6, clamp((pStamina - 0.45) / 0.5, 0.0, 1.0)) * delta
+		var gain = STAM_WALK_GAIN if sp2 < 9.0 else STAM_RUN_GAIN
+		stamina += gain * lerp(0.6, 1.6, clamp((pStamina - 0.45) / 0.5, 0.0, 1.0)) * delta
 	stamina = clamp(stamina, 0.0, 1.0)
 
 func _burst():
@@ -1304,6 +1316,9 @@ func _physics_process(delta):
 				velocity.x = - myTeam.playDir * max(abs(velocity.x), pOSpeed * ONSIDE_RETREAT_PACE)
 		if Global.gameOn:
 			_staminaTick(delta)
+		else:
+			# Dead ball (throw-ins, corners, goal kicks): everyone gets a breather.
+			stamina = min(1.0, stamina + STAM_WALK_GAIN * delta)
 		velocity = move_and_slide(velocity, up, false, 4)
 		if stamina < 0.5:
 			velocity *= pow(1.0 - STAM_SLOW * (1.0 - stamina * 2.0), delta / 0.01666667)

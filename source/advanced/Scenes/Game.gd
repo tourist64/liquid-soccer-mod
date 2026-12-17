@@ -2299,7 +2299,7 @@ func _showCornerHint():
 var cornerAim = null
 var cornerMarker = null
 var cornerMarkerT = 0.0
-const MARKER_SPEED = 62.0
+const MARKER_SPEED = 32.0
 
 func _marker():
 	if cornerMarker == null or not is_instance_valid(cornerMarker):
@@ -2382,12 +2382,22 @@ func _cornerMarkerTick(delta):
 		d += Vector2(tp.x, - tp.y)
 	if d.length() > 1.0:
 		d = d.normalized()
-	cornerAim.x += d.x * MARKER_SPEED * ps * delta
-	cornerAim.z += d.y * MARKER_SPEED * ps * delta
+	# Move it the way the keys point on screen, whichever way the camera faces.
+	var mv = Vector3(d.x, 0.0, d.y)
+	var cam = $VPC / VP.get_camera()
+	if cam != null:
+		var r = cam.global_transform.basis.x
+		r.y = 0.0
+		var f = - cam.global_transform.basis.z
+		f.y = 0.0
+		if r.length() > 0.01 and f.length() > 0.01:
+			mv = r.normalized() * d.x - f.normalized() * d.y
+	cornerAim.x += mv.x * MARKER_SPEED * ps * delta
+	cornerAim.z += mv.z * MARKER_SPEED * ps * delta
 	# stay in the box area: from the goal area out to the edge of the box and a bit beyond
 	var depth = clamp((cornerAim.x - t.goal.x) * inward, 4.0 * ps, 62.0 * ps)
 	cornerAim.x = t.goal.x + inward * depth
-	cornerAim.z = clamp(cornerAim.z, - 52.0 * ps, 52.0 * ps)
+	cornerAim.z = clamp(cornerAim.z, - 40.0 * ps, 40.0 * ps)
 	m.visible = true
 	cornerMarkerT += delta * 4.0
 	m.translation = Vector3(cornerAim.x, 0.15, cornerAim.z)

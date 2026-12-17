@@ -401,7 +401,8 @@ func _crossBall( var direction, var passer, var curld, var islow, var exact = fa
 	# A corner aimed with the marker (Game.cornerAim) lands where it was aimed, like the other exact crosses.
 	var aimed = aimedCorner
 	aimedCorner = false
-	if Global.elevenMode or (exact and (aimed or not cornerBall)):
+	# Corners too: the old corner kick flew far too fast and carried past everyone.
+	if Global.elevenMode or exact:
 		# Crosses land where they are aimed, flying at a realistic pace (about 20 m/s lofted, a bit
 		# more along the ground) instead of the old rockets that carried a third past their aim.
 		linear_velocity = Vector3.ZERO
