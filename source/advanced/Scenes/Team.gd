@@ -3069,60 +3069,6 @@ func _penalty():
 	if pplayer != null:
 		pplayer.AI.target = Vector3(Game.penend * - 91 * Global.ps, 0, 0)
 
-# --- Corner routines -------------------------------------------------------------------------
-# 0 mixed (the usual: best header in the box), 1 near post, 2 far post, 3 penalty spot,
-# 4 short (a team-mate comes short to the flag for a pass). The chosen man runs to the spot and the
-# delivery is aimed there (Player.chipPass reads cornerSpot).
-const CORNER_ROUTINES = ["Mixed", "Near post", "Far post", "Penalty spot", "Short corner"]
-var cornerRoutine = 0
-var cornerSpot = null
-var cornerPos = Vector3.ZERO
-
-func _applyCornerRoutine():
-	cornerSpot = null
-	if cornerRoutine == 0:
-		return
-	var ps = Global.ps
-	var gx = goal.x
-	var inward = - sign(gx)
-	var cz = sign(cornerPos.z)
-	var spot = Vector3.ZERO
-	match cornerRoutine:
-		1:
-			spot = Vector3(gx + inward * 8.0 * ps, 0.0, cz * 9.0 * ps)
-		2:
-			spot = Vector3(gx + inward * 10.0 * ps, 0.0, - cz * 11.0 * ps)
-		3:
-			spot = Vector3(gx + inward * 30.0 * ps, 0.0, - cz * 2.0 * ps)
-		4:
-			spot = Vector3(gx + inward * 24.0 * ps, 0.0, cornerPos.z * 0.72)
-	var best = null
-	for i in range(1, Global.squad):
-		var p = players[i]
-		if p == Game.kickTaker or p.carded > 1:
-			continue
-		if cornerRoutine == 4:
-			# the nearest man comes short
-			if best == null or p.translation.distance_squared_to(spot) < best.translation.distance_squared_to(spot):
-				best = p
-		elif best == null or p.pAerial > best.pAerial:
-			best = p
-	if best == null:
-		return
-	best.AI.setTarget(spot)
-	best.AI.atarget = spot
-	if cornerRoutine != 4:
-		cornerSpot = spot
-
-func _cycleCornerRoutine():
-	cornerRoutine = (cornerRoutine + 1) % CORNER_ROUTINES.size()
-	Global.set_meta("cornerRoutinePref", cornerRoutine)
-	# put the old runner back to his usual mark, then send the new one
-	for i in range(1, Global.squad):
-		if players[i] != Game.kickTaker:
-			players[i].AI._corner(1 if cornerPos.x > 0 else 0, 1 if cornerPos.z > 0 else 0)
-	_applyCornerRoutine()
-
 func _corner( var side, var e):
 	var posi = Vector3(138.0, 0.0, 88.0) * Global.ps
 	ball._ballFree()
@@ -3152,14 +3098,7 @@ func _corner( var side, var e):
 	_pickMbappeWatch()
 	state = teamState.LINEUP
 	pplayer = Game.kickTaker
-	cornerPos = posi
-	if AIteam:
-		var r = randi() % 100
-		cornerRoutine = 0 if r < 35 else (1 if r < 55 else (2 if r < 75 else (3 if r < 90 else 4)))
-	else:
-		cornerRoutine = int(Global.get_meta("cornerRoutinePref")) if Global.has_meta("cornerRoutinePref") else 0
-	_applyCornerRoutine()
-	
+
 func _defendCorner():
 	Global.teamsReady[teamID - 1] = false
 	ball._ballFree()

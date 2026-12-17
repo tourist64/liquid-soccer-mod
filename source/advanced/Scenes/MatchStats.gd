@@ -8,6 +8,7 @@ var names = {}       # "t:id" -> display name
 var keepers = {}     # "t:id" -> true for goalkeepers
 var pendingPass = null   # [t, id] of the last pass, until someone touches the ball
 var lastShot = null      # [t, id] of the last shot, until it is saved, scored or dies
+var lastHolder = -1      # team that last had the ball under control (for loose-ball tackles)
 var active = false
 
 const TEAM_KEYS = ["poss", "shots", "ontarget", "xg", "passes", "passok", "tackles", "inter", "fouls", "corners", "offsides", "saves", "goals"]
@@ -22,6 +23,7 @@ func reset():
 	keepers = {}
 	pendingPass = null
 	lastShot = null
+	lastHolder = -1
 	active = true
 
 func _ti(teamID):
@@ -86,6 +88,7 @@ func passMade(passer):
 	team[w[0]].passes += 1
 	_p(w[0], w[1]).passes += 1
 	pendingPass = w
+	lastHolder = -1
 
 func gained(teamID, id, stolen):
 	# a player of teamID got the ball; stolen = taken straight off an opponent's feet
@@ -100,11 +103,13 @@ func gained(teamID, id, stolen):
 			team[t].inter += 1
 			_p(t, id).inter += 1
 		pendingPass = null
-	elif stolen:
+	elif stolen or (lastHolder >= 0 and lastHolder != t and lastShot == null):
+		# taken off his feet, or won back after a tackle knocked it loose
 		team[t].tackles += 1
 		_p(t, id).tackles += 1
 	if lastShot != null and lastShot[0] != t:
 		lastShot = null
+	lastHolder = t
 
 func gainedBy(pl, prevHolder):
 	if not active or not Global.gameOn:
@@ -123,6 +128,7 @@ func shot(shooter, pos, goalPos):
 	if w == null or not active or not Global.gameOn:
 		return
 	pendingPass = null
+	lastHolder = -1
 	team[w[0]].shots += 1
 	var p = _p(w[0], w[1])
 	p.shots += 1
@@ -173,6 +179,12 @@ func goal(team1Scored, scorer, assistId):
 	for k in players.keys():
 		if k.begins_with(str(o) + ":") and keepers.has(k):
 			players[k].conceded += 1
+
+# The ball went out of play: an unfinished pass failed and a missed shot is over.
+func deadBall():
+	pendingPass = null
+	lastShot = null
+	lastHolder = -1
 
 func foul(offender):
 	var w = _who(offender)

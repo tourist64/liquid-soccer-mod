@@ -293,6 +293,9 @@ func _runAt(spot, depthLimit):
 func _ballAtOwnNet():
 	if not ball._isFree() or myTeam.opponent.posession:
 		return false
+	# A shot is met by the save logic (incomingState), not run at and kicked.
+	if ball._isShooting():
+		return false
 	var bp = Global.ballpos
 	var bv = Global.ballvel
 	var side = sign(dGoal.x)
@@ -357,6 +360,9 @@ func _meetingPass():
 	vel *= BACKPASS_PACE * (1.3 if _attackerChasing(bp) else 1.0)
 	view = Global.ballpos
 	# Once he gets there he boots it clear first time: no trap, no standing on it.
+	# Inside his box an opponent's ball is gathered in his hands (doSave) rather than kicked.
+	if _fromOpponent() and _inOwnBox(Global.ballpos):
+		return true
 	if Global.gameOn and (Global.ballpos - pos).length() < RUSH_COLLECT_DIST * Global.ps * (1.6 if _attackerChasing(bp) else 1.0) and Global.ballpos.y < 4.0 and myPlayer.canControl:
 		_bootFirstTouch()
 	return true
@@ -1502,9 +1508,22 @@ func _isWeakBall():
 		return true
 	if not ball._isFree() or Global.ballpos.y >= WEAK_BALL_HEIGHT:
 		return false
-	if ball._isShooting():
-		return Global.ballvel.length() < WEAK_BALL_PACE
+	# Shots, crosses and anything the other side last touched are his to gather with his hands
+	# (Keeper.doSave), never booted away like a pass back.
+	if ball._isShooting() or _fromOpponent():
+		return false
 	return true
+
+# The last player to touch the ball was on the other side (a shot, cross, through ball or a
+# dribbler's heavy touch): what a keeper may pick up.
+func _fromOpponent():
+	var t = ball.lastPlayer if ball.lastPlayer != null else ball.shooter
+	if t == null or not is_instance_valid(t):
+		return false
+	if t.get("myPlayer") != null:
+		t = t.myPlayer
+	var tm = t.get("myTeam")
+	return tm != null and tm != myTeam
 
 func _clearBall():
 	if _diving():

@@ -379,12 +379,14 @@ func chipPass( var human):
 				if picked != null:
 					crossto = Vector3(picked.x, crossto.y, picked.z)
 			# Corners and set-piece crosses are aimed at the best header in the box.
-			if picked == null and AI.isSP and myTeam.cornerSpot != null:
-				var miss = lerp(7.0, 1.5, clamp(max(myTeam.tdata.crossing, myTeam.tdata.setPieces) * 0.5 + pCurl * 0.05, 0.0, 1.0))
-				var cs = myTeam.cornerSpot
+			if picked == null and AI.isSP and not myTeam.AIteam and myTeam.Game.cornerAim != null:
+				# Corner aimed with the marker: it lands there, give or take the taker's quality.
+				var miss = lerp(6.0, 1.0, clamp(max(myTeam.tdata.crossing, myTeam.tdata.setPieces) * 0.5 + pCurl * 0.05, 0.0, 1.0))
+				var cs = myTeam.Game.cornerAim
 				crossto = Vector3(cs.x + rand_range( - miss, miss), crossto.y, cs.z + rand_range( - miss, miss))
 				picked = cs
-				myTeam.cornerSpot = null
+				myTeam.Game.cornerAim = null
+				ball.aimedCorner = true
 			if picked == null and AI.isSP:
 				picked = myTeam._crossTarget(self, false, true)
 				if picked != null:

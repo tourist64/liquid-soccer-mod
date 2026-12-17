@@ -496,8 +496,8 @@ func _goingWide():
 
 func doSave():
 	var saved = false
-	# A pass back, a shot with no power or a loose ball on the ground: boot it first time,
-	# never catch it or stand on it. Strong shots are saved and caught as before.
+	# A pass back or his own side's loose ball on the ground: boot it first time. Shots and the
+	# other side's balls are caught or parried below.
 	if AI._isWeakBall():
 		ball.lastPlayer = self
 		AI._bootFirstTouch()
@@ -506,28 +506,38 @@ func doSave():
 		return saved
 	
 	var dc = (Global.ballpos - cp.global_transform.origin)
-	if (dc.length() < 4.5) and Global.ballvel.length_squared() < catchDistance and ( not Global.penOn) and AI._diving():
-			
-			
-		
-		
+	var opp = AI._fromOpponent() or ball._isShooting()
+	var v = Global.ballvel.length()
+	# Handling from his rating (agility and smart): about 0.2 for a 7, 0.5 for a 9, 1.0 for a 12.
+	var kr = get_meta("keeperRating") if has_meta("keeperRating") else 9.0
+	var handling = clamp((kr - 6.0) / 6.0, 0.1, 1.0)
+	var vmax = sqrt(catchDistance) * lerp(0.85, 1.15, handling)
+	var catchIt = false
+	if dc.length() < 4.5 and v < vmax and not Global.penOn and (AI._diving() or opp):
+		# Like FC: a soft or straight-at-him ball is held; a hard one at full stretch is often
+		# parried, more often by a poor keeper. Crosses and high balls are claimed if he gets there.
+		var pc = 0.35 + handling * 0.6 - (v / vmax) * 0.55
+		if AI.divedir == 0:
+			pc += 0.3
+		if not ball._isShooting():
+			pc += 0.35
+		if v < vmax * 0.45:
+			pc = max(pc, 0.92)
+		catchIt = randf() < clamp(pc, 0.08, 0.98)
+	if catchIt:
 		canControl = false
 		canSave = false
 		if ball._ballCaught(self):
 			AI._caught()
 			if not AI._diving():
 				myATree["parameters/CaughtBall/blend_amount"] = 1.0
-		
 			if Global.gameOn:
-				
 				emit_signal("posession", myID)
 				myTeam._caughtBall()
 				myTeam.Game._catch()
 			saved = true
-		
-	elif ball._canHead() and not AI._diving() and Global.ballpos.y < 2:
-		
-		
+	elif not opp and ball._canHead() and not AI._diving() and Global.ballpos.y < 2:
+		# His own side's ball at his feet: clear it.
 		canControl = false
 		canSave = false
 		ball.lastPlayer = self
@@ -538,12 +548,10 @@ func doSave():
 		canSave = true
 		canControl = true
 	else:
-		
-		
+		# Parry: good keepers push it wide or over, poor ones can spill it back into play.
 		canSave = false
 		ball.lastPlayer = self
-		ball._reflectSaved(global_transform.basis.z, - AI.flip * AI.divedir, AI.isUp)
-		
+		ball._reflectSaved(global_transform.basis.z, - AI.flip * AI.divedir, AI.isUp, handling)
 		if Global.gameOn:
 			myTeam._defendRebound()
 			myTeam.opponent._attackRebound()
