@@ -1,11 +1,11 @@
 [gd_scene load_steps=28 format=2]
 
 [ext_resource path="res://Scenes/Hud.gd" type="Script" id=1]
-[ext_resource path="res://Res/Republiko-Outline3.otf" type="DynamicFontData" id=2]
+[ext_resource path="res://Res/FCHeavy.ttf" type="DynamicFontData" id=2]
 [ext_resource path="res://Images/field512.png" type="Texture" id=3]
 [ext_resource path="res://Images/dot.png" type="Texture" id=4]
 [ext_resource path="res://Scenes/PenaltiesUI.tscn" type="PackedScene" id=5]
-[ext_resource path="res://Res/OLDBLEND.ttf" type="DynamicFontData" id=6]
+[ext_resource path="res://Res/FCBold.ttf" type="DynamicFontData" id=6]
 [ext_resource path="res://Images/score.png" type="Texture" id=7]
 [ext_resource path="res://Res/UI.tres" type="Theme" id=8]
 [ext_resource path="res://Images/replay_focus.png" type="Texture" id=10]
@@ -83,10 +83,10 @@ font_data = ExtResource( 2 )
 
 [sub_resource type="StyleBoxFlat" id=11]
 bg_color = Color( 0.352941, 0.266667, 0.0784314, 1 )
-corner_radius_top_left = 24
-corner_radius_top_right = 24
-corner_radius_bottom_right = 24
-corner_radius_bottom_left = 24
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [sub_resource type="DynamicFont" id=12]
 size = 40
@@ -284,10 +284,10 @@ margin_top = 74.0
 margin_right = 815.0
 margin_bottom = 474.0
 rect_pivot_offset = Vector2( 384, 256 )
-color = Color( 0.0941176, 0.215686, 0.321569, 1 )
+color = Color( 0.035, 0.05, 0.11, 1 )
 
 [node name="RichTextLabel" type="RichTextLabel" parent="Dialog"]
-modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.055
 anchor_top = 0.046
 anchor_right = 0.083
@@ -311,7 +311,7 @@ margin_bottom = 193.4
 text = "kick off..."
 
 [node name="T1" type="Label" parent="Dialog"]
-modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.039
 anchor_top = 0.245
 anchor_right = 0.046
@@ -324,7 +324,7 @@ text = "team1"
 align = 2
 
 [node name="T2" type="Label" parent="Dialog"]
-modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.562
 anchor_top = 0.245
 anchor_right = 0.585
@@ -356,7 +356,7 @@ margin_bottom = 44.0
 text = "0"
 
 [node name="t1scorer" type="Label" parent="Dialog"]
-modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.146
 anchor_top = 0.362
 anchor_right = 0.454
@@ -369,7 +369,7 @@ rect_scale = Vector2( 0.7, 0.7 )
 align = 2
 
 [node name="t2scorer" type="Label" parent="Dialog"]
-modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.592
 anchor_top = 0.362
 anchor_right = 1.0
@@ -521,7 +521,7 @@ margin_top = 53.0
 margin_right = 786.0
 margin_bottom = 418.0
 rect_pivot_offset = Vector2( 384, 256 )
-color = Color( 0.0941176, 0.215686, 0.321569, 1 )
+color = Color( 0.035, 0.05, 0.11, 1 )
 
 [node name="FullTime" type="Label" parent="DialogLarge"]
 anchor_left = 0.272
@@ -543,7 +543,7 @@ margin_left = 1.0
 margin_top = 7.75
 margin_right = 211.0
 margin_bottom = 37.75
-custom_colors/font_color = Color( 0.960784, 0.796078, 0.439216, 1 )
+custom_colors/font_color = Color( 0.96, 0.97, 1, 1 )
 text = "Team1"
 align = 2
 __meta__ = {
@@ -559,7 +559,7 @@ margin_left = 0.89798
 margin_top = 6.75
 margin_right = 253.93
 margin_bottom = 40.75
-custom_colors/font_color = Color( 0.960784, 0.796078, 0.439216, 1 )
+custom_colors/font_color = Color( 0.96, 0.97, 1, 1 )
 text = "Team2"
 
 [node name="Score" type="Label" parent="DialogLarge"]
@@ -663,7 +663,7 @@ margin_left = 181.0
 margin_top = 42.0
 margin_right = 856.0
 margin_bottom = 442.0
-color = Color( 0.0941176, 0.215686, 0.321569, 1 )
+color = Color( 0.035, 0.05, 0.11, 1 )
 
 [node name="Title" type="Label" parent="DialogSettings"]
 anchor_left = 0.354
@@ -685,7 +685,7 @@ text = "default"
 align = 1
 
 [node name="CamLabel" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.094
 anchor_top = 0.157
 anchor_right = 0.11
@@ -698,7 +698,7 @@ text = "camera:"
 align = 2
 
 [node name="CamFovLabel" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.094
 anchor_top = 0.283
 anchor_right = 0.11
@@ -711,7 +711,7 @@ text = "cam fov:"
 align = 2
 
 [node name="CamFovLabel2" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.094
 anchor_top = 0.385
 anchor_right = 0.11
@@ -722,7 +722,7 @@ text = "cam height:"
 align = 2
 
 [node name="CamFovLabel3" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.094
 anchor_top = 0.487
 anchor_right = 0.11
@@ -735,7 +735,7 @@ text = "cam tilt:"
 align = 2
 
 [node name="CamFovLabel4" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.094
 anchor_top = 0.589
 anchor_right = 0.11
@@ -748,7 +748,7 @@ text = "cam offset:"
 align = 2
 
 [node name="CamFovLabel5" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.055
 anchor_top = 0.699
 anchor_right = 0.11
@@ -761,7 +761,7 @@ text = "cam DOF blur:"
 align = 2
 
 [node name="CamFovValue" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.724
 anchor_top = 0.283
 anchor_right = 0.755
@@ -771,7 +771,7 @@ margin_bottom = 34.0
 text = "45.0"
 
 [node name="CamHeightValue" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.724
 anchor_top = 0.385
 anchor_right = 0.755
@@ -781,7 +781,7 @@ margin_bottom = 34.0
 text = "50.0"
 
 [node name="CamTiltValue" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.724
 anchor_top = 0.487
 anchor_right = 0.755
@@ -793,7 +793,7 @@ margin_bottom = 29.56
 text = "25"
 
 [node name="CamOffsetValue" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.724
 anchor_top = 0.589
 anchor_right = 0.755
@@ -805,7 +805,7 @@ margin_bottom = 29.56
 text = "70"
 
 [node name="CamDOFValue" type="Label" parent="DialogSettings"]
-self_modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+self_modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_left = 0.724
 anchor_top = 0.692
 anchor_right = 0.755
@@ -906,7 +906,7 @@ anchor_right = 0.657
 anchor_bottom = 0.073
 margin_right = 77.408
 margin_bottom = 26.0
-custom_colors/font_color = Color( 0.960784, 0.796078, 0.439216, 1 )
+custom_colors/font_color = Color( 0.96, 0.97, 1, 1 )
 custom_fonts/font = SubResource( 9 )
 text = "replay"
 
@@ -918,7 +918,7 @@ margin_top = 79.0
 margin_right = 793.0
 margin_bottom = 462.0
 rect_pivot_offset = Vector2( 384, 256 )
-color = Color( 0.0941176, 0.215686, 0.321569, 1 )
+color = Color( 0.035, 0.05, 0.11, 1 )
 
 [node name="Label" type="Label" parent="DialogPause"]
 anchor_left = 0.296
@@ -983,7 +983,7 @@ margin_bottom = 39.221
 color = Color( 0.156863, 0.372549, 0.168627, 1 )
 
 [node name="Label" type="Label" parent="DialogPause/Control"]
-modulate = Color( 0.960784, 0.796078, 0.439216, 1 )
+modulate = Color( 0.31, 0.96, 0.66, 1 )
 anchor_top = 0.018
 anchor_right = 0.342
 anchor_bottom = 0.018

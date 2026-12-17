@@ -74,8 +74,8 @@ func _ready():
 		$Aggregate.visible = true
 		
 	Global.connect("adDone", self, "_adDone")
-	if Global.elevenMode and Global.ELEVEN_CUSTOM_PRESENTATION:
-		_broadcastScoreboard()
+	_fcScoreboard()
+	_fcPause()
 	if Global.elevenMode and Global.ELEVEN_CUSTOM_CAMERAS:
 		$DialogSettings / CamButton.clear()
 		$DialogSettings / CamButton.add_item("tele broadcast")
@@ -85,6 +85,7 @@ func _ready():
 	
 const TACT_NAMES = ["Defensive", "Balanced", "Attacking"]
 const LINE_NAMES = ["Deep", "Normal", "High"]
+const PRESS_NAMES = ["Low block", "Balanced", "High press"]
 var tactBtns = []
 func _addTacticsButtons():
 	if not has_node("DialogPause/SettingsButton"):
@@ -109,16 +110,20 @@ func _on_tactics_pressed(which):
 		return
 	if which == 0:
 		t.tactMentality = (t.tactMentality + 2) % 3 - 1
-	else:
+	elif which == 1:
 		t.tactLine = (t.tactLine + 2) % 3 - 1
+	else:
+		t.tactPress = (t.tactPress + 2) % 3 - 1
 	_refreshTactics()
 
 func _refreshTactics():
 	var t = _humanTeam()
 	if t == null or tactBtns.size() < 2:
 		return
-	tactBtns[0].text = "Mentality: " + TACT_NAMES[t.tactMentality + 1]
-	tactBtns[1].text = "Def line: " + LINE_NAMES[t.tactLine + 1]
+	tactBtns[0].text = "MENTALITY:  " + TACT_NAMES[t.tactMentality + 1].to_upper()
+	tactBtns[1].text = "DEF LINE:  " + LINE_NAMES[t.tactLine + 1].to_upper()
+	if tactBtns.size() > 2:
+		tactBtns[2].text = "PRESSING:  " + PRESS_NAMES[t.tactPress + 1].to_upper()
 
 # Short on-screen flash when one of the new moves fires (FINESSE, DRAG BACK, ...).
 var flashLabel = null
@@ -135,7 +140,7 @@ func _flash(text):
 		flashLabel.margin_top = 500.0
 		flashLabel.margin_bottom = 550.0
 		flashLabel.align = 1
-		flashLabel.modulate = Color(0.96, 0.8, 0.44, 1.0)
+		flashLabel.modulate = Color(0.31, 0.96, 0.66, 1.0)
 		add_child(flashLabel)
 	flashLabel.text = text
 	flashLabel.visible = true
@@ -148,26 +153,45 @@ func _updateStaminaBar():
 	if stamBack == null:
 		stamBack = ColorRect.new()
 		stamBack.color = Color(0, 0, 0, 0.55)
-		stamBack.rect_position = Vector2(66, 84)
-		stamBack.rect_size = Vector2(120, 8)
+		stamBack.rect_position = Vector2(92, 56)
+		stamBack.rect_size = Vector2(196, 6)
 		add_child(stamBack)
 		stamFill = ColorRect.new()
 		stamFill.rect_position = Vector2(1, 1)
-		stamFill.rect_size = Vector2(118, 6)
+		stamFill.rect_size = Vector2(194, 4)
 		stamBack.add_child(stamFill)
 	var t = _humanTeam()
 	var p = t.cplayer if t != null else null
-	if p == null or not is_instance_valid(p) or p.get("stamina") == null or not Global.gameOn:
+	if p == null or not is_instance_valid(p) or p.get("stamina") == null or not Global.gameOn or get_tree().paused:
 		stamBack.visible = false
 		return
 	stamBack.visible = true
 	var st = clamp(p.stamina, 0.0, 1.0)
-	stamFill.rect_size.x = 118.0 * st
-	stamFill.color = Color(0.35, 0.85, 0.4).linear_interpolate(Color(0.9, 0.25, 0.2), 1.0 - st)
+	stamFill.rect_size.x = 194.0 * st
+	stamFill.color = Color(0.31, 0.96, 0.66).linear_interpolate(Color(1.0, 0.75, 0.2), clamp((0.6 - st) * 2.5, 0, 1)).linear_interpolate(Color(0.95, 0.3, 0.25), clamp((0.3 - st) * 3.3, 0, 1))
+
+var cornerBox = null
+func _cornerHint(text, hint):
+	if cornerBox == null:
+		cornerBox = ColorRect.new()
+		cornerBox.color = Color(0.05, 0.07, 0.15, 0.9)
+		cornerBox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(cornerBox)
+		_fcPlace(cornerBox, 22, 62, 300, 50)
+		_fcRect(cornerBox, 0, 0, 3, 50, FC_ACC)
+		var a = _fcLabel(cornerBox, "", 14, 3, 280, 26, 20, FC_TXT)
+		a.name = "A"
+		var b = _fcLabel(cornerBox, "", 14, 26, 280, 20, 14, FC_ACC, Label.ALIGN_LEFT, false)
+		b.name = "B"
+	cornerBox.get_node("A").text = text
+	cornerBox.get_node("B").text = hint
+	cornerBox.visible = true
 
 func _process(_delta):
 	if game != null:
 		_updateStaminaBar()
+		if cornerBox != null and cornerBox.visible and not (game.cornerOn and (game.state == game.gameState.CORNER or game.state == game.gameState.RESTARTFK)):
+			cornerBox.visible = false
 	if flashLabel != null and flashLabel.visible and OS.get_ticks_msec() > flashUntil:
 		flashLabel.visible = false
 	if Input.is_action_just_pressed("ui_cancel"):
@@ -177,6 +201,7 @@ func _process(_delta):
 				if not $DialogPause.visible:
 					showDialog($DialogPause)
 					_refreshTactics()
+					_fcRefreshPause()
 					PokiSDK.gameplayStop()
 				
 					if Global.isTutorial:
@@ -476,12 +501,13 @@ func _showHalfTime():
 	$Dialog / TS2.text = str(game.score[1])
 	PokiSDK.gameplayStop()
 	for s in game.t1scorer:
-		$Dialog / t1scorer.text += pnames[s] + "\n"
+		$Dialog / t1scorer.text += pnames[s] + "  "
 		
 	for s2 in game.t2scorer:
-		$Dialog / t2scorer.text += pnames[12 + s2] + "\n"
+		$Dialog / t2scorer.text += pnames[12 + s2] + "  "
 		
 	
+	_fcHalfTime()
 	showDialog($Dialog)
 	$Dialog / TextureButton.grab_focus()
 
@@ -492,6 +518,7 @@ func _showFullTime( var sc, var t1AI, var wonCup):
 	$DialogLarge / T2.text = Global.t2.teamname
 	$DialogLarge / Score.text = (str(sc.x) + ":" + str(sc.y))
 	PokiSDK.gameplayStop()
+	_fcFullTime()
 	showDialog($DialogLarge)
 	$DialogLarge / exit.grab_focus()
 	
@@ -1008,3 +1035,304 @@ func _broadcastScoreboard():
 	$Team2Col.rect_position = Vector2(405, y)
 	$Team2Col.rect_size = Vector2(5, h)
 	$Team2Col.expand = true
+
+# =====================================================================================
+# FC-style presentation: scoreboard, pause menu with match facts, half-time and full-time
+# summaries with player ratings and man of the match.
+const FC_ACC = Color(0.31, 0.96, 0.66, 1)
+const FC_TXT = Color(0.96, 0.97, 1, 1)
+const FC_DIM = Color(0.7, 0.75, 0.86, 1)
+const FC_DARK = Color(0.04, 0.06, 0.13, 1)
+const FC_PANEL = Color(0.08, 0.11, 0.21, 0.94)
+var FCM = preload("res://Scenes/Menu.gd")
+
+func _fcPlace(n, x, y, w, h):
+	n.anchor_left = 0; n.anchor_right = 0; n.anchor_top = 0; n.anchor_bottom = 0
+	n.rect_scale = Vector2(1, 1)
+	n.rect_position = Vector2(x, y)
+	n.rect_size = Vector2(w, h)
+
+func _fcLabel(parent, text, x, y, w, h, size, col, al = Label.ALIGN_LEFT, heavy = true):
+	var l = Label.new()
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_font_override("font", FCM.fcFont(size, heavy))
+	l.add_color_override("font_color", col)
+	l.align = al
+	l.valign = Label.VALIGN_CENTER
+	l.clip_text = true
+	parent.add_child(l)
+	_fcPlace(l, x, y, w, h)
+	return l
+
+func _fcRect(parent, x, y, w, h, col):
+	var r = ColorRect.new()
+	r.color = col
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(r)
+	_fcPlace(r, x, y, w, h)
+	return r
+
+func _fcCol(i):
+	var c = $Team1Col.modulate if i == 0 else $Team2Col.modulate
+	c.a = 1.0
+	return c
+
+# --- scoreboard --------------------------------------------------------------------
+func _fcScoreboard():
+	var x = 22.0
+	var y = 18.0
+	var h = 34.0
+	# each _sbRect goes to the back, so create them front to back
+	_sbRect(Vector2(x + 167, y + 10), Vector2(2, h - 20), Color(0.04, 0.06, 0.13, 0.35))
+	_sbRect(Vector2(x, y), Vector2(70, 2), FC_ACC)
+	_sbRect(Vector2(x + 136, y + 3), Vector2(64, h - 6), Color(0.97, 0.98, 1, 1))
+	_sbRect(Vector2(x + 70, y), Vector2(196, h), Color(0.08, 0.11, 0.21, 0.92))
+	_sbRect(Vector2(x, y), Vector2(70, h), Color(0.02, 0.03, 0.07, 0.92))
+	var f = FCM.fcFont(22)
+	for n in [$GameTime, $Team1, $Team2, $Score1, $Score2]:
+		n.add_font_override("font", f)
+	_sbPlace($GameTime, Vector2(x, y + 1), Vector2(70, h), FC_TXT, Label.ALIGN_CENTER)
+	_sbPlace($Team1, Vector2(x + 74, y), Vector2(58, h), FC_TXT, Label.ALIGN_CENTER)
+	_sbPlace($Score1, Vector2(x + 138, y), Vector2(28, h), FC_DARK, Label.ALIGN_CENTER)
+	_sbPlace($Score2, Vector2(x + 170, y), Vector2(28, h), FC_DARK, Label.ALIGN_CENTER)
+	_sbPlace($Team2, Vector2(x + 204, y), Vector2(58, h), FC_TXT, Label.ALIGN_CENTER)
+	$Team1Col.rect_position = Vector2(x + 78, y + h - 5)
+	$Team1Col.rect_size = Vector2(50, 3)
+	$Team1Col.expand = true
+	$Team2Col.rect_position = Vector2(x + 208, y + h - 5)
+	$Team2Col.rect_size = Vector2(50, 3)
+	$Team2Col.expand = true
+	$Aggregate.anchor_left = 0; $Aggregate.anchor_right = 0; $Aggregate.anchor_top = 0; $Aggregate.anchor_bottom = 0
+	$Aggregate.rect_position = Vector2(x + 70, y + h + 2)
+	$Aggregate.rect_size = Vector2(196, 22)
+	$Aggregate.add_font_override("font", FCM.fcFont(16, false))
+	$goalscorer.add_font_override("font", FCM.fcFont(34))
+	$goalscorer.add_color_override("font_color", FC_TXT)
+
+# --- match facts block -------------------------------------------------------------
+func _fcFacts(parent, x, y, w, rowH, which = null):
+	var old = parent.get_node_or_null("FCFacts")
+	if old != null:
+		old.free()
+	var box = Control.new()
+	box.name = "FCFacts"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(box)
+	_fcPlace(box, x, y, w, rowH * 13)
+	var rows = Global.ms.rows()
+	var c1 = _fcCol(0)
+	var c2 = _fcCol(1)
+	var i = 0
+	for r in rows:
+		if which != null and not which.has(r[0]):
+			continue
+		var ry = i * rowH
+		_fcLabel(box, r[1], 0, ry, 70, rowH - 8, 20, FC_TXT, Label.ALIGN_LEFT)
+		_fcLabel(box, r[0].to_upper(), 70, ry, w - 140, rowH - 8, 15, FC_DIM, Label.ALIGN_CENTER, false)
+		_fcLabel(box, r[2], w - 70, ry, 70, rowH - 8, 20, FC_TXT, Label.ALIGN_RIGHT)
+		var a = float(r[3])
+		var b = float(r[4])
+		var tot = a + b
+		var share = 0.5 if tot <= 0.0 else a / tot
+		var bw = w
+		_fcRect(box, 0, ry + rowH - 7, bw, 3, Color(1, 1, 1, 0.08))
+		if tot > 0.0:
+			_fcRect(box, 0, ry + rowH - 7, bw * share - 2, 3, c1)
+			_fcRect(box, bw * share + 2, ry + rowH - 7, bw * (1.0 - share) - 2, 3, c2)
+		i += 1
+	return box
+
+func _fcRegister():
+	if game != null:
+		Global.ms.registerTeam(game.team1)
+		Global.ms.registerTeam(game.team2)
+
+# --- pause menu ------------------------------------------------------------------
+var fcPauseShowsKeys = false
+var fcPauseBtns = []
+func _fcPause():
+	if tactBtns.size() < 2:
+		return
+	var d = $DialogPause
+	_fcPlace(d, 0, 0, 1031, 580)
+	d.rect_pivot_offset = Vector2(515, 290)
+	d.color = Color(0.02, 0.03, 0.07, 0.88)
+	move_child(d, get_child_count() - 1)
+	$DialogPause / Label.visible = false
+	d.move_child(_fcRect(d, 330, 0, 2, 580, Color(FC_ACC.r, FC_ACC.g, FC_ACC.b, 0.5)), 0)
+	d.move_child(_fcRect(d, 0, 0, 330, 580, Color(0.05, 0.07, 0.15, 0.95)), 0)
+	_fcLabel(d, "PAUSED", 36, 22, 260, 46, 40, FC_TXT)
+	var sl = _fcLabel(d, "", 36, 64, 270, 28, 18, FC_ACC, Label.ALIGN_LEFT, false)
+	sl.name = "FCScoreLine"
+	# third tactic: pressing
+	if tactBtns.size() == 2:
+		var b = tactBtns[0].duplicate(0)
+		b.name = "TactButton2"
+		d.add_child(b)
+		b.connect("pressed", self, "_on_tactics_pressed", [2])
+		tactBtns.append(b)
+	var kb = $DialogPause / ButtonExit.duplicate(0)
+	kb.name = "KeysButton"
+	d.add_child(kb)
+	kb.connect("pressed", self, "_fcToggleKeys")
+	fcPauseBtns = [$DialogPause / ButtonResume, tactBtns[0], tactBtns[1], tactBtns[2], $DialogPause / ButtonSubs, $DialogPause / SettingsButton, kb, $DialogPause / ButtonExit]
+	var yy = 108
+	for b in fcPauseBtns:
+		_fcPlace(b, 36, yy, 262, 40)
+		b.align = Button.ALIGN_LEFT
+		b.add_font_override("font", FCM.fcFont(22))
+		b.add_stylebox_override("normal", FCM.fcBox(Color(1, 1, 1, 0.05)))
+		b.add_stylebox_override("hover", FCM.fcBox(Color(0.97, 0.98, 1, 1)))
+		b.add_stylebox_override("pressed", FCM.fcBox(FC_ACC))
+		b.add_stylebox_override("focus", FCM.fcFocus())
+		yy += 48
+	$DialogPause / ButtonResume.text = "RESUME MATCH"
+	$DialogPause / ButtonSubs.text = "SUBSTITUTIONS"
+	$DialogPause / SettingsButton.text = "CAMERA"
+	$DialogPause / ButtonExit.text = "QUIT MATCH"
+	kb.text = "CONTROLS"
+	for i in range(fcPauseBtns.size()):
+		var b = fcPauseBtns[i]
+		b.focus_neighbour_top = b.get_path_to(fcPauseBtns[(i - 1 + fcPauseBtns.size()) % fcPauseBtns.size()])
+		b.focus_neighbour_bottom = b.get_path_to(fcPauseBtns[(i + 1) % fcPauseBtns.size()])
+		b.focus_neighbour_left = NodePath("")
+		b.focus_neighbour_right = NodePath("")
+	var hd = _fcLabel(d, "MATCH FACTS", 372, 22, 400, 46, 30, FC_TXT)
+	hd.name = "FCRightTitle"
+	var t1 = _fcLabel(d, "", 372, 64, 300, 28, 20, FC_TXT, Label.ALIGN_LEFT)
+	t1.name = "FCT1"
+	var t2 = _fcLabel(d, "", 690, 64, 300, 28, 20, FC_TXT, Label.ALIGN_RIGHT)
+	t2.name = "FCT2"
+	# key list moves to the right panel, shown by the CONTROLS button
+	var kc = $DialogPause / Control
+	_fcPlace(kc, 372, 108, 620, 420)
+	kc.color = Color(0, 0, 0, 0)
+	_fcPlace($DialogPause / Control / Label, 0, 0, 300, 400)
+	_fcPlace($DialogPause / Control / Controls, 320, 0, 200, 400)
+	for n in [$DialogPause / Control / Label, $DialogPause / Control / Controls]:
+		n.add_font_override("font", FCM.fcFont(22, false))
+		n.modulate = Color(1, 1, 1, 1)
+	$DialogPause / Control / Label.add_color_override("font_color", FC_DIM)
+	$DialogPause / Control / Controls.add_color_override("font_color", FC_TXT)
+	$DialogPause / Control / Controls.align = Label.ALIGN_LEFT
+
+func _fcToggleKeys():
+	fcPauseShowsKeys = not fcPauseShowsKeys
+	_fcRefreshPause()
+
+func _fcRefreshPause():
+	if not has_node("DialogPause/FCRightTitle"):
+		return
+	var d = $DialogPause
+	_fcRegister()
+	var mins = $GameTime.text
+	d.get_node("FCScoreLine").text = Global.t1.shortname + "  " + $Score1.text + " - " + $Score2.text + "  " + Global.t2.shortname + "     " + mins
+	d.get_node("FCT1").text = str(Global.t1.teamname).to_upper()
+	d.get_node("FCT2").text = str(Global.t2.teamname).to_upper()
+	d.get_node("FCT1").add_color_override("font_color", _fcCol(0).linear_interpolate(Color(1, 1, 1), 0.35))
+	d.get_node("FCT2").add_color_override("font_color", _fcCol(1).linear_interpolate(Color(1, 1, 1), 0.35))
+	$DialogPause / Control.visible = fcPauseShowsKeys
+	d.get_node("FCRightTitle").text = "CONTROLS" if fcPauseShowsKeys else "MATCH FACTS"
+	var facts = d.get_node_or_null("FCFacts")
+	if fcPauseShowsKeys:
+		if facts != null:
+			facts.visible = false
+	else:
+		_fcFacts(d, 372, 104, 620, 35)
+	d.get_node("KeysButton").text = "MATCH FACTS" if fcPauseShowsKeys else "CONTROLS"
+
+# --- half time / full time ------------------------------------------------------
+func _fcScoreHeader(d, title, w):
+	var hdr = d.get_node_or_null("FCHdr")
+	if hdr != null:
+		hdr.free()
+	hdr = Control.new()
+	hdr.name = "FCHdr"
+	hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d.add_child(hdr)
+	_fcPlace(hdr, 0, 0, w, 120)
+	_fcRect(hdr, 0, 0, w, 3, FC_ACC)
+	_fcLabel(hdr, title, 0, 10, w, 30, 20, FC_ACC, Label.ALIGN_CENTER)
+	_fcLabel(hdr, str(Global.t1.teamname).to_upper(), 20, 44, w / 2 - 90, 50, 30, FC_TXT, Label.ALIGN_RIGHT)
+	_fcLabel(hdr, str(Global.t2.teamname).to_upper(), w / 2 + 70, 44, w / 2 - 90, 50, 30, FC_TXT, Label.ALIGN_LEFT)
+	_fcRect(hdr, w / 2 - 60, 44, 120, 50, Color(0.97, 0.98, 1, 1))
+	_fcLabel(hdr, str(game.score[0]) + " - " + str(game.score[1]), w / 2 - 60, 44, 120, 50, 36, FC_DARK, Label.ALIGN_CENTER)
+	_fcRect(hdr, w / 2 - 64, 48, 3, 42, _fcCol(0))
+	_fcRect(hdr, w / 2 + 61, 48, 3, 42, _fcCol(1))
+	return hdr
+
+func _fcHalfTime():
+	$goalscorer.visible = false
+	var d = $Dialog
+	_fcPlace(d, 166, 30, 700, 520)
+	d.rect_pivot_offset = Vector2(350, 260)
+	d.color = Color(0.04, 0.06, 0.13, 0.97)
+	for n in ["RichTextLabel", "T1", "T2", "TS1", "TS2"]:
+		d.get_node(n).visible = false
+	_fcScoreHeader(d, "HALF TIME", 700)
+	_fcPlace($Dialog / t1scorer, 20, 98, 290, 40)
+	_fcPlace($Dialog / t2scorer, 390, 98, 290, 40)
+	for n in [$Dialog / t1scorer, $Dialog / t2scorer]:
+		n.add_font_override("font", FCM.fcFont(15, false))
+		n.modulate = Color(1, 1, 1, 1)
+		n.add_color_override("font_color", FC_DIM)
+	$Dialog / t1scorer.align = Label.ALIGN_RIGHT
+	_fcRegister()
+	_fcFacts(d, 60, 146, 580, 34, ["Possession", "Shots", "Shots on target", "Expected goals (xG)", "Passes", "Pass accuracy", "Tackles won", "Fouls", "Corners"])
+	var b = $Dialog / TextureButton
+	_fcPlace(b, 230, 456, 240, 46)
+	b.text = "SECOND HALF  >"
+	b.add_font_override("font", FCM.fcFont(24))
+	b.add_stylebox_override("normal", FCM.fcBox(FC_ACC))
+	b.add_color_override("font_color", FC_DARK)
+	b.add_stylebox_override("focus", FCM.fcFocus())
+
+func _fcFullTime():
+	$goalscorer.visible = false
+	var d = $DialogLarge
+	_fcPlace(d, 66, 22, 900, 536)
+	d.rect_pivot_offset = Vector2(450, 268)
+	d.color = Color(0.04, 0.06, 0.13, 0.97)
+	for n in ["FullTime", "T1", "T2", "Score"]:
+		d.get_node(n).visible = false
+	_fcScoreHeader(d, "FULL TIME", 900)
+	_fcRegister()
+	_fcFacts(d, 30, 110, 420, 31, ["Possession", "Shots", "Shots on target", "Expected goals (xG)", "Passes", "Pass accuracy", "Tackles won", "Interceptions", "Fouls", "Corners", "Saves"])
+	# player ratings
+	var pr = d.get_node_or_null("FCRatings")
+	if pr != null:
+		pr.free()
+	pr = Control.new()
+	pr.name = "FCRatings"
+	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d.add_child(pr)
+	_fcPlace(pr, 480, 104, 400, 350)
+	var m = Global.ms.motm()
+	_fcRect(pr, 0, 0, 400, 76, Color(1, 0.84, 0.3, 0.14))
+	_fcRect(pr, 0, 0, 4, 76, Color(1, 0.84, 0.3, 1))
+	_fcLabel(pr, "PLAYER OF THE MATCH", 16, 4, 300, 22, 15, Color(1, 0.84, 0.3, 1), Label.ALIGN_LEFT, false)
+	if m != null:
+		_fcLabel(pr, str(m[1]).to_upper(), 16, 26, 300, 44, 32, FC_TXT)
+		_fcLabel(pr, "%.1f" % m[2], 300, 18, 88, 52, 40, Color(1, 0.84, 0.3, 1), Label.ALIGN_RIGHT)
+	_fcLabel(pr, "PLAYER RATINGS", 0, 86, 400, 26, 18, FC_DIM, Label.ALIGN_LEFT)
+	for t in range(2):
+		var lst = Global.ms.ratings(t)
+		var cx = t * 205
+		_fcRect(pr, cx, 114, 195, 2, _fcCol(t))
+		var yy = 120
+		for i in range(min(lst.size(), 7)):
+			var r = lst[i]
+			_fcLabel(pr, str(r[1]), cx, yy, 150, 26, 17, FC_TXT, Label.ALIGN_LEFT, false)
+			var rc = FC_ACC if r[2] >= 7.5 else (FC_TXT if r[2] >= 6.0 else Color(1, 0.45, 0.4))
+			_fcLabel(pr, "%.1f" % r[2], cx + 150, yy, 45, 26, 18, rc, Label.ALIGN_RIGHT)
+			yy += 29
+	for bn in ["exit", "replay"]:
+		var b = d.get_node(bn)
+		b.add_font_override("font", FCM.fcFont(24))
+		b.add_stylebox_override("focus", FCM.fcFocus())
+	_fcPlace($DialogLarge / exit, 650, 470, 230, 46)
+	$DialogLarge / exit.text = "CONTINUE  >"
+	$DialogLarge / exit.add_stylebox_override("normal", FCM.fcBox(FC_ACC))
+	$DialogLarge / exit.add_color_override("font_color", FC_DARK)
+	_fcPlace($DialogLarge / replay, 400, 470, 230, 46)

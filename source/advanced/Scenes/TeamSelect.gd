@@ -40,6 +40,8 @@ func _ready():
 	
 	
 	$TextureRect / GoGame.text = Global.ll.menus[0]
+	$TextureRect / LabelHome.text = "HOME"
+	$TextureRect / LabelAway.text = "AWAY"
 	$TextureRect / T1Levels / T1Level.add_item("Womens")
 	$TextureRect / T1Levels / T1Level.add_item("Club Teams")
 	$TextureRect / T1Levels / T1Level.add_item("Top Club")
@@ -461,6 +463,7 @@ func _on_HomeTeams_item_selected(index):
 		
 	p1sel = index
 	Global.team1 = teamfiles[lev + ti]
+	_fcCard(0, t)
 	if Global.multiplayer_mode and mp_configured and mp_host:
 		_mp_selection_changed()
 		_mp_publish_current_selection()
@@ -503,6 +506,7 @@ func _on_AwayTeams_item_selected(index):
 		p2mat.set_shader_param("Shirt3", t.altShirt3Color)
 	p2sel = index
 	Global.team2 = teamfiles[lev + ti]
+	_fcCard(1, t)
 	if Global.multiplayer_mode and mp_configured:
 		_mp_selection_changed()
 		_mp_publish_current_selection()
@@ -634,3 +638,97 @@ func _on_RandomButton_pressed():
 func on_commercial_break_done():
 	print("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! commercial done!")
 	var _foo = get_tree().change_scene("res://Scenes/Game.tscn")
+
+
+# FC-style team card above each kit: name, star rating and OVR / ATT / MID / DEF.
+func _fcStat(pp, k, scale):
+	if pp.has(k):
+		return float(pp[k]) * scale
+	return 60.0
+
+func _fcTop(arr, n):
+	arr.sort()
+	arr.invert()
+	var tot = 0.0
+	var c = 0
+	for i in range(min(n, arr.size())):
+		tot += arr[i]
+		c += 1
+	return tot / max(c, 1)
+
+func _fcRatings(t):
+	var scale = 1.0
+	if t.get("statScale") == null or t.statScale <= 10.0:
+		scale = 10.0
+	var att = []
+	var mid = []
+	var dfn = []
+	for i in range(1, 16):
+		var pp = t.get("player" + str(i))
+		if pp == null or typeof(pp) != TYPE_DICTIONARY:
+			continue
+		att.append(_fcStat(pp, "shoot", scale) * 0.55 + _fcStat(pp, "speed", scale) * 0.25 + _fcStat(pp, "agility", scale) * 0.2)
+		mid.append(_fcStat(pp, "smart", scale) * 0.5 + _fcStat(pp, "curl", scale) * 0.25 + _fcStat(pp, "agility", scale) * 0.25)
+		var tk = _fcStat(pp, "tackle", scale) if pp.has("tackle") else _fcStat(pp, "aggression", scale)
+		dfn.append(tk * 0.45 + _fcStat(pp, "strength", scale) * 0.3 + _fcStat(pp, "aerial", scale) * 0.25)
+	var a = clamp(round(_fcTop(att, 3) * 1.04), 40, 99)
+	var m = clamp(round(_fcTop(mid, 3) * 1.04), 40, 99)
+	var d = clamp(round(_fcTop(dfn, 4) * 1.04), 40, 99)
+	var o = clamp(round((a + m + d) / 3.0 + 1), 40, 99)
+	return [o, a, m, d]
+
+func _fcCard(side, t):
+	var nm = "FCCard" + str(side)
+	var card = $TextureRect.get_node_or_null(nm)
+	var Menu = load("res://Scenes/Menu.gd")
+	if card == null:
+		card = Panel.new()
+		card.name = nm
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.rect_position = Vector2(266 + side * 275, 18)
+		card.rect_size = Vector2(230, 76)
+		var sb = StyleBoxFlat.new()
+		sb.bg_color = Color(0.09, 0.13, 0.26, 0.94)
+		sb.border_width_top = 3
+		sb.border_color = Color(0.31, 0.96, 0.66, 1)
+		sb.corner_radius_bottom_left = 3
+		sb.corner_radius_bottom_right = 3
+		card.add_stylebox_override("panel", sb)
+		$TextureRect.add_child(card)
+		var n = Label.new()
+		n.name = "Name"
+		n.rect_position = Vector2(12, 4)
+		n.rect_size = Vector2(160, 30)
+		n.clip_text = true
+		n.add_font_override("font", Menu.fcFont(24))
+		n.add_color_override("font_color", Color(0.96, 0.97, 1))
+		card.add_child(n)
+		var st = Label.new()
+		st.name = "Stars"
+		st.rect_position = Vector2(150, 6)
+		st.rect_size = Vector2(70, 26)
+		st.align = Label.ALIGN_RIGHT
+		st.add_font_override("font", Menu.fcFont(18, false))
+		st.add_color_override("font_color", Color(1, 0.84, 0.3))
+		card.add_child(st)
+		for i in range(4):
+			var v = Label.new()
+			v.name = "V" + str(i)
+			v.rect_position = Vector2(12 + i * 54, 32)
+			v.rect_size = Vector2(50, 24)
+			v.add_font_override("font", Menu.fcFont(22))
+			v.add_color_override("font_color", Color(0.31, 0.96, 0.66) if i == 0 else Color(0.96, 0.97, 1))
+			card.add_child(v)
+			var k = Label.new()
+			k.rect_position = Vector2(12 + i * 54, 54)
+			k.rect_size = Vector2(50, 16)
+			k.text = ["OVR", "ATT", "MID", "DEF"][i]
+			k.add_font_override("font", Menu.fcFont(12, false))
+			k.add_color_override("font_color", Color(0.7, 0.75, 0.86))
+			card.add_child(k)
+	var r = _fcRatings(t)
+	card.get_node("Name").text = str(t.teamname).to_upper()
+	var stars = clamp(round((r[0] - 60) / 6.0 * 2.0) / 2.0, 0.5, 5.0)
+	card.get_node("Stars").text = str(stars) + " STARS"
+	for i in range(4):
+		card.get_node("V" + str(i)).text = str(int(r[i]))

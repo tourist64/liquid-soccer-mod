@@ -165,6 +165,65 @@ const ELITE_KEEPER_RATING = 11.5
 const ELITE_FINGER_REACH = 9.0
 const LONG_KEEPERS = ["T Courtois"]
 # A taller (or shorter) model; only players with a "height" entry differ from 1.
+# --- Real-life looks ----------------------------------------------------------------------
+# Real heights (cm) for well-known players, so Haaland and Courtois tower over Messi and Kante,
+# and fixes to hair and beards where the squad files have them wrong. 181 cm is the base model.
+const REAL_HEIGHTS = {
+	"E Haaland": 195, "T Courtois": 200, "V van Dijk": 193, "Alisson": 193, "G Donnarumma": 196, "W Saliba": 192,
+	"Gabriel": 190, "I Konate": 194, "R Dias": 187, "J Gvardiol": 185, "Rodri": 191, "J Bellingham": 186,
+	"F Valverde": 182, "K Mbappe": 178, "Vini Jr": 176, "L Messi": 170, "L Yamal": 180, "Pedri": 174,
+	"L Modric": 172, "M Salah": 175, "B Saka": 178, "P Foden": 171, "J Kimmich": 177, "J Musiala": 184,
+	"F Wirtz": 177, "O Dembele": 178, "A Hakimi": 181, "Neymar Jr": 175, "C Ronaldo": 187, "M Odegaard": 178,
+	"V Gyokeres": 187, "J Doku": 173, "K Kvaratskhelia": 183, "Raphinha": 176, "C Palmer": 185, "M Olise": 177,
+	"J Kounde": 178, "P Cubarsi": 184, "F de Jong": 181, "J Oblak": 188, "A Griezmann": 176, "J Alvarez": 170,
+	"H Kane": 188, "E Martinez": 195, "M Neuer": 193, "T Kroos": 183, "K De Bruyne": 181, "K Benzema": 185,
+	"S Ramos": 184, "Marquinhos": 183, "N Kante": 168, "V Osimhen": 186, "R Lukaku": 191, "A Isak": 192,
+	"Xavi": 170, "A Iniesta": 171, "S Busquets": 189, "G Pique": 194, "D Alves": 172, "D Villa": 175,
+	"Casemiro": 185, "Ederson": 188, "M Caicedo": 178, "D Rice": 185, "M Zubimendi": 181, "T Alexander-Arnold": 180,
+	"G Kobel": 194, "Y Sommer": 183, "K Navas": 185, "E Camavinga": 182, "A Tchouameni": 187, "E Militao": 186,
+	"D Huijsen": 197, "R Varane": 191, "I Gundogan": 180, "R Leao": 188, "L Martinez": 174, "N Barella": 172,
+	"H Calhanoglu": 178, "M Thuram": 192, "A Bastoni": 190, "Vitinha": 172, "J Neves": 174, "D Doue": 181,
+	"B Barcola": 182, "W Pacho": 187, "D Upamecano": 186, "M Svilar": 189, "J Tah": 195, "H Ekitike": 190,
+	"A Mac Allister": 176, "D Szoboszlai": 186, "R Gravenberch": 190, "C Romero": 185, "Rodrygo": 174, "D Carvajal": 173,
+	"Marcelo": 174, "J Stones": 188, "R James": 180, "E Fernandez": 178, "N Jackson": 186, "M Cucurella": 172,
+	"L Colwill": 187, "B Fernandes": 179, "A Onana": 190, "H Maguire": 194, "Antony": 174, "Isco": 176,
+	"G Bale": 185, "Pepe": 188, "D Raya": 183, "J Timber": 179, "K Havertz": 193, "A Lookman": 174,
+	"P Barrios": 180, "Koke": 176, "G Simeone": 180, "J Garcia": 180, "G Martin": 173, "A Gordon": 183,
+	"Fermin": 180, "G Jesus": 175, "M Llorente": 184, "D Hancko": 188, "R Le Normand": 187, "N Mendes": 180,
+	"Joao Neves": 174, "F Ruiz": 185, "G Ramos": 185, "Estevao": 176, "A Garnacho": 180, "M Kerkez": 180,
+	"M Akanji": 187, "N Ake": 180, "S Guirassy": 187, "L Diaz": 180, "K Mainoo": 175, "M Cunha": 184,
+	"B Mbeumo": 171, "B Sesko": 195,
+}
+const REAL_LOOKS = {
+	"E Haaland": {"hairtype": 4, "hair": Color(0.88, 0.75, 0.45, 1), "facehair": 0},
+	"L Messi": {"hairtype": 1, "facehair": 2, "hair": Color(0.22, 0.14, 0.08, 1)},
+	"T Courtois": {"hairtype": 1},
+	"K De Bruyne": {"hairtype": 2, "hair": Color(0.82, 0.5, 0.24, 1)},
+	"C Ronaldo": {"hairtype": 1, "hair": Color(0.12, 0.08, 0.05, 1), "facehair": 0},
+	"Vini Jr": {"hairtype": 3, "hair": Color(0.06, 0.04, 0.03, 1)},
+	"L Modric": {"hairtype": 4, "hair": Color(0.74, 0.58, 0.36, 1)},
+	"A Griezmann": {"hairtype": 2, "hair": Color(0.55, 0.4, 0.25, 1)},
+	"J Bellingham": {"hairtype": 1, "facehair": 0},
+	"S Ramos": {"hairtype": 1, "facehair": 2},
+	"M Salah": {"hairtype": 3, "facehair": 2},
+	"Neymar Jr": {"hairtype": 2, "facehair": 1},
+	"V van Dijk": {"hairtype": 1, "facehair": 2},
+}
+
+func _realLooks(pp):
+	if typeof(pp) != TYPE_DICTIONARY:
+		return pp
+	var nm = pp.get("name", "")
+	if not REAL_HEIGHTS.has(nm) and not REAL_LOOKS.has(nm):
+		return pp
+	var out = pp.duplicate()
+	if REAL_HEIGHTS.has(nm) and not pp.has("height"):
+		out["height"] = clamp(1.0 + (REAL_HEIGHTS[nm] - 181.0) / 181.0 * 1.2, 0.9, 1.15)
+	if REAL_LOOKS.has(nm):
+		for k in REAL_LOOKS[nm]:
+			out[k] = REAL_LOOKS[nm][k]
+	return out
+
 func _setHeight(p, h):
 	var mesh = p.get_node_or_null("PlayerMesh")
 	if mesh == null:
@@ -229,6 +288,8 @@ func setPlayerParams( var p, var i):
 	p.pAcc = pp["speed"] * 0.1
 	p.pShoot = pp["shoot"] * 0.1
 	p.pCurl = pp["curl"] * 0.1
+	# passing quality from the vision / passing rating (game 'smart'): 0.5 poor, 1.0 elite
+	p.set("pPass", clamp(float(pp["smart"]) * 0.1, 0.3, 1.1))
 	p.set("pStrength", pp.get("strength", 5.0) * 0.1)
 	p.set("pAerial", pp.get("aerial", 5.0) * 0.1)
 	p.set("pBlock", pp.get("block", 0.0))
@@ -242,6 +303,7 @@ func setPlayerParams( var p, var i):
 		p.myHeadArea.scale = Vector3.ONE * reach * hitbox
 	if p.has_node("BallCollider/CollisionShape"):
 		p.get_node("BallCollider/CollisionShape").scale = Vector3.ONE * hitbox
+	pp = _realLooks(pp)
 	_setHeight(p, pp.get("height", 1.0))
 	p.set("pLongShot", pp.get("longShot", 0.0))
 	p.set("pCloseRange", pp.get("closeRange", 0.0))
@@ -1352,12 +1414,18 @@ func _looseBall():
 # back line on top of that. -1 / 0 / +1.
 var tactMentality = 0
 var tactLine = 0
+# Pressing (pause menu): -1 low block, 0 balanced, 1 high press.
+var tactPress = 0
+const HIGH_PRESS_EXTRA = 1
 const TACT_MENTALITY_SHIFT = 9.0
 const TACT_LINE_SHIFT = 8.0
 func _tactShift(p, pid):
-	if pid == 0 or (tactMentality == 0 and tactLine == 0) or not Global.gameOn:
+	if pid == 0 or (tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:
 		return p
 	var dx = tactMentality * TACT_MENTALITY_SHIFT
+	# low block drops the whole shape off when out of possession; a high press squeezes up
+	if not posession:
+		dx += tactPress * 6.0
 	if _lineIds().has(pid):
 		dx += tactLine * TACT_LINE_SHIFT
 	p.x = clamp(p.x + playDir * dx * Global.ps, - 130.0 * Global.ps, 130.0 * Global.ps)
@@ -1378,11 +1446,77 @@ func _getPlayPos(pid):
 		var run = _fkRun(Vector3.ZERO, pid)
 		if run != Vector3.ZERO:
 			return run
-	var p = _holdForCross(_holdLine(_keepOnside(_crashPos(_poacherPos(_overlapRun(_possTriangle(_getPlayPosRaw(pid), pid), pid), pid), pid), pid), pid), pid)
+	var p = _holdForCross(_holdLine(_keepOnside(_crashPos(_poacherPos(_smartRuns(_overlapRun(_possTriangle(_getPlayPosRaw(pid), pid), pid), pid), pid), pid), pid), pid), pid)
 	# The anchor screens the middle without the ball instead of drifting wide.
 	if tdata.anchorId == pid and not _onTheBall():
 		p.z = clamp(p.z, - ANCHOR_HALF_WIDTH * Global.ps, ANCHOR_HALF_WIDTH * Global.ps)
 	return _tactShift(_boxDropPos(_fullBackTuck(p, pid), pid), pid)
+
+# --- Smarter off-the-ball runs (every side) --------------------------------------------------
+# With the ball in midfield the front two attack the space on the last line, drifting into the
+# channel between centre-back and full-back (_keepOnside keeps them level, not beyond). When a
+# wide team-mate has it in the final third, the full-back on that side overlaps outside him
+# and the nearest midfielder underlaps into the half-space.
+const RUN_FROM_DEPTH = -30.0     # carrier past this point (our own third) before forwards go
+const RUN_CHANNEL = 14.0
+const OVERLAP_ANY_AHEAD = 30.0
+const UNDERLAP_Z = 24.0
+var runCacheFrame = -1
+var runForwards = []
+var runUnder = -1
+
+func _runRoles(c):
+	if runCacheFrame == Engine.get_physics_frames():
+		return
+	runCacheFrame = Engine.get_physics_frames()
+	var ids = []
+	for i in range(1, Global.squad):
+		if players[i] != c and players[i].carded < 2:
+			ids.append(i)
+	ids.sort_custom(self, "_fartherForward")
+	runForwards = ids.slice(0, min(1, ids.size() - 1)) if ids.size() > 0 else []
+	runUnder = -1
+	var line = _lineIds()
+	var best = 1e9
+	for i in ids:
+		if line.has(i) or runForwards.has(i):
+			continue
+		var d = players[i].translation.distance_to(c.translation)
+		if d < best:
+			best = d
+			runUnder = i
+
+func _fartherForward(a, b):
+	return players[a].translation.x * playDir > players[b].translation.x * playDir
+
+func _smartRuns(p, pid):
+	if pid == 0 or not Global.gameOn or not _onTheBall() or isCorner:
+		return p
+	var c = ball.player
+	if c == null or c.get("myTeam") != self or c == players[pid]:
+		return p
+	_runRoles(c)
+	var cx = c.translation.x * playDir
+	var cz = c.translation.z
+	if runForwards.has(pid) and cx > RUN_FROM_DEPTH * Global.ps:
+		# attack the last line; _keepOnside pulls him back level with it
+		var x = (_onsideLine() + 6.0 * Global.ps) * playDir
+		var z = p.z
+		if abs(z) < 20.0 * Global.ps:
+			z = - sign(cz if cz != 0 else 1.0) * RUN_CHANNEL * Global.ps
+		else:
+			z = sign(z) * max(abs(z) - 12.0 * Global.ps, 26.0 * Global.ps)
+		return Vector3(x, p.y, z)
+	if tactMentality < 0 or cx < 45.0 * Global.ps or abs(cz) < 42.0 * Global.ps:
+		return p
+	var side = sign(cz)
+	if _lineIds().has(pid) and p.z * side > 25.0 * Global.ps:
+		var ox = clamp(cx + OVERLAP_ANY_AHEAD * Global.ps, - 60.0 * Global.ps, 122.0 * Global.ps) * playDir
+		return Vector3(ox, p.y, side * 74.0 * Global.ps)
+	if pid == runUnder:
+		var ux = clamp(cx + 18.0 * Global.ps, - 60.0 * Global.ps, 118.0 * Global.ps) * playDir
+		return Vector3(ux, p.y, side * UNDERLAP_Z * Global.ps)
+	return p
 
 # --- Full-backs who tuck in -----------------------------------------------------------------
 # They hold their flank, but once the ball is near our goal and central or on the far side,
@@ -1653,7 +1787,12 @@ var lostBallFrame = - 100000
 var calmFrames = 0
 
 func _counterPressing():
-	if tdata.counterPress <= 0.0 or _onTheBall() or opponent.pplayer == null:
+	if tactPress < 0 or _onTheBall() or opponent.pplayer == null:
+		return false
+	if tactPress > 0:
+		# High press: hunt the ball anywhere outside our own third, all the time.
+		return Global.ballpos.x * playDir > - 46.0 * Global.ps
+	if tdata.counterPress <= 0.0:
 		return false
 	return Engine.get_physics_frames() - lostBallFrame < COUNTER_PRESS_FRAMES
 
@@ -1667,7 +1806,7 @@ func _counterPresser(p):
 		var mate = players[i]
 		if mate != p and i != tdata.anchorId and not _backLineHolds(mate) and mate.translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
-	return nearer < tdata.counterPressers
+	return nearer < max(tdata.counterPressers, 1) + (HIGH_PRESS_EXTRA if tactPress > 0 else 0)
 
 func _pepLine(line, ids):
 	# Vertical compactness: never more than PEP_MAX_GAP behind the midfield line.
@@ -2731,6 +2870,7 @@ func isPenalty( var pos):
 		return false
 	
 func _foul( var position, var offender):
+	Global.ms.foul(offender)
 	if not Global.gameOn:
 		return
 	
@@ -2929,6 +3069,60 @@ func _penalty():
 	if pplayer != null:
 		pplayer.AI.target = Vector3(Game.penend * - 91 * Global.ps, 0, 0)
 
+# --- Corner routines -------------------------------------------------------------------------
+# 0 mixed (the usual: best header in the box), 1 near post, 2 far post, 3 penalty spot,
+# 4 short (a team-mate comes short to the flag for a pass). The chosen man runs to the spot and the
+# delivery is aimed there (Player.chipPass reads cornerSpot).
+const CORNER_ROUTINES = ["Mixed", "Near post", "Far post", "Penalty spot", "Short corner"]
+var cornerRoutine = 0
+var cornerSpot = null
+var cornerPos = Vector3.ZERO
+
+func _applyCornerRoutine():
+	cornerSpot = null
+	if cornerRoutine == 0:
+		return
+	var ps = Global.ps
+	var gx = goal.x
+	var inward = - sign(gx)
+	var cz = sign(cornerPos.z)
+	var spot = Vector3.ZERO
+	match cornerRoutine:
+		1:
+			spot = Vector3(gx + inward * 8.0 * ps, 0.0, cz * 9.0 * ps)
+		2:
+			spot = Vector3(gx + inward * 10.0 * ps, 0.0, - cz * 11.0 * ps)
+		3:
+			spot = Vector3(gx + inward * 30.0 * ps, 0.0, - cz * 2.0 * ps)
+		4:
+			spot = Vector3(gx + inward * 24.0 * ps, 0.0, cornerPos.z * 0.72)
+	var best = null
+	for i in range(1, Global.squad):
+		var p = players[i]
+		if p == Game.kickTaker or p.carded > 1:
+			continue
+		if cornerRoutine == 4:
+			# the nearest man comes short
+			if best == null or p.translation.distance_squared_to(spot) < best.translation.distance_squared_to(spot):
+				best = p
+		elif best == null or p.pAerial > best.pAerial:
+			best = p
+	if best == null:
+		return
+	best.AI.setTarget(spot)
+	best.AI.atarget = spot
+	if cornerRoutine != 4:
+		cornerSpot = spot
+
+func _cycleCornerRoutine():
+	cornerRoutine = (cornerRoutine + 1) % CORNER_ROUTINES.size()
+	Global.set_meta("cornerRoutinePref", cornerRoutine)
+	# put the old runner back to his usual mark, then send the new one
+	for i in range(1, Global.squad):
+		if players[i] != Game.kickTaker:
+			players[i].AI._corner(1 if cornerPos.x > 0 else 0, 1 if cornerPos.z > 0 else 0)
+	_applyCornerRoutine()
+
 func _corner( var side, var e):
 	var posi = Vector3(138.0, 0.0, 88.0) * Global.ps
 	ball._ballFree()
@@ -2958,6 +3152,13 @@ func _corner( var side, var e):
 	_pickMbappeWatch()
 	state = teamState.LINEUP
 	pplayer = Game.kickTaker
+	cornerPos = posi
+	if AIteam:
+		var r = randi() % 100
+		cornerRoutine = 0 if r < 35 else (1 if r < 55 else (2 if r < 75 else (3 if r < 90 else 4)))
+	else:
+		cornerRoutine = int(Global.get_meta("cornerRoutinePref")) if Global.has_meta("cornerRoutinePref") else 0
+	_applyCornerRoutine()
 	
 func _defendCorner():
 	Global.teamsReady[teamID - 1] = false

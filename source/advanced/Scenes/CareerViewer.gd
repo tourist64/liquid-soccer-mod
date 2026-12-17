@@ -5,14 +5,14 @@ extends Control
 
 const Career = preload("res://Scenes/Career.gd")
 
-const BG = Color(0.03, 0.09, 0.10)
-const PANEL = Color(0.06, 0.18, 0.19, 0.95)
+const BG = Color(0.035, 0.05, 0.11)
+const PANEL = Color(0.08, 0.11, 0.21, 0.95)
 const BAR_BACK = Color(1, 1, 1, 0.10)
 const BAR = Color(0.20, 0.80, 0.55)
 const RED = Color(0.95, 0.45, 0.40)
-const GOLD = Color(0.96, 0.80, 0.44)
+const GOLD = Color(0.31, 0.96, 0.66)
 const WHITE = Color(0.95, 0.97, 0.97)
-const DIM = Color(0.62, 0.76, 0.76)
+const DIM = Color(0.7, 0.75, 0.86)
 
 var career = null
 var page = null
@@ -32,11 +32,11 @@ var trans
 func _ready():
 	Global.tType = 7
 	Global.isPenalties = false
-	fTitle = _font("res://Res/Republiko-Outline3.otf", 34)
-	fHuge = _font("res://Res/OLDBLEND.ttf", 64)
-	fBig = _font("res://Res/OLDBLEND.ttf", 24)
-	fMed = _font("res://Res/OLDBLEND.ttf", 18)
-	fSmall = _font("res://Res/OLDBLEND.ttf", 13)
+	fTitle = _font("res://Res/FCHeavy.ttf", 34)
+	fHuge = _font("res://Res/FCBold.ttf", 64)
+	fBig = _font("res://Res/FCBold.ttf", 24)
+	fMed = _font("res://Res/FCBold.ttf", 18)
+	fSmall = _font("res://Res/FCBold.ttf", 13)
 	_rect(self, Vector2.ZERO, Vector2(1031, 580), BG)
 	if Global.tournament != null and Global.tournament.has_method("buildTeam"):
 		career = Global.tournament

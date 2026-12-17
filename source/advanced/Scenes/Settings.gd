@@ -397,6 +397,7 @@ func _extraLabel(like, text, x, y, w, h, align):
 	l.margin_top = y
 	l.margin_right = x + w
 	l.margin_bottom = y + h
+	l.add_font_override("font", load("res://Scenes/Menu.gd").fcFont(19, false))
 	extraPanel.add_child(l)
 	return l
 
