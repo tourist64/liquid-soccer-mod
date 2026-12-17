@@ -1419,9 +1419,12 @@ var tactMentality = 0
 var tactLine = 0
 # Pressing (pause menu): -1 low block, 0 balanced, 1 high press.
 var tactPress = 0
-const HIGH_PRESS_EXTRA = 1
+const HIGH_PRESS_EXTRA = 2
 const TACT_MENTALITY_SHIFT = 15.0
-const TACT_LINE_SHIFT = 8.0
+const TACT_LINE_SHIFT = 16.0
+const TACT_LOW_BLOCK_DROP = 20.0
+const TACT_LOW_BLOCK_NARROW = 0.8
+const TACT_HIGH_PRESS_PUSH = 14.0
 # AI sides pick their mentality from the score and the clock, like a manager would.
 func _aiMentality(diff, left):
 	var m = 0
@@ -1435,9 +1438,14 @@ func _tactShift(p, pid):
 	if pid == 0 or (tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:
 		return p
 	var dx = tactMentality * TACT_MENTALITY_SHIFT
-	# low block drops the whole shape off when out of possession; a high press squeezes up
+	# Out of possession a low block drops deep and squeezes narrow around the box; a high press
+	# pushes the whole shape up to win it back in their half.
 	if not posession:
-		dx += tactPress * 6.0
+		if tactPress < 0:
+			dx -= TACT_LOW_BLOCK_DROP
+			p.z *= TACT_LOW_BLOCK_NARROW
+		elif tactPress > 0:
+			dx += TACT_HIGH_PRESS_PUSH
 	if _lineIds().has(pid):
 		dx += tactLine * TACT_LINE_SHIFT
 	p.x = clamp(p.x + playDir * dx * Global.ps, - 130.0 * Global.ps, 130.0 * Global.ps)

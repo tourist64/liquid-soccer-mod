@@ -386,6 +386,14 @@ func _updateMapBall(pos):
 
 func _updateTime(mins, secs):
 	$GameTime.text = "%02d:%02d" % [mins, secs]
+# Match clock 0-45 / 45-90 (Game._showClock), with the added-time board (+N) beside it.
+func _updateClock(mins, secs, added):
+	$GameTime.text = "%02d:%02d" % [mins, secs]
+	var a = get_node_or_null("FCAdded")
+	if a != null:
+		a.visible = added > 0
+		if added > 0:
+			a.get_node("L").text = "+" + str(added)
 func _checkGoal( var ball, var scorer):
 	var bp = ball.translation
 	var sp = scorer.translation
@@ -1097,6 +1105,22 @@ func _fcScoreboard():
 	_sbPlace($Score1, Vector2(x + 138, y), Vector2(28, h), FC_DARK, Label.ALIGN_CENTER)
 	_sbPlace($Score2, Vector2(x + 170, y), Vector2(28, h), FC_DARK, Label.ALIGN_CENTER)
 	_sbPlace($Team2, Vector2(x + 204, y), Vector2(58, h), FC_TXT, Label.ALIGN_CENTER)
+	var ad = ColorRect.new()
+	ad.name = "FCAdded"
+	ad.color = FC_ACC
+	ad.rect_position = Vector2(x + 266, y)
+	ad.rect_size = Vector2(38, h)
+	ad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ad.visible = false
+	var al = Label.new()
+	al.name = "L"
+	al.add_font_override("font", f)
+	al.add_color_override("font_color", FC_DARK)
+	al.align = Label.ALIGN_CENTER
+	al.valign = Label.VALIGN_CENTER
+	al.rect_size = Vector2(38, h)
+	ad.add_child(al)
+	add_child(ad)
 	$Team1Col.rect_position = Vector2(x + 78, y + h - 5)
 	$Team1Col.rect_size = Vector2(50, 3)
 	$Team1Col.expand = true
