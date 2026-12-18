@@ -248,6 +248,7 @@ func _inputAction(action):
 	return Input.is_action_pressed(action)
 
 func chipPass2( var dir):
+	dir = _capLob(dir)
 	var h = 0.1 + smoothstep(0, 100, dir.length())
 			
 	ball._passBall((dir + Vector3(0, h * 34.0, 0)) * 0.8, self)
@@ -283,6 +284,19 @@ const LOB_REACH = 1.1
 # Air drag on a free ball: its own linear_damp 0.2 plus the default area damp 0.1.
 const LOB_AIR_DRAG = 0.3
 
+# The longest lob anyone can hit: two thirds of the pitch. A punt from your own end to a striker
+# left up top comes down around the halfway-to-box area instead of carrying into the net.
+const LOB_MAX_SHARE = 0.667
+func _lobMaxDist():
+	return abs(myTeam.goal.x) * 2.0 * LOB_MAX_SHARE
+func _capLob(flat):
+	var m = _lobMaxDist()
+	var f = Vector3(flat.x, 0.0, flat.z)
+	if f.length() > m:
+		var c = f.normalized() * m
+		return Vector3(c.x, flat.y, c.z)
+	return flat
+
 func _lobLaunch(flat):
 	var d = flat.length()
 	var hang = min(LOB_HANG_BASE + d / LOB_HANG_PER, LOB_HANG_MAX)
@@ -295,6 +309,8 @@ func _lobLaunch(flat):
 # The lob itself, aimed with myTeam.passDir / myTeam.passto. Open-play chips and lobbed free kicks
 # both go through here, so a set piece lob flies the same arc as one in play.
 func _lobLongPass():
+	# This lob comes down LOB_REACH times the aimed distance, so aim a little shorter at the cap.
+	myTeam.passDir = _capLob(myTeam.passDir * LOB_REACH) / LOB_REACH
 	var h = 0.4 + smoothstep(0, 100, myTeam.passDir.length())
 	
 	if Global.elevenMode:
@@ -1723,7 +1739,7 @@ func _loftFlightTime(distance):
 func _loftAt(target, mate = null):
 	var skill = clamp(pCurl * 0.6 + pShoot * 0.4, 0.0, 1.0)
 	var miss = lerp(8.0, 1.2, skill)
-	var offset = target - translation
+	var offset = _capLob(target - translation)
 	offset.y = 0.0
 	offset += Vector3(rand_range( - miss, miss), 0.0, rand_range( - miss, miss))
 	offset = myTeam._safePassSpot(translation + offset, mate) - translation
@@ -1748,6 +1764,7 @@ func _lobLanding(mate):
 	hang = _loftFlightTime((spot - translation).length())
 	spot = mate.translation + mate.velocity * hang * LOB_LEAD_TIME
 	spot = myTeam._safePassSpot(spot, mate)
+	spot = translation + _capLob(spot - translation)
 	var flat = spot - translation
 	flat.y = 0.0
 	var distance = max(flat.length(), 1.0)
