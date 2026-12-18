@@ -1482,7 +1482,83 @@ func _tactShift(p, pid):
 	p.x = clamp(p.x + playDir * dx * Global.ps, - 130.0 * Global.ps, 130.0 * Global.ps)
 	return p
 
+# --- Arsenal corners ----------------------------------------------------------------------------
+# Like Arsenal under Arteta: one man stands on the keeper and the rest stand in a tight line just
+# outside the far post. As the ball is struck the line breaks and swarms the six-yard box, the
+# middle and the penalty spot, so the markers have to chase moving men.
+var arsenalForce = false
+var arsenalStack = {}
+var arsenalSwarm = {}
+var arsenalSwarmUntil = 0
+const ARSENAL_SWARM_MS = 2600
+const ARSENAL_STAY_BACK = 1
+const ARSENAL_KICK_MOVE = 4.0
+# [distance from the goal line, distance toward the taker's side]
+const ARSENAL_KEEPER_SPOT = [2.5, 1.5]
+const ARSENAL_LINE = [[5.0, - 15.0], [8.0, - 16.0], [11.0, - 17.0], [14.0, - 18.0], [17.0, - 19.0], [20.0, - 20.0], [23.0, - 21.0], [26.0, - 22.0]]
+const ARSENAL_RUNS = [[4.0, 6.0], [7.0, 0.0], [4.0, - 7.0], [13.0, 3.0], [16.0, - 5.0], [10.0, 10.0], [22.0, 0.0], [20.0, - 10.0]]
+
+func _isArsenal():
+	return arsenalForce or "arsenal" in str(tdata.get("teamname")).to_lower()
+
+func _arsenalSpot(a, kickSide):
+	return Vector3(goal.x - sign(goal.x) * a[0] * Global.ps, 0.0, kickSide * a[1] * Global.ps)
+
+func _byDepth(a, b):
+	return tdata.def[a - 1].y < tdata.def[b - 1].y
+
+func _arsenalSetup():
+	arsenalStack.clear()
+	arsenalSwarm.clear()
+	arsenalSwarmUntil = 0
+	if not _isArsenal():
+		return
+	var kickSide = sign(Game.resetPos.z)
+	if kickSide == 0:
+		kickSide = 1.0
+	var ids = []
+	for i in range(1, Global.squad):
+		var p = players[i]
+		if p == Game.kickTaker or p.carded >= 2 or _isLastMan(i) or _isOutlet(i) or _isMbappeWatch(i):
+			continue
+		ids.append(i)
+	ids.sort_custom(self, "_byDepth")
+	var n = ids.size() - ARSENAL_STAY_BACK
+	for k in range(0, n):
+		var id = ids[k]
+		var spot
+		if k == 0:
+			spot = _arsenalSpot(ARSENAL_KEEPER_SPOT, kickSide)
+		else:
+			spot = _arsenalSpot(ARSENAL_LINE[(k - 1) % ARSENAL_LINE.size()], kickSide)
+		arsenalStack[id] = spot
+		arsenalSwarm[id] = _arsenalSpot(ARSENAL_RUNS[k % ARSENAL_RUNS.size()], kickSide)
+		players[id].AI.target = spot
+		players[id].AI.atarget = spot
+
+func _arsenalPos(pid):
+	var now = OS.get_ticks_msec()
+	if arsenalSwarmUntil > 0:
+		if now < arsenalSwarmUntil:
+			return arsenalSwarm[pid]
+		arsenalStack.clear()
+		arsenalSwarm.clear()
+		arsenalSwarmUntil = 0
+		return null
+	if not Global.gameOn:
+		return arsenalStack[pid]
+	var bp = Vector2(Global.ballpos.x, Global.ballpos.z)
+	var rp = Vector2(Game.resetPos.x, Game.resetPos.z)
+	if (bp - rp).length() > ARSENAL_KICK_MOVE * Global.ps or ball._isCrossing():
+		arsenalSwarmUntil = now + ARSENAL_SWARM_MS
+		return arsenalSwarm[pid]
+	return arsenalStack[pid]
+
 func _getPlayPos(pid):
+	if arsenalStack.has(pid):
+		var ap = _arsenalPos(pid)
+		if ap != null:
+			return ap
 	# Our corner against Mbappe: one man stays goal side of him on halfway.
 	if _isMbappeWatch(pid):
 		return _mbappeWatchSpot()
@@ -3155,6 +3231,7 @@ func _corner( var side, var e):
 	
 	Game.kickTaker.AI.setTarget(posi + posi * 0.04)
 	_pickMbappeWatch()
+	_arsenalSetup()
 	state = teamState.LINEUP
 	pplayer = Game.kickTaker
 

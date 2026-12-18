@@ -484,7 +484,12 @@ func _replay():
 
 func resetSave():
 	canSave = true
-func _reflectSaved( var N, var ddir, var iUp: bool, var handling = 0.6):
+# Share of parried shots the keeper pushes round the post or over the bar for a corner, instead
+# of back into play (good keepers do it a little more often).
+const PARRY_CORNER_CHANCE = 0.5
+const PARRY_POST_CLEAR = 7.0
+
+func _reflectSaved( var N, var ddir, var iUp: bool, var handling = 0.6, var postL = null, var postR = null):
 	if state == bstate.CAUGHT:
 		canSave = true
 		return
@@ -513,6 +518,19 @@ func _reflectSaved( var N, var ddir, var iUp: bool, var handling = 0.6):
 		if (iUp) and translation.y > 7.5 and not (Global.isPenalties):
 			bv.y = rand_range(1.1, 1.6)
 			bv.x = - face
+		elif isShot and postL != null and not Global.isPenalties and randf() < PARRY_CORNER_CHANCE + 0.15 * (clamp(handling, 0.0, 1.0) - 0.5):
+			# Pushed round the post: away from goal sideways and back over the goal line, wide of the post.
+			var gHalf = abs(postL.z - postR.z) * 0.5
+			var lineDist = abs(abs(postL.x) - abs(translation.x))
+			var zs = sign(translation.z) if abs(translation.z) > 1.0 else (sign(ddir) if ddir != 0 else (1.0 if randf() < 0.5 else -1.0))
+			# Mostly on toward the goal line (the shot's own pace), pushed just wide enough of the post.
+			var a = rand_range(0.8, 1.1)
+			var b = rand_range(0.6, 1.0)
+			var need = gHalf + PARRY_POST_CLEAR - abs(translation.z)
+			if need > 0.0 and b * lineDist / a < need:
+				b = need * a / max(lineDist, 0.5)
+			if b <= 2.2:
+				bv = Vector3(- face * a, rand_range(0.2, 0.6), zs * b)
 			
 		linear_velocity = Vector3.ZERO
 		apply_central_impulse(bv * rand_range(25.0, 30.0))

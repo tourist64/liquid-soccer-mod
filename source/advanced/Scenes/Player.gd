@@ -54,7 +54,7 @@ var shotcharge = 0
 var stamina = 1.0
 var pStamina = 0.7   # FC stamina rating: fitter players drain slower and recover faster
 var pTackle = 0.6    # FC tackling rating: better tacklers win the ball more and foul less
-const STAM_BURST_COST = 0.05
+const STAM_BURST_COST = 0.06
 const STAM_MIN_BURST = 0.12
 const STAM_SLOW = 0.010         # extra drag per frame at zero stamina
 # Contain: hold the through ball key without the ball to jockey the man on it.
@@ -895,6 +895,8 @@ func checkInput():
 		if face.length() > 0.1:
 			view = face.normalized()
 		containing = true
+		if not isAI and myTeam.Game != null and myTeam.Game.hud != null and myTeam.Game.hud.has_method("_containOn"):
+			myTeam.Game.hud._containOn()
 		if containFlashAt < OS.get_ticks_msec() - 1500:
 			_flashMove("CONTAIN")
 		containFlashAt = OS.get_ticks_msec()
@@ -905,7 +907,7 @@ func checkInput():
 		
 	elif (Input.is_action_just_pressed(cburst)):
 		if pSpeed <= pOSpeed and stamina > STAM_MIN_BURST:
-			stamina = max(stamina - STAM_BURST_COST, 0.0)
+			stamina = max(stamina - STAM_BURST_COST * _stamDrainMul(), 0.0)
 			_burst()
 			inertia = 0.999
 			myfx.emitting = Global.doParticles
@@ -1102,18 +1104,18 @@ func _dragBack():
 	view = d
 	velocity = d * min(velocity.length() * 0.8 + 6.0, 22.0)
 
-# How fast this player tires, from his FC stamina rating: a 93 (Bellingham, Valverde) uses about a
-# fifth of the energy of an average player and almost never runs out; a 60 tires one and a half
-# times as fast, a 45 two and a half times.
+# How fast this player tires, from his FC stamina rating: a 93 (Bellingham, Valverde) uses about
+# two thirds of the energy of an average player, so he lasts longer but still runs out if he keeps
+# sprinting; a 45 tires about one and a half times as fast as average.
 func _stamDrainMul():
 	var t = pow(clamp((pStamina - 0.45) / 0.5, 0.0, 1.0), 0.8)
-	return lerp(2.4, 0.15, t)
+	return lerp(1.6, 0.65, t)
 
 # Only sprinting (a burst, pSpeed above his normal top speed) uses stamina. Running and jogging
 # win it back slowly, walking or standing quickly; fitter players recover faster.
-const STAM_SPRINT_DRAIN = 0.08   # per second while bursting, for an average player
-const STAM_RUN_GAIN = 0.03       # per second while running or jogging (about 30 s to refill)
-const STAM_WALK_GAIN = 0.08      # per second when walking or standing (about 12 s)
+const STAM_SPRINT_DRAIN = 0.20   # per second while bursting, for an average player
+const STAM_RUN_GAIN = 0.10       # per second while running or jogging (about 10 s to refill)
+const STAM_WALK_GAIN = 0.25      # per second when walking or standing (about 4 s)
 func _staminaTick(delta):
 	var sp2 = velocity.length()
 	var sprinting = (tSpeed.is_active() or pSpeed > pOSpeed + 0.5) and sp2 > 5.0
@@ -1121,7 +1123,7 @@ func _staminaTick(delta):
 		stamina -= STAM_SPRINT_DRAIN * _stamDrainMul() * delta
 	else:
 		var gain = STAM_WALK_GAIN if sp2 < 9.0 else STAM_RUN_GAIN
-		stamina += gain * lerp(0.6, 1.6, clamp((pStamina - 0.45) / 0.5, 0.0, 1.0)) * delta
+		stamina += gain * lerp(0.8, 1.25, clamp((pStamina - 0.45) / 0.5, 0.0, 1.0)) * delta
 	stamina = clamp(stamina, 0.0, 1.0)
 
 func _burst():

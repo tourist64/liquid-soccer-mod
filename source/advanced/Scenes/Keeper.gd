@@ -551,7 +551,7 @@ func doSave():
 		# Parry: good keepers push it wide or over, poor ones can spill it back into play.
 		canSave = false
 		ball.lastPlayer = self
-		ball._reflectSaved(global_transform.basis.z, - AI.flip * AI.divedir, AI.isUp, handling)
+		ball._reflectSaved(global_transform.basis.z, - AI.flip * AI.divedir, AI.isUp, handling, myTeam.goalL, myTeam.goalR)
 		if Global.gameOn:
 			myTeam._defendRebound()
 			myTeam.opponent._attackRebound()
