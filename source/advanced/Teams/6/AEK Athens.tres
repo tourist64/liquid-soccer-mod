@@ -50,12 +50,12 @@ player1 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 1,
 "name": "D Vida",
-"stamina": 63,
+"stamina": 72,
 "tackle": 72,
 "shoot": 41,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 60,
-"speed": 59
+"speed": 63
 }
 player2 = {
 "strength": 93,
@@ -66,12 +66,12 @@ player2 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 5,
 "name": "H Moukoudi",
-"stamina": 78,
+"stamina": 76,
 "tackle": 77,
 "shoot": 35,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
 "smart": 68,
-"speed": 50
+"speed": 49
 }
 player3 = {
 "strength": 72,
@@ -98,7 +98,7 @@ player4 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 5,
 "name": "L Majer",
-"stamina": 80,
+"stamina": 84,
 "tackle": 62,
 "shoot": 71,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
@@ -114,12 +114,12 @@ player5 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 3,
 "name": "L Jovic",
-"stamina": 65,
+"stamina": 57,
 "tackle": 25,
 "shoot": 78,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 75,
-"speed": 73
+"speed": 75
 }
 player6 = {
 "strength": 68,
@@ -136,7 +136,7 @@ player6 = {
 "shoot": 77,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
 "smart": 70,
-"speed": 85
+"speed": 83
 }
 player7 = {
 "strength": 45,
@@ -163,12 +163,12 @@ player8 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 1,
 "name": "R Marin",
-"stamina": 81,
+"stamina": 66,
 "tackle": 68,
 "shoot": 74,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 72,
-"speed": 65
+"speed": 64
 }
 player9 = {
 "strength": 69,
@@ -179,12 +179,12 @@ player9 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 0,
 "name": "O Zubkov",
-"stamina": 80,
+"stamina": 70,
 "tackle": 26,
 "shoot": 75,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 74,
-"speed": 83
+"speed": 84
 }
 player10 = {
 "strength": 74,
@@ -197,12 +197,12 @@ player10 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 4,
 "name": "B Varga",
-"stamina": 70,
+"stamina": 69,
 "tackle": 25,
 "shoot": 75,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 78,
-"speed": 71
+"speed": 70
 }
 player11 = {
 "strength": 70,
@@ -213,7 +213,7 @@ player11 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 0,
 "name": "L Rota",
-"stamina": 86,
+"stamina": 84,
 "tackle": 72,
 "shoot": 47,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),

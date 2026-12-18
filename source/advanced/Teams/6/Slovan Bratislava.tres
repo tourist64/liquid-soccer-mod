@@ -131,11 +131,12 @@ player7 = {
 "facehair": 1,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 6,
+"stamina": 57,
 "name": "R Ibrahim",
 "shoot": 61,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
 "smart": 68,
-"speed": 69
+"speed": 61
 }
 player8 = {
 "strength": 72,
@@ -173,6 +174,7 @@ player10 = {
 "facehair": 0,
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 0,
+"stamina": 77,
 "name": "S Kozlovsky",
 "shoot": 44,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),

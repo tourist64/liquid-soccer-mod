@@ -53,7 +53,7 @@ player1 = {
 "shoot": 26,
 "skin": Color( 0.780, 0.570, 0.450, 1 ),
 "smart": 69,
-"speed": 72
+"speed": 74
 }
 player2 = {
 "strength": 82,
@@ -71,7 +71,7 @@ player2 = {
 "shoot": 40,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 69,
-"speed": 39
+"speed": 49
 }
 player3 = {
 "strength": 81,
@@ -87,7 +87,7 @@ player3 = {
 "shoot": 80,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 85,
-"speed": 36
+"speed": 45
 }
 player4 = {
 "strength": 61,
@@ -99,12 +99,12 @@ player4 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 6,
 "name": "C Forbs",
-"stamina": 74,
+"stamina": 65,
 "tackle": 28,
 "shoot": 71,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
 "smart": 70,
-"speed": 92
+"speed": 90
 }
 player5 = {
 "strength": 75,
@@ -115,7 +115,7 @@ player5 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 5,
 "name": "N Tresoldi",
-"stamina": 81,
+"stamina": 80,
 "tackle": 16,
 "shoot": 72,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
@@ -147,12 +147,12 @@ player7 = {
 "hair": Color( 0.700, 0.560, 0.330, 1 ),
 "hairtype": 3,
 "name": "H Vetlesen",
-"stamina": 88,
+"stamina": 89,
 "tackle": 66,
 "shoot": 66,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 69,
-"speed": 82
+"speed": 81
 }
 player8 = {
 "strength": 67,
@@ -168,7 +168,7 @@ player8 = {
 "shoot": 58,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 73,
-"speed": 65
+"speed": 66
 }
 player9 = {
 "strength": 69,
@@ -184,7 +184,7 @@ player9 = {
 "shoot": 71,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 74,
-"speed": 79
+"speed": 80
 }
 player10 = {
 "strength": 77,
@@ -211,7 +211,7 @@ player11 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 6,
 "name": "J Seys",
-"stamina": 72,
+"stamina": 73,
 "tackle": 72,
 "shoot": 54,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),

@@ -233,6 +233,77 @@ func _setHeight(p, h):
 	var wide = 1.0 + (h - 1.0) * 0.4
 	mesh.scale = mesh.get_meta("baseScale") * Vector3(wide, h, wide)
 
+# FC stamina ratings by player name, from the FC data in the curated squads (Teams/5 and 6).
+# Squads without their own stamina numbers (the other leagues, national teams, 9v9) use these,
+# so Bellingham is a 93 engine whichever team or mode he turns up in.
+const FC_STAMINA = {
+	"A Andrade": 85, "A Baena": 78, "A Bardakci": 82, "A Bastoni": 81, "A Brown": 79, "A Bulatovic": 58,
+	"A Buongiorno": 78, "A Costa": 59, "A Davies": 79, "A Diao": 74, "A Ezzalzouli": 70, "A Garnacho": 77,
+	"A Gordon": 87, "A Grimaldo": 91, "A Guler": 70, "A Hadj Moussa": 69, "A Haidara": 76, "A Hakimi": 95,
+	"A Helmersen": 68, "A Isak": 82, "A Karazor": 81, "A Koita": 76, "A Lookman": 73, "A Mac Allister": 87,
+	"A Moleiro": 76, "A Nusa": 73, "A Obispo": 69, "A Onana": 76, "A Ouedraogo": 57, "A Pavlovic": 77,
+	"A Perez": 66, "A Schopf": 84, "A Semenyo": 84, "A Sima": 72, "A Stiller": 80, "A Tchouameni": 83,
+	"A Ueda": 72, "A Varela": 84, "Alexsandro": 72, "Antony": 75, "B Andre": 90, "B Barcola": 74,
+	"B Cristante": 89, "B El Khannouss": 71, "B Fernandes": 95, "B Gilmour": 66, "B Gruda": 66,
+	"B Guimaraes": 90, "B Kamara": 81, "B Mbeumo": 85, "B Mechele": 80, "B Saka": 86, "B Sesko": 84,
+	"B Varga": 69, "B Yilmaz": 93, "Bruno Fernandes": 95, "C Baleba": 81, "C Baumgartner": 75, "C Forbs": 65,
+	"C Fuhrich": 75, "C Hernandez": 66, "C Lang": 63, "C Lukeba": 65, "C Nkunku": 65, "C Nwachukwu": 35,
+	"C Palmer": 83, "C Romero": 69, "C Verdonk": 67, "Casemiro": 78, "D Bakwa": 74, "D Ceballos": 76,
+	"D Dalot": 81, "D Doue": 80, "D Frattesi": 80, "D Hancko": 74, "D Jurasek": 75, "D Kryskiv": 69,
+	"D Llorente": 65, "D Malen": 69, "D Man": 73, "D Moses": 67, "D Neres": 69, "D Raum": 89, "D Rice": 92,
+	"D Sanchez": 84, "D Svensson": 89, "D Szoboszlai": 89, "D Undav": 70, "D Upamecano": 73, "D Vida": 72,
+	"D Zima": 71, "E Anderson": 86, "E Botheim": 73, "E Buendia": 60, "E Camavinga": 84, "E Demirovic": 80,
+	"E Fernandez": 85, "E Haaland": 76, "E Mbappe": 67, "E Ndicka": 83, "E Nwaneri": 66, "E Quaresma": 69,
+	"Eguinaldo": 62, "Estevao": 67, "F Anguissa": 89, "F Bjorkan": 91, "F Dimarco": 84, "F Flecker": 85,
+	"F Ioannidis": 75, "F Kostic": 78, "F Moura": 81, "F Nmecha": 78, "F Potts": 78, "F Ruiz": 84,
+	"F Silva": 83, "F Sotoca": 82, "F Thauvin": 74, "F Torres": 72, "F Valverde": 93, "F Wirtz": 87,
+	"F de Jong": 87, "Fermin": 71, "G Bello": 83, "G Borges": 54, "G Catamo": 79, "G Di Lorenzo": 90,
+	"G Inacio": 82, "G Jesus": 66, "G Lo Celso": 67, "G Mancini": 84, "G Martin": 61, "G Mikautadze": 76,
+	"G Moreno": 76, "G Read": 78, "G Sara": 81, "G Simeone": 84, "G Til": 78, "G Veiga": 71, "Gabriel": 71,
+	"Gavi": 86, "H Aleesami": 75, "H Bellerin": 71, "H Calhanoglu": 81, "H Ekitike": 86, "H Evjen": 90,
+	"H Haraldsson": 85, "H Heggheim": 77, "H Kane": 76, "H Maguire": 66, "H Moukoudi": 76, "H Vanaken": 91,
+	"H Vetlesen": 89, "I Azarovi": 71, "I Fresneda": 80, "I Gundogan": 67, "I Konate": 75, "I Maatsen": 74,
+	"I Ogbu": 71, "I Perisic": 76, "I Schranz": 78, "I Yuksek": 85, "Isco": 67, "J Alvarez": 85,
+	"J Bakayoko": 70, "J Bednarek": 65, "J Bell": 88, "J Bellingham": 94, "J Bos": 84, "J Chabot": 72,
+	"J Doku": 63, "J Foyth": 68, "J Frimpong": 85, "J Gradit": 77, "J Gvardiol": 81, "J Hauge": 79,
+	"J Jacquet": 64, "J Kimmich": 92, "J Kiwior": 68, "J Kounde": 87, "J Leweling": 73, "J McGinn": 92,
+	"J Moder": 79, "J Musiala": 73, "J Neves": 92, "J Ordonez": 72, "J Pedro": 75, "J Ramon": 62,
+	"J Rodriguez": 56, "J Ryerson": 83, "J Schouten": 71, "J Seys": 73, "J Simoes": 75, "J Spileers": 73,
+	"J St Juste": 68, "J Stones": 53, "J Tah": 76, "J Timber": 79, "J Todibo": 54, "J Veerman": 75,
+	"J Virgili": 66, "Joao Mario": 68, "Jobe Bellingham": 84, "K Akturkoglu": 86, "K Askildsen": 75,
+	"K De Bruyne": 66, "K Elias": 64, "K Haugen": 84, "K Havertz": 85, "K Kairinen": 80, "K Kvaratskhelia": 83,
+	"K Laimer": 79, "K Mainoo": 74, "K Mbappe": 83, "Koke": 83, "L Colwill": 77, "L Costa": 75,
+	"L Da Cunha": 75, "L Delap": 70, "L Diaz": 87, "L Geertruida": 76, "L Goretzka": 69, "L Jaquez": 59,
+	"L Jovic": 57, "L Majer": 84, "L Martinez": 86, "L Modric": 75, "L Pellegrini": 77, "L Provod": 85,
+	"L Rota": 84, "L Sane": 74, "L Shaw": 51, "L Suarez": 79, "L Torreira": 92, "L Traore": 61, "L Valente": 78,
+	"L Yamal": 73, "L Yoro": 69, "M Akanji": 71, "M Araujo": 78, "M Asensio": 64, "M Baturina": 76,
+	"M Beier": 82, "M Bogarde": 75, "M Caicedo": 90, "M Cash": 86, "M Chytil": 74, "M Cuisance": 86,
+	"M Cunha": 82, "M Gomes": 66, "M Greenwood": 78, "M Guehi": 73, "M Guendouzi": 90, "M Kean": 82,
+	"M Kempf": 80, "M Kerkez": 90, "M Kone": 28, "M Lemina": 83, "M Llorente": 92, "M Mittelstadt": 84,
+	"M Odegaard": 88, "M Olise": 85, "M Perrone": 77, "M Roca": 75, "M Rogers": 83, "M Sabitzer": 78,
+	"M Sadilek": 86, "M Skriniar": 68, "M Soule": 86, "M Suleiman": 75, "M Thuram": 83, "M Usor": 76,
+	"M Zubimendi": 85, "Marquinhos": 79, "N Ake": 64, "N Barella": 89, "N Bentaleb": 64, "N D'Agostino": 85,
+	"N Jackson": 81, "N Kante": 89, "N Kanté": 90, "N Lang": 78, "N Madueke": 75, "N Mendes": 83,
+	"N Molina": 85, "N OReilly": 72, "N Paz": 75, "N Pepe": 69, "N Seiwald": 81, "N Semedo": 78,
+	"N Tresoldi": 80, "Natan": 73, "O Bjortuft": 76, "O Blomberg": 79, "O Brynhildsen": 82, "O Dembele": 76,
+	"O Edouard": 61, "O Giroud": 61, "O Ocheretko": 66, "O Zubkov": 70, "P Barrios": 85, "P Berg": 92,
+	"P Christiansen": 76, "P Cubarsi": 68, "P Dybala": 76, "P Esposito": 65, "P Foden": 83, "P Fornals": 81,
+	"P Gueye": 80, "P Neto": 73, "P Torres": 71, "P Wanner": 73, "P Zielinski": 65, "Pedri": 90, "Pedrinho": 60,
+	"Pedro Henrique": 76, "Pepe": 73, "R Aguilar": 88, "R Baku": 76, "R Cherki": 68, "R Dias": 71,
+	"R Gravenberch": 85, "R Hojlund": 70, "R Ibrahim": 57, "R James": 67, "R Le Normand": 70, "R Leao": 75,
+	"R Ljubicic": 83, "R Lukaku": 74, "R Marin": 66, "R Nelson": 64, "R Pepi": 77, "R Perraud": 81,
+	"R Veiga": 80, "R Vermant": 73, "R Zalazar": 84, "R van Bommel": 65, "Raphinha": 91, "Rodri": 91,
+	"Rodrygo": 81, "S Adeniran": 63, "S Andersen": 76, "S Beukema": 79, "S Bjorshol": 76, "S Castro": 60,
+	"S Chaloupek": 65, "S Comesana": 75, "S Dest": 76, "S Fet": 87, "S Gimenez": 64, "S Gnabry": 66,
+	"S Guirassy": 84, "S Horvath": 83, "S Kalajdzic": 41, "S Kozlovsky": 77, "S Lobotka": 88, "S McTominay": 92,
+	"S Ricci": 84, "S Steijn": 89, "Samu": 74, "T Alexander-Arnold": 89, "T Beelen": 69, "T Buchanan": 73,
+	"T Chalobah": 67, "T Harwood-Bellis": 74, "T Hazard": 76, "T Holes": 77, "T Kroos": 72, "T Puchacz": 85,
+	"T Santos": 72, "T Tomas": 80, "T Watanabe": 74, "U Saltnes": 88, "V Berisha": 80, "V Bondar": 76,
+	"V Froholdt": 80, "V Gyokeres": 93, "V Osimhen": 81, "V Vevatne": 81, "V van Dijk": 75, "Vini Jr": 84,
+	"Vitinha": 87, "W Anton": 79, "W Fofana": 67, "W Gomes": 58, "W Orban": 74, "W Pacho": 78, "W Saliba": 72,
+	"W Singo": 79, "Wesley": 78, "Y Diomande": 55, "Y Tielemans": 87, "Z Debast": 81, "Z Tripic": 86
+}
+
 func setPlayerParams( var p, var i):
 	# Remember which squad entry this player came from (subs reorder the players array).
 	p.set_meta("squadSlot", i)
@@ -278,14 +349,16 @@ func setPlayerParams( var p, var i):
 	p.pSmart = sma + (10 - pp["smart"]) * 2
 	p.dSmart = 0.016 * p.pSmart
 	p.pTSmart = p.pSmart
-	p.pSpeed = 23 + pp["speed"] * 0.6
-	p.pBurst = p.pSpeed + lerp(12, 14, pp["speed"] * 0.1)
+	# Top speed rating 10 (the original game's scale), whatever the squad file says.
+	var spd = min(float(pp["speed"]), 10.0)
+	p.pSpeed = 23 + spd * 0.6
+	p.pBurst = p.pSpeed + lerp(12, 14, spd * 0.1)
 	p.dBurst = p.pBurst
 	p.pDSpeed = p.pSpeed - 2.0
 	p.pOSpeed = p.pSpeed
 	p.pAggression = pp["aggression"] * 0.1
 	p.pAgility = pp["agility"] * 0.8
-	p.pAcc = pp["speed"] * 0.1
+	p.pAcc = spd * 0.1
 	p.pShoot = pp["shoot"] * 0.1
 	p.pCurl = pp["curl"] * 0.1
 	# passing quality from the vision / passing rating (game 'smart'): 0.5 poor, 1.0 elite
@@ -310,7 +383,7 @@ func setPlayerParams( var p, var i):
 	p.set("pPressRes", pp.get("pressRes", 0.0))
 	p.set("pBallWin", pp.get("ballWin", 0.0))
 	# FC stamina and tackling (defending) ratings, 0 to 1.
-	p.set("pStamina", float(pp.get("stamina", 70.0)) * 0.01)
+	p.set("pStamina", float(pp.get("stamina", FC_STAMINA.get(str(pp.get("name", "")), 70.0))) * 0.01)
 	p.set("pTackle", float(pp.get("tackle", 60.0)) * 0.01)
 	if Global.elevenMode and p.get("myTrapArea") != null:
 		p.myTrapArea.scale = Vector3.ONE * lerp(1.0, 1.4, pp.get("ballWin", 0.0))

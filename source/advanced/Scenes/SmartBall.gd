@@ -712,17 +712,26 @@ func _loftVelocity(offset, hang):
 func _crossFlightTime(direction, islow, arcade = false):
 	var dist = Vector3(direction.x, 0.0, direction.z).length()
 	if islow and arcade:
-		return dist / clamp(dist * 0.9, LOW_CROSS_MIN_8, LOW_CROSS_MAX_8)
+		var v0 = _lowCrossPace(dist)
+		var under = max(v0 * v0 - 2.0 * LOW_CROSS_DECEL * dist, 0.0)
+		return (v0 - sqrt(under)) / LOW_CROSS_DECEL
 	if islow:
 		return dist / clamp(dist * 1.2, LOW_CROSS_MIN, LOW_CROSS_MAX)
 	return clamp(0.95 + dist / 95.0, 1.4, 2.9)
 
-const LOW_CROSS_MIN_8 = 62.0
+const LOW_CROSS_MIN_8 = 40.0
 const LOW_CROSS_MAX_8 = 86.0
+# A ground cross slows down about this much per second along the grass, so it is struck just hard
+# enough to get to its target and run on a few yards (a fixed minimum pace sent short ones rolling
+# right through the box and out the other side).
+const LOW_CROSS_DECEL = 36.0
+const LOW_CROSS_RUN_ON = 10.0
+func _lowCrossPace(dist):
+	return clamp(sqrt(2.0 * LOW_CROSS_DECEL * (dist + LOW_CROSS_RUN_ON)), LOW_CROSS_MIN_8, LOW_CROSS_MAX_8)
 func _crossVelocity(direction, islow, arcade = false):
 	var flat = Vector3(direction.x, 0.0, direction.z)
 	if islow and arcade:
-		return flat.normalized() * clamp(flat.length() * 0.9, LOW_CROSS_MIN_8, LOW_CROSS_MAX_8) + Vector3(0, 6.0, 0)
+		return flat.normalized() * _lowCrossPace(flat.length()) + Vector3(0, 6.0, 0)
 	# A little quicker than a lob over the same distance.
 	var hang = clamp(0.95 + flat.length() / 95.0, 1.4, 2.9)
 	if islow:
