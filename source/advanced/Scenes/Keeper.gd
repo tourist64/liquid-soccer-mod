@@ -20,6 +20,9 @@ var pDiveAgile = 1.5
 var pAcc
 var pDiveSpeed = 30
 const DIVE_STOP_PAST = 0.6
+const DIVE_ARRIVE_EARLY = 0.75   # plans to be on the ball's line with a quarter of the flight to spare
+const DIVE_RECOVER_SPEED = 0.5   # gone past the ball: how fast he can drag himself back onto it
+const DIVE_AFTER_DAMP = 0.8      # per-frame slowdown once the shot is over
 const DIVE_POST_EXTRA = 1.5
 const ELITE_REACH = 6.5
 var pBurst = 12
@@ -323,18 +326,36 @@ func _process( var delta):
 				var gHalf = max(abs(myTeam.goalL.z - myTeam.goalR.z) * 0.5 + DIVE_POST_EXTRA, AI._shotReachZ())
 				pr.z = clamp(pr.z, AI.dGoal.z - gHalf, AI.dGoal.z + gHalf)
 				var gap = pr.z - translation.z
+				# His arms only reach out on the side he's diving to. With the ball that side he
+				# stops once it's within arm's length; if he's gone past it (ball behind him) only
+				# his body covers it, so he must get back onto its line.
+				var dirZ = sign(AI.divevel.z) if abs(AI.divevel.z) > 1.0 else sign(gap)
+				var ahead = sign(gap) == dirZ
+				var reachNow = AI.diveReach if ahead else 0.0
 				var want = 0.0
-				if abs(gap) > AI.diveReach + DIVE_STOP_PAST:
-					want = gap - sign(gap) * AI.diveReach
+				if abs(gap) > reachNow + DIVE_STOP_PAST:
+					want = gap - sign(gap) * reachNow
 				var tLeft = abs(translation.x - Global.ballpos.x) / max(abs(Global.ballvel.x), 20.0)
-				var need = clamp(want / max(tLeft, 0.05), - pDiveSpeed * AI.diveCap, pDiveSpeed * AI.diveCap)
+				var cap = pDiveSpeed * AI.diveCap
+				if not ahead:
+					cap *= DIVE_RECOVER_SPEED
+				# Just the speed that gets him there a touch before the ball: never faster, so he
+				# doesn't fly past a ball struck near him.
+				var need = clamp(want / max(tLeft * DIVE_ARRIVE_EARLY, 0.05), - cap, cap)
 				if want == 0.0:
 					AI.divevel.z = 0.0
 					velocity.z = 0.0
-				elif sign(need) != sign(AI.divevel.z) or abs(need) > abs(AI.divevel.z):
+				else:
 					AI.divevel.z = need
 					velocity.z = need
 				AI.diveStopOn = false
+			elif AI.diveTrack and not ball._isShooting() and not Global.penOn:
+				# The shot is over (saved, parried or past him): his slide dies away instead of
+				# carrying him on past where the ball was.
+				AI.divevel.x *= pow(DIVE_AFTER_DAMP, delta / 0.01666667)
+				AI.divevel.z *= pow(DIVE_AFTER_DAMP, delta / 0.01666667)
+				velocity.x = AI.divevel.x
+				velocity.z = AI.divevel.z
 			elif AI.diveStopOn:
 				var flat = translation - AI.diveStopPoint
 				flat.y = 0.0
@@ -380,6 +401,7 @@ func _oneOnOneBox():
 func _physics_process(delta):
 	_oneOnOneBox()
 	_eliteFingertips()
+	_sweptSave()
 	if not replay:
 		
 		
@@ -592,6 +614,64 @@ func _eliteFingertips():
 			return
 	if (Global.ballpos - saveBoxNode.global_transform.origin).length() < reach:
 		doSave()
+
+# A hard shot moves about two units a frame and his save box is thinner than that, so a ball
+# struck straight at him could skip clean through it between frames and go in. Each frame, test
+# the ball's whole path since the last frame against the box (padded by the ball's size).
+const SWEEP_BALL_PAD = 0.45
+var sweepLast = null
+var sweepShape = null
+func _sweptSave():
+	var bp = ball.translation
+	var last = sweepLast
+	sweepLast = bp
+	if last == null or not Global.gameOn or Global.penOn or not canSave or not canControl or not ball._isShooting():
+		return
+	var sh = ball.shooter
+	if sh == null or sh.get("myTeam") == myTeam:
+		return
+	if (bp - last).length() < 0.5:
+		return
+	if saveBoxNode == null:
+		saveBoxNode = find_node("AreaTest", true, false)
+		if saveBoxNode == null:
+			return
+	if sweepShape == null:
+		for c in saveBoxNode.get_children():
+			if c is CollisionShape and c.shape is BoxShape:
+				sweepShape = c
+		if sweepShape == null:
+			return
+	var xf = (saveBoxNode.global_transform * sweepShape.transform).affine_inverse()
+	var a = xf.xform(last)
+	var b = xf.xform(bp)
+	var sc = saveBoxNode.global_transform.basis.get_scale()
+	var pad = SWEEP_BALL_PAD / max(min(sc.x, min(sc.y, sc.z)), 0.1)
+	var ext = sweepShape.shape.extents + Vector3(pad, pad, pad)
+	if _segHitsBox(a, b, ext):
+		doSave()
+
+# Does the segment a-b pass through the box centred on the origin with these half-extents?
+func _segHitsBox(a, b, ext):
+	var t0 = 0.0
+	var t1 = 1.0
+	var d = b - a
+	for i in range(3):
+		if abs(d[i]) < 0.00001:
+			if abs(a[i]) > ext[i]:
+				return false
+		else:
+			var u = (- ext[i] - a[i]) / d[i]
+			var v = (ext[i] - a[i]) / d[i]
+			if u > v:
+				var tmp = u
+				u = v
+				v = tmp
+			t0 = max(t0, u)
+			t1 = min(t1, v)
+			if t0 > t1:
+				return false
+	return true
 
 func _on_TestSaveArea_area_entered(_area):
 	

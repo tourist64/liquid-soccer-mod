@@ -734,6 +734,11 @@ func _predictShot(planeX):
 	var dt = 1.0 / 60.0
 	if abs(v.x) < 1.0:
 		return intersectShot(Global.ballvel)
+	# Already past this plane (a close-range shot that beat his reaction): the ball is where it
+	# is, not somewhere down its path. Running the flight on never crosses the plane and used to
+	# hand back a far-off point, so he dived away from a ball struck near him.
+	if (planeX - p.x) * v.x <= 0.0:
+		return Vector3(planeX, p.y, p.z)
 	for _i in range(240):
 		var left = v.normalized().cross(Vector3.UP)
 		if v.x < 0.0:
