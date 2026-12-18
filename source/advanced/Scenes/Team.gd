@@ -2700,6 +2700,7 @@ func _lobToStar(from):
 	var spot = from._lobLanding(me) if from.has_method("_lobLanding") else _safePassSpot(me.translation + me.velocity, me)
 	var pd = spot - ball.translation
 	pd.y = 0
+	pd = me._capLob(pd)
 	var hang = me._loftFlightTime(pd.length())
 	ball._loftBall(ball._lobVelocity(pd, hang), from)
 	# Flies like the big-pitch lobs: it clears defenders and lands where it was aimed.

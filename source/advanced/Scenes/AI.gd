@@ -1580,6 +1580,7 @@ func findPass():
 			if Global.elevenMode:
 				pd = myPlayer.chipTo(bestplayer)
 			else:
+				pd = myPlayer._capLob(pd)
 				myPlayer.chipPass2(pd)
 			bestplayer.AI._receivePass(pos, pd, 1)
 			myTeam.opponent.pressTarget(bestplayer, true)
