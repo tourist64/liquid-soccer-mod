@@ -69,7 +69,7 @@ player2 = {
 "shoot": 47,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
 "smart": 68,
-"speed": 86
+"speed": 85
 }
 player3 = {
 "strength": 52,
@@ -85,7 +85,7 @@ player3 = {
 "shoot": 69,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 70,
-"speed": 78
+"speed": 81
 }
 player4 = {
 "strength": 65,
@@ -115,7 +115,7 @@ player5 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 4,
 "name": "S Kalajdzic",
-"stamina": 40,
+"stamina": 41,
 "tackle": 46,
 "shoot": 72,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
@@ -147,7 +147,7 @@ player7 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 5,
 "name": "R Ljubicic",
-"stamina": 82,
+"stamina": 83,
 "tackle": 65,
 "shoot": 64,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
@@ -184,7 +184,7 @@ player9 = {
 "shoot": 65,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 59,
-"speed": 83
+"speed": 82
 }
 player10 = {
 "strength": 66,

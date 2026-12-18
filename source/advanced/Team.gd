@@ -257,7 +257,7 @@ export var cor = [Vector2(0.451, 0.258), Vector2(0.472, 0.456), Vector2(0.62, 0.
 export (float) var statScale = 10.0
 # FC rating -> game number: [offset, factor, cap]. Pace: the fastest (96) is 11. The others are
 # fitted so the squads keep the spread the game was tuned for.
-const FC_MAP = {"speed": [0.0, 0.11458, 11.0], "shoot": [-1.17, 0.1208, 10.0], "curl": [-7.74, 0.2095, 12.0],
+const FC_MAP = {"speed": [0.0, 0.1, 10.0], "shoot": [-1.17, 0.1208, 10.0], "curl": [-7.74, 0.2095, 12.0],
 	"agility": [-1.06, 0.1219, 11.0], "smart": [0.05, 0.1071, 11.0], "aggression": [-3.05, 0.1452, 11.0],
 	"strength": [0.0, 0.1, 10.0], "aerial": [-8.17, 0.211, 11.5]}
 const FC_GK_MAP = {"speed": [3.09, 0.0576, 8.0], "shoot": [0.0, 0.1, 10.0], "curl": [-7.09, 0.1609, 10.0],
@@ -265,9 +265,9 @@ const FC_GK_MAP = {"speed": [3.09, 0.0576, 8.0], "shoot": [0.0, 0.1, 10.0], "cur
 	"strength": [0.0, 0.1, 10.0], "aerial": [0.0, 0.1, 10.0]}
 # Explosive acceleration (FC 27 Quick Step PlayStyle, "explosive": true in the squad file):
 # 1 extra pace in game numbers, on top of the conversion and past its cap.
-const EXPLOSIVE_PACE = 1.0
+const EXPLOSIVE_PACE = 0.3
 # One-off pace exceptions, in game numbers, set after the conversion and past its cap of 11.
-const PACE_OVERRIDES = {"K Mbappe": 12.0}
+const PACE_OVERRIDES = {}
 
 # One squad entry in game numbers.
 func gameStats(pp, keeper):
@@ -278,10 +278,10 @@ func gameStats(pp, keeper):
 	for k in m:
 		if out.has(k):
 			out[k] = clamp(m[k][0] + float(out[k]) * m[k][1], 1.0, m[k][2])
+	# Pace is the FC 26 PAC rating over ten (Mbappe 97 = 9.7), like the original game's speeds, and
+	# nobody goes past 10.
 	if not keeper and out.get("explosive", false):
-		out["speed"] = float(out["speed"]) + EXPLOSIVE_PACE
-	if not keeper and PACE_OVERRIDES.has(out.get("name", "")):
-		out["speed"] = PACE_OVERRIDES[out["name"]]
+		out["speed"] = min(float(out["speed"]) + EXPLOSIVE_PACE, 10.0)
 	return out
 
 # A copy of the whole team in game numbers (itself if it already is).

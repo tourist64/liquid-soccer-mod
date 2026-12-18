@@ -110,7 +110,7 @@ player3 = {
 "hairtype": 1,
 "aerial": 82,
 "name": "D Rice",
-"stamina": 94,
+"stamina": 92,
 "tackle": 86,
 "shoot": 75,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
@@ -125,11 +125,12 @@ player4 = {
 "facehair": 2,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 0,
+"stamina": 90,
 "name": "B Guimaraes",
 "shoot": 75,
 "skin": Color( 0.750, 0.550, 0.420, 1 ),
 "smart": 85,
-"speed": 59,
+"speed": 66,
 "ballWin": 0.65,
 "pressRes": 0.75
 }
@@ -142,12 +143,12 @@ player5 = {
 "hair": Color( 0.550, 0.380, 0.200, 1 ),
 "hairtype": 1,
 "name": "M Odegaard",
-"stamina": 77,
+"stamina": 88,
 "tackle": 63,
 "shoot": 78,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
 "smart": 87,
-"speed": 65
+"speed": 68
 }
 player6 = {
 "strength": 71,
@@ -159,12 +160,12 @@ player6 = {
 "hairtype": 2,
 "aerial": 60,
 "name": "B Saka",
-"stamina": 83,
+"stamina": 86,
 "tackle": 61,
 "shoot": 82,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
 "smart": 88,
-"speed": 79
+"speed": 84
 }
 player7 = {
 "strength": 75,
@@ -176,12 +177,12 @@ player7 = {
 "hairtype": 1,
 "aerial": 82,
 "name": "K Havertz",
-"stamina": 75,
+"stamina": 85,
 "tackle": 44,
 "shoot": 79,
 "skin": Color( 0.960, 0.800, 0.690, 1 ),
 "smart": 81,
-"speed": 69
+"speed": 72
 }
 player8 = {
 "strength": 91,
@@ -192,12 +193,12 @@ player8 = {
 "hair": Color( 0.150, 0.100, 0.100, 1 ),
 "hairtype": 1,
 "name": "V Gyokeres",
-"stamina": 78,
+"stamina": 93,
 "tackle": 38,
 "shoot": 87,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 87,
-"speed": 81
+"speed": 90
 }
 player9 = {
 "strength": 67,
@@ -209,7 +210,7 @@ player9 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 3,
 "name": "N Madueke",
-"stamina": 73,
+"stamina": 75,
 "tackle": 38,
 "shoot": 75,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
@@ -249,7 +250,7 @@ player11 = {
 "shoot": 71,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 85,
-"speed": 65
+"speed": 66
 }
 def = [ Vector2( 0.27, 0.59 ), Vector2( 0.5, 0.6 ), Vector2( 0.73, 0.59 ), Vector2( 0.25, 0.47 ), Vector2( 0.5, 0.48 ), Vector2( 0.75, 0.47 ), Vector2( 0.5, 0.36 ) ]
 mid = [ Vector2( 0.34, 0.66 ), Vector2( 0.66, 0.66 ), Vector2( 0.34, 0.48 ), Vector2( 0.66, 0.48 ), Vector2( 0.5, 0.32 ), Vector2( 0.36, 0.2 ), Vector2( 0.62, 0.2 ) ]

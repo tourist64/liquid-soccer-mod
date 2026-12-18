@@ -48,12 +48,12 @@ player1 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 3,
 "name": "C Lukeba",
-"stamina": 69,
+"stamina": 65,
 "tackle": 82,
 "shoot": 43,
 "skin": Color( 0.620, 0.420, 0.300, 1 ),
 "smart": 80,
-"speed": 79
+"speed": 72
 }
 player2 = {
 "strength": 85,
@@ -71,7 +71,7 @@ player2 = {
 "shoot": 40,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 84,
-"speed": 54
+"speed": 57
 }
 player3 = {
 "strength": 74,
@@ -82,12 +82,12 @@ player3 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 0,
 "name": "N Seiwald",
-"stamina": 86,
+"stamina": 81,
 "tackle": 79,
 "shoot": 62,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 78,
-"speed": 78
+"speed": 72
 }
 player4 = {
 "strength": 59,
@@ -99,12 +99,12 @@ player4 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 1,
 "name": "A Nusa",
-"stamina": 77,
+"stamina": 73,
 "tackle": 50,
 "shoot": 73,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
 "smart": 74,
-"speed": 85
+"speed": 89
 }
 player5 = {
 "strength": 61,
@@ -115,12 +115,12 @@ player5 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 4,
 "name": "C Nkunku",
-"stamina": 56,
+"stamina": 65,
 "tackle": 34,
 "shoot": 83,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
 "smart": 81,
-"speed": 75
+"speed": 77
 }
 player6 = {
 "strength": 68,
@@ -137,7 +137,7 @@ player6 = {
 "shoot": 72,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
 "smart": 72,
-"speed": 80
+"speed": 85
 }
 player7 = {
 "strength": 62,
@@ -148,12 +148,12 @@ player7 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 0,
 "name": "B Gruda",
-"stamina": 70,
+"stamina": 66,
 "tackle": 26,
 "shoot": 72,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 74,
-"speed": 83
+"speed": 74
 }
 player8 = {
 "strength": 57,
@@ -164,12 +164,12 @@ player8 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 1,
 "name": "C Baumgartner",
-"stamina": 87,
+"stamina": 75,
 "tackle": 58,
 "shoot": 79,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 81,
-"speed": 73
+"speed": 74
 }
 player9 = {
 "strength": 77,
@@ -180,12 +180,12 @@ player9 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 2,
 "name": "D Raum",
-"stamina": 85,
+"stamina": 89,
 "tackle": 78,
 "shoot": 62,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 83,
-"speed": 83
+"speed": 86
 }
 player10 = {
 "strength": 77,
@@ -196,12 +196,12 @@ player10 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 5,
 "name": "A Ouedraogo",
-"stamina": 68,
+"stamina": 57,
 "tackle": 54,
 "shoot": 72,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
 "smart": 76,
-"speed": 82
+"speed": 76
 }
 player11 = {
 "strength": 74,
@@ -212,12 +212,12 @@ player11 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 2,
 "name": "R Baku",
-"stamina": 83,
+"stamina": 76,
 "tackle": 78,
 "shoot": 72,
 "skin": Color( 0.450, 0.290, 0.200, 1 ),
 "smart": 75,
-"speed": 83
+"speed": 81
 }
 def = [ Vector2( 0.35, 0.82743 ), Vector2( 0.592117, 0.834043 ), Vector2( 0.470552, 0.769525 ), Vector2( 0.301458, 0.68602 ), Vector2( 0.534688, 0.513662 ), Vector2( 0.619963, 0.683642 ), Vector2( 0.44, 0.64 ) ]
 mid = [ Vector2( 0.3, 0.68 ), Vector2( 0.65, 0.68 ), Vector2( 0.56573, 0.545717 ), Vector2( 0.25, 0.35 ), Vector2( 0.7, 0.35 ), Vector2( 0.384668, 0.545014 ), Vector2( 0.46, 0.47 ) ]

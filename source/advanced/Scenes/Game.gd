@@ -916,7 +916,41 @@ func _mp_update_blobs():
 	blobs.multimesh.set_instance_transform(2 * Global.squad + 1, Transform(Basis(), tt))
 
 
+# A loose ball that comes to rest inside a player's trap area while he couldn't take it (he'd just
+# passed, or it arrived too fast) never "enters" his area again, so it sat stuck at his feet with
+# nobody able to pick it up. If a loose ball hasn't really moved for a moment, the nearest player
+# whose area it's in gets the usual first-touch check again.
+const UNSTICK_SPEED = 8.0
+const UNSTICK_TIME = 0.35
+var stuckT = 0.0
+func _unstickBall(delta):
+	if not Global.gameOn or ball == null or team1 == null or team2 == null:
+		stuckT = 0.0
+		return
+	if not ball._canHead() or ball._isCaught() or ball.translation.y > 2.0 or ball.linear_velocity.length() > UNSTICK_SPEED:
+		stuckT = 0.0
+		return
+	stuckT += delta
+	if stuckT < UNSTICK_TIME:
+		return
+	stuckT = 0.0
+	var best = null
+	var bd = 1e9
+	for t in [team1, team2]:
+		for q in t.players:
+			if q == null or not is_instance_valid(q) or q.myID == 0 or q.get("myTrapArea") == null:
+				continue
+			if not q.canControl or q.carded >= 2 or not q.myTrapArea.overlaps_body(ball):
+				continue
+			var dd = q.translation.distance_squared_to(ball.translation)
+			if dd < bd:
+				bd = dd
+				best = q
+	if best != null:
+		best._on_TrapArea_body_entered(ball)
+
 func _physics_process(delta):
+	_unstickBall(delta)
 	if Global.elevenMode and ball and state != gameState.REPLAY and not ball.visible:
 		ball.visible = true
 	if mp_replica:

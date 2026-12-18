@@ -859,7 +859,7 @@ func incomingState():
 	
 	# A low ball a couple of steps away gets a proper low dive: the short "close" lean barely
 	# moves his body and keeps it at waist height, so low shots into the corner slipped by.
-	if dz > 5.0 or (not pen and dz > BLOCK_GAP and intP.y < LOW_DIVE_HEIGHT):
+	if dz > 5.0 or (not pen and dz > LOW_FULL_DIVE and intP.y < LOW_DIVE_HEIGHT):
 		divedir = sign(dp)
 		
 		if (divedir > 0):
@@ -1001,8 +1001,13 @@ const DIVE_DECAY = 0.02
 # of the ball's line and the middle of his body (with his arms beyond it) arrives on it.
 const DIVE_HAND_REACH = 3.5
 const CLOSE_HAND_REACH = 1.5
-const LEFT_DIVE_REACH = 0.8
-const LOW_DIVE_REACH = 1.2
+# The left and low dives used to aim his feet nearly at the ball, so the full stretch carried his
+# body and arms well past it (overcommitting on fairly central shots). Every full dive now puts
+# the middle of his body on the ball's line, his hands just beyond it.
+const LEFT_DIVE_REACH = 3.2
+const LOW_DIVE_REACH = 3.0
+# A low ball closer than this is taken with a short lean or step, not a full stretch along the grass.
+const LOW_FULL_DIVE = 4.5
 # Shots coming within this of his body are stood up to and taken, never dived away from.
 const BLOCK_GAP = 2.0
 const LOW_DIVE_HEIGHT = 2.5

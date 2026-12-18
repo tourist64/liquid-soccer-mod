@@ -54,7 +54,7 @@ var shotcharge = 0
 var stamina = 1.0
 var pStamina = 0.7   # FC stamina rating: fitter players drain slower and recover faster
 var pTackle = 0.6    # FC tackling rating: better tacklers win the ball more and foul less
-const STAM_BURST_COST = 0.06
+const STAM_BURST_COST = 0.02
 const STAM_MIN_BURST = 0.12
 const STAM_SLOW = 0.010         # extra drag per frame at zero stamina
 # Contain: hold the through ball key without the ball to jockey the man on it.
@@ -330,16 +330,20 @@ func _lobLongPass():
 		else:
 			ball._passBall((myTeam.passDir + Vector3(0, h * 30.0, 0)) * 0.8, self, clamp(myTeam.passDir.length() * 1.1, 0.0, LOB_MAX_PACE))
 
-# Human crossing position: wide in the attacking end. L then lofts a cross and the through-ball
-# key whips a ground cross here, whichever way the player is facing, with no need to hold O.
+# Human crossing position: wide in the attacking end. L lofts a cross here, whichever way the
+# player is facing. (The through-ball key keeps the original game's low cross, from wide in the
+# final third.)
 func _wideAttackPos():
 	return Global.ballpos.x * myTeam.playDir > 55.0 * Global.ps and abs(Global.ballpos.z) > 24.0 * Global.ps
 
+const CROSS_AIM_NEAR = 14.0
+const CROSS_AIM_FAR = 30.0
 func chipPass( var human):
 	if myTeam.zone == 3 or (human and _wideAttackPos()):
 			
 			canControl = false
-			var crossto = (myGoal * rand_range(0.7, 0.8))
+			# Aimed between the six-yard box and the penalty spot, where the runners attack it.
+			var crossto = Vector3(myGoal.x - sign(myGoal.x) * rand_range(CROSS_AIM_NEAR, CROSS_AIM_FAR), myGoal.y, myGoal.z)
 			if Global.elevenMode:
 				var aimAt = myTeam._crossTarget(self)
 				if aimAt != null:
@@ -363,27 +367,25 @@ func chipPass( var human):
 				elif _inputAction("p1_left"):
 					sw = myTeam.playDir * - 1.0
 			
+			# Steering one way picks the near post, the other way the far post (it used to stretch the
+			# aim out past the goal line instead, so the ball sailed over everyone).
+			var nearSide = sign(translation.z) if translation.z != 0.0 else 1.0
 			if AI.state == AI.pstate.POSESSION:
 				swing = sw
 				if sw < 0:
-					
-					crossto.x *= 1.05
 					swing = - 1.1
-					
 				else:
-					
-					crossto.x *= 1.1
 					swing = 1.08
 			else:
 				if sw < 0:
-					
-					
-					crossto.x *= 1.25
 					swing = 1.08
 				else:
-					
 					swing = - 1.1
-					crossto.x *= 0.95
+			if not Global.elevenMode:
+				if sw < 0:
+					crossto.z = myGoal.z + nearSide * rand_range(1.0, 9.0)
+				else:
+					crossto.z = myGoal.z - nearSide * rand_range(2.0, 11.0)
 			
 			if Global.elevenMode:
 				crossto.x = clamp(crossto.x, - 141.0 * Global.ps, 141.0 * Global.ps)
@@ -415,11 +417,6 @@ func chipPass( var human):
 				if openMate != null:
 					crossto = Vector3(openMate.translation.x + openMate.velocity.x * 0.45, crossto.y, openMate.translation.z + openMate.velocity.z * 0.45)
 					picked = openMate
-				else:
-					# The ball now lands where it is aimed, so push the old drop out to where those crosses ended up.
-					var drop = crossto - translation
-					crossto = translation + drop * 1.2
-					crossto.x = clamp(crossto.x, - 141.0 * Global.ps, 141.0 * Global.ps)
 			# Every cross bends (even from a poor crosser); the ball is aimed off to allow for it, so it still lands on the target.
 			var curl = Vector3( - myTeam.playDir * swing, - 0.2, 0) * max(pCurl, CROSS_MIN_CURL)
 			var cp = myTeam._closestPToP(crossto)
@@ -949,7 +946,7 @@ func checkInput():
 			
 			lowshot = Input.is_action_pressed(clow)
 			
-			if (myTeam.zone == 3 and abs(Global.ballpos.z) > 25) or _wideAttackPos():
+			if myTeam.zone == 3 and abs(Global.ballpos.z) > 25:
 				shooting = false
 				lowshot = true
 				chipPass(true)
@@ -1120,16 +1117,17 @@ func _dragBack():
 	view = d
 	velocity = d * min(velocity.length() * 0.8 + 6.0, 22.0)
 
-# How fast this player tires, from his FC stamina rating: a 93 (Bellingham, Valverde) uses about
-# two thirds of the energy of an average player, so he lasts longer but still runs out if he keeps
-# sprinting; a 45 tires about one and a half times as fast as average.
+# How fast this player tires, from his FC stamina rating: a 93 (Bellingham, Valverde, Rice) uses
+# about two thirds of the energy of an average (78) player: some 27 full bursts from a full tank
+# against about 17 (every one of them is a pro, so all of them last), and he recovers faster; a 61
+# like De Bruyne gets about 12.
 func _stamDrainMul():
 	var t = pow(clamp((pStamina - 0.45) / 0.5, 0.0, 1.0), 0.8)
-	return lerp(1.6, 0.65, t)
+	return lerp(1.5, 0.45, t)
 
 # Only sprinting (a burst, pSpeed above his normal top speed) uses stamina. Running and jogging
 # win it back slowly, walking or standing quickly; fitter players recover faster.
-const STAM_SPRINT_DRAIN = 0.20   # per second while bursting, for an average player
+const STAM_SPRINT_DRAIN = 0.07   # per second while bursting (pros: about 17 bursts from full for an average player)
 const STAM_RUN_GAIN = 0.10       # per second while running or jogging (about 10 s to refill)
 const STAM_WALK_GAIN = 0.25      # per second when walking or standing (about 4 s)
 func _staminaTick(delta):
@@ -1139,7 +1137,7 @@ func _staminaTick(delta):
 		stamina -= STAM_SPRINT_DRAIN * _stamDrainMul() * delta
 	else:
 		var gain = STAM_WALK_GAIN if sp2 < 9.0 else STAM_RUN_GAIN
-		stamina += gain * lerp(0.8, 1.25, clamp((pStamina - 0.45) / 0.5, 0.0, 1.0)) * delta
+		stamina += gain * lerp(0.8, 1.35, clamp((pStamina - 0.45) / 0.5, 0.0, 1.0)) * delta
 	stamina = clamp(stamina, 0.0, 1.0)
 
 func _burst():
