@@ -231,22 +231,29 @@ func rows():
 		["Saves", str(int(team[0].saves)), str(int(team[1].saves)), team[0].saves, team[1].saves],
 	]
 
+# Match rating, FC style but strict: 6.0 is an ordinary game, 7 needs a goal or a real defensive
+# shift, 8+ is a standout and 9+ needs something special (big numbers are squeezed above 8.5).
+const RATING_SQUEEZE_FROM = 8.5
+const RATING_SQUEEZE = 0.6
+const RATING_PASS_MAX = 0.6       # passing alone can't lift a rating more than this
 func rating(k):
 	var p = players[k]
 	var t = int(k.split(":")[0])
 	var r = 6.0
-	r += p.goals * 1.0 + p.assists * 0.6
-	r += p.ontarget * 0.15 + (p.shots - p.ontarget) * 0.02 + p.xg * 0.3
-	r += p.passok * 0.04 - (p.passes - p.passok) * 0.07
-	r += p.tackles * 0.25 + p.inter * 0.15 - p.fouls * 0.1
+	r += p.goals * 0.7 + p.assists * 0.45
+	r += p.ontarget * 0.1 - (p.shots - p.ontarget) * 0.05 + p.xg * 0.2
+	r += min(p.passok * 0.015, RATING_PASS_MAX) - (p.passes - p.passok) * 0.08
+	r += p.tackles * 0.15 + p.inter * 0.1 - p.fouls * 0.12
 	if keepers.has(k):
-		r += p.saves * 0.35 - p.conceded * 0.35
+		r += p.saves * 0.25 - p.conceded * 0.3
 		if p.conceded == 0 and team[1 - t].shots > 0:
-			r += 0.5
+			r += 0.4
 	var diff = team[t].goals - team[1 - t].goals
-	r += clamp(diff, -3, 3) * 0.15
+	r += clamp(diff, -3, 3) * 0.12
 	if diff > 0:
-		r += 0.2
+		r += 0.15
+	if r > RATING_SQUEEZE_FROM:
+		r = RATING_SQUEEZE_FROM + (r - RATING_SQUEEZE_FROM) * RATING_SQUEEZE
 	return clamp(stepify(r, 0.1), 3.0, 10.0)
 
 # [[key, name, rating], ...] best first, for one team or both (t = -1)

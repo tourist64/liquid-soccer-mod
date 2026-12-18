@@ -187,7 +187,26 @@ func _cornerHint(text, hint):
 	cornerBox.get_node("B").text = hint
 	cornerBox.visible = true
 
+# "CONTAIN" badge, bottom left, shown for as long as you hold contain.
+var containBox = null
+var containUntil = 0
+func _containOn():
+	if containBox == null:
+		containBox = ColorRect.new()
+		containBox.color = Color(0.05, 0.07, 0.15, 0.9)
+		containBox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(containBox)
+		_fcRect(containBox, 0, 0, 3, 34, FC_ACC)
+		_fcLabel(containBox, "CONTAIN", 14, 2, 100, 30, 18, FC_TXT)
+		_fcLabel(containBox, "jockeying the carrier", 112, 4, 170, 28, 13, FC_ACC, Label.ALIGN_LEFT, false)
+	var vs = get_viewport_rect().size
+	_fcPlace(containBox, 22, vs.y - 62, 290, 34)
+	containBox.visible = true
+	containUntil = OS.get_ticks_msec() + 150
+
 func _process(_delta):
+	if containBox != null and containBox.visible and OS.get_ticks_msec() > containUntil:
+		containBox.visible = false
 	if game != null:
 		_updateStaminaBar()
 		if cornerBox != null and cornerBox.visible and not (game.cornerOn and (game.state == game.gameState.CORNER or game.state == game.gameState.RESTARTFK)):
