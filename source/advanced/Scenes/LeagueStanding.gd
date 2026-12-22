@@ -23,6 +23,8 @@ func setVals( var dat, var r, var id):
 		$ColorRect.color.a = 0.8
 
 func setWCVals( var dat, var r, var id):
+	var mine = Global.teams[Global.tTeam].teamname == dat.name
+	$ColorRect / Name.modulate = Color(0.12, 0.96, 0.51) if mine else Color(1, 1, 1)
 	$ColorRect / Name.text = dat.name
 	$ColorRect / Played.text = str(r)
 	$ColorRect / For.text = str(dat.gf)

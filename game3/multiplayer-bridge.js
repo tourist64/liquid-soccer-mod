@@ -69,6 +69,8 @@
   }
 
   function installDebugPanel() {
+    // The log button is a developer tool: open the game with ?logs to get it.
+    if (!new URLSearchParams(window.location.search).has("logs")) return;
     const toggle = document.createElement("button");
     toggle.textContent = "Logs";
     toggle.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:20001;padding:7px 12px;border:1px solid #f5ca70;border-radius:6px;background:#092b31;color:#f5ca70;font:12px sans-serif;cursor:pointer";

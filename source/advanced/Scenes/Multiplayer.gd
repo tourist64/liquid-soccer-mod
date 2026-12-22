@@ -1,5 +1,7 @@
 extends Control
 
+const FCUI = preload("res://Scenes/FCUI.gd")
+
 
 var screen = "nickname"
 var nickname = ""
@@ -10,6 +12,7 @@ var poll_elapsed = 0.0
 
 
 func _ready():
+	_fcLayout()
 	_show_screen("NicknameScreen")
 	$Screens/NicknameScreen/Nickname.grab_focus()
 	if OS.has_feature("HTML5"):
@@ -196,3 +199,24 @@ func _start_match():
 	Global.toLoad = 2
 	Global.isPenalties = false
 	get_tree().change_scene("res://Scenes/Loading.tscn")
+
+func _fcLayout():
+	for n in ["Background", "TopBar", "Title"]:
+		get_node(n).visible = false
+	FCUI.chrome(self, "Online 8v8")
+	for path in ["NicknameScreen/Heading", "ChoiceScreen/Heading", "CreateScreen/Heading", "RoomsScreen/Heading"]:
+		$Screens.get_node(path).add_font_override("font", FCUI.font(30))
+	$Screens/NicknameScreen/Subtitle.add_font_override("font", FCUI.font(20, false))
+	$Screens/NicknameScreen/Subtitle.add_color_override("font_color", FCUI.DIM)
+	# The rooms card is the tallest; keep it between the bars.
+	$Screens/RoomsScreen/Card.margin_top = -206
+	$Screens/RoomsScreen/Card.margin_bottom = 221
+	for path in ["NicknameScreen/Continue", "ChoiceScreen/Create", "CreateScreen/CreateConfirm", "CreateScreen/Start", "RoomsScreen/JoinSelected"]:
+		FCUI.button($Screens.get_node(path), "primary", 22)
+	for path in ["ChoiceScreen/Enter", "RoomsScreen/Refresh"]:
+		FCUI.button($Screens.get_node(path), "ghost", 22)
+	for s in ["bg", "bg_focus"]:
+		$Screens/RoomsScreen/RoomList.add_stylebox_override(s, FCUI.box(Color(0.055, 0.06, 0.078, 1), 1, Color(1, 1, 1, 0.1)))
+	FCUI.footer($Back)
+	FCUI.text($Status, 17, FCUI.DIM, Label.ALIGN_LEFT, false)
+	FCUI.place($Status, 182, 530, 820, 40)

@@ -1,10 +1,10 @@
 extends Control
 
+const FCUI = preload("res://Scenes/FCUI.gd")
+
 var dgroups = []
 var league
 var groupsDone = false
-var pgx = 0
-var pgy = 0
 var pgrp = 0
 var but = null
 var gogoGame = false
@@ -26,7 +26,6 @@ func _ready():
 		maxrounds = 2
 	else:
 		$TextureRect / Label.text = "Chumpions 2023-24"
-		$TextureRect.color = Color(0.09, 0.17, 0.3)
 		maxrounds = 5
 	initGroups()
 
@@ -34,25 +33,9 @@ func _ready():
 		
 		groupsDone = true
 		league._knockoutStage()
-		$TextureRect / PlayTie.text = "Knockout Stage..."
+		$TextureRect / PlayTie.text = "Knockout stage"
 	
-	match pgrp:
-		2, 3:
-			pgx = 853
-		4, 5:
-			pgy = 380
-		6, 7:
-			pgx = 853
-			pgy = 380
-		8, 9:
-			pgx = 853
-			pgy = 480
-		10, 11:
-			pgx = 853
-			pgy = 480
-	
-	$TextureRect / Groups.rect_position.x = - pgx
-	$TextureRect / Groups.rect_position.y = - pgy
+	_fcLayout()
 	$Transition._wipeOn()
 	Global.connect("adDone", self, "_adSave")
 func initGroups():
@@ -142,3 +125,25 @@ func _on_BackButton_pressed():
 	
 	var _foo = get_tree().change_scene("res://Scenes/Menu.tscn")
 
+# Three groups across. Your group's row comes first, then the rest in order.
+func _fcLayout():
+	var root = $TextureRect
+	FCUI.chrome(root, "", "", 64, false)
+	$TextureRect / ColorRect.visible = false
+	$TextureRect / Label.visible = false
+	var groups = $TextureRect / Groups
+	FCUI.place(groups, 28, 84, 975, 1200)
+	var rows = int(ceil(numGroups / 3.0))
+	for i in range(dgroups.size()):
+		var g = dgroups[i]
+		g.visible = i < numGroups
+		var size = g.rect_size
+		FCUI.place(g, (i % 3) * 330, posmod(i / 3 - pgrp / 3, rows) * 286, size.x, size.y)
+		g.rect_scale = Vector2(0.75, 0.75)
+	# The rows run under the bars, so these are solid and sit on top.
+	var top = Control.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child_below_node(groups, top)
+	FCUI.place(top, 0, 0, 1031, 580)
+	FCUI.bars(top, $TextureRect / Label.text, "Knockouts next" if groupsDone else "Group stage  -  round " + str(league.cr + 1))
+	FCUI.footer($TextureRect / BackButton, $TextureRect / PlayTie, [$TextureRect / SaveButton])

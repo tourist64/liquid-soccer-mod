@@ -1,13 +1,13 @@
 extends Control
 
+const FCUI = preload("res://Scenes/FCUI.gd")
+
 var teams
 var teamfiles
 var cup = 0
 var playerTeam = 0
 var isLeague = false
 var cups = ["beginner", "semi-pro", "professional", "international", "chumpions league"]
-var currcup = null
-var cupz = []
 var selteams = []
 
 func _ready():
@@ -27,30 +27,10 @@ func _ready():
 	Global.tournament._setCup(4)
 	
 	fillList()
-	cupz.append($ColorRect / ViewportContainer / Viewport / Cups / Cups / Cup1)
-	cupz.append($ColorRect / ViewportContainer / Viewport / Cups / Cups / Cup2)
-	cupz.append($ColorRect / ViewportContainer / Viewport / Cups / Cups / Cup3)
-	cupz.append($ColorRect / ViewportContainer / Viewport / Cups / Cups / Cup4)
-	cupz.append($ColorRect / ViewportContainer / Viewport / Cups / Cups / Cup4)
-	currcup = cupz[4]
 	$ColorRect / SelectBtn.grab_focus()
-	$ColorRect / ViewportContainer / Viewport / Cups._showCup(3)
+	_fcLayout()
+	_on_CupTeams_item_selected(0)
 	$ColorRect / Transition._wipeOn()
-	makeCircle()
-	
-func makeCircle():
-	var angle = 0
-	var da = TAU / 12.0
-	$ColorRect / Node2D / Label3.text = "€"
-	for _i in range(0, 12):
-		var star = $ColorRect / Node2D / Label3.duplicate()
-		$ColorRect / Node2D.add_child(star)
-		star.rect_position = Vector2(440, 200) + Vector2(sin(angle) * 270.0, cos(angle) * 270)
-		angle += da
-	
-func _physics_process(delta):
-	
-	currcup.rotation_degrees.y += 10.0 * delta
 	
 func readLevel( var lev):
 	var dir = Directory.new()
@@ -125,6 +105,7 @@ func fillList():
 func _on_CupTeams_item_selected(index):
 	
 	playerTeam = selteams[index]
+	_showClub(teams[playerTeam])
 	
 	
 
@@ -204,9 +185,7 @@ func _on_ButtonLeft_pressed():
 	cup = (cup - 1)
 	if cup < 0:
 		cup = 3
-	$ColorRect / ViewportContainer / Viewport / Cups._dorotate(cup)
 	$ColorRect / CupName.text = cups[cup]
-	currcup = cupz[cup]
 	
 	readLevel(3 - cup)
 	fillList()
@@ -215,10 +194,72 @@ func _on_ButtonLeft_pressed():
 
 func _on_ButtonRight_pressed():
 	cup = (cup + 1) % 4
-	$ColorRect / ViewportContainer / Viewport / Cups._dorotate(cup)
 	$ColorRect / CupName.text = cups[cup]
-	currcup = cupz[cup]
 	
 	readLevel(3 - cup)
 	fillList()
-	
+
+func _fcLayout():
+	var root = $ColorRect
+	root.color = FCUI.BG
+	$ColorRect / Node2D.visible = false
+	$ColorRect / Label.visible = false
+	var c = FCUI.chrome(root, "Chumpions League", "Select your club")
+	FCUI.panel(c, 28, 84, 300, 424)
+	FCUI.panel(c, 340, 84, 663, 424)
+	FCUI.glow(c, 400, 90, 540, 380, Color(0.25, 0.42, 0.9, 0.28))
+	FCUI.place($ColorRect / Label2, 44, 90, 260, 32)
+	$ColorRect / Label2.text = "CLUBS"
+	FCUI.text($ColorRect / Label2, 20, FCUI.TXT)
+	FCUI.list($ColorRect / CupTeams, 29, 128, 298, 372)
+	# The chosen club's kit, next to its ratings.
+	var vc = ViewportContainer.new()
+	vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vc.stretch = true
+	c.add_child(vc)
+	FCUI.place(vc, 372, 100, 300, 340)
+	var vp = Viewport.new()
+	vp.transparent_bg = true
+	vp.render_target_update_mode = Viewport.UPDATE_ALWAYS
+	vp.size = Vector2(300, 340)
+	vc.add_child(vp)
+	var cam = Camera.new()
+	cam.translation = Vector3(0, 4, 2.754)
+	vp.add_child(cam)
+	var sun = DirectionalLight.new()
+	sun.transform.basis = Basis(Vector3(0.533, 0.182, -0.826), Vector3(-0.322, 0.947, 0), Vector3(0.782, 0.266, 0.564))
+	vp.add_child(sun)
+	var pl = load("res://Scenes/newPlay.tscn").instance()
+	pl.translation.z = -3.5
+	vp.add_child(pl)
+	kitMat = pl.get_node("QuickRigCharacter_Reference/PlayerM").get_surface_material(0)
+	FCUI.place($ColorRect / CupName, 340, 446, 663, 40)
+	FCUI.text($ColorRect / CupName, 22, FCUI.DIM, Label.ALIGN_CENTER, false)
+	$ColorRect / ContinueButton.text = "Load"
+	FCUI.footer($ColorRect / backBtn, $ColorRect / SelectBtn, [$ColorRect / ContinueButton])
+
+var kitMat = null
+var clubCard = null
+
+func _showClub(t):
+	if kitMat == null:
+		return
+	var shirt = "res://Images/player" + str(max(1, t.shirtType)) + ".png"
+	kitMat.set_shader_param("texture_albedo", load(shirt))
+	kitMat.set_shader_param("Shirt", t.Shirt1Color)
+	kitMat.set_shader_param("Shorts", t.ShortColor)
+	kitMat.set_shader_param("Shirt2", t.Shirt2Color)
+	if clubCard != null:
+		clubCard.queue_free()
+	clubCard = Control.new()
+	clubCard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$ColorRect / FCChrome.add_child(clubCard)
+	FCUI.place(clubCard, 690, 170, 290, 220)
+	var r = FCUI.ratings(t)
+	FCUI.label(clubCard, "YOUR CLUB", 0, 0, 290, 20, 15, FCUI.ACC, Label.ALIGN_LEFT, false)
+	FCUI.label(clubCard, str(t.teamname).to_upper(), 0, 22, 290, 46, 36, FCUI.TXT)
+	FCUI.stars(clubCard, 0, 76, FCUI.star_rating(r[0]), 9.0)
+	FCUI.rect(clubCard, 0, 112, 270, 1, FCUI.LINE)
+	for i in range(4):
+		FCUI.label(clubCard, str(int(r[i])), i * 70, 120, 60, 38, 32, FCUI.ACC if i == 0 else FCUI.TXT)
+		FCUI.label(clubCard, ["OVR", "ATT", "MID", "DEF"][i], i * 70, 156, 60, 18, 14, FCUI.DIM, Label.ALIGN_LEFT, false)

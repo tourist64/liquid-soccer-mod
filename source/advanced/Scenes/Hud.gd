@@ -131,6 +131,7 @@ var flashUntil = 0
 func _flash(text):
 	if flashLabel == null:
 		flashLabel = $goalscorer.duplicate(0)
+		flashLabel.add_stylebox_override("normal", StyleBoxEmpty.new())
 		flashLabel.anchor_left = 0.0
 		flashLabel.anchor_right = 1.0
 		flashLabel.anchor_top = 0.0
@@ -140,7 +141,7 @@ func _flash(text):
 		flashLabel.margin_top = 500.0
 		flashLabel.margin_bottom = 550.0
 		flashLabel.align = 1
-		flashLabel.modulate = Color(0.31, 0.96, 0.66, 1.0)
+		flashLabel.modulate = Color(0.12, 0.96, 0.51, 1.0)
 		add_child(flashLabel)
 	flashLabel.text = text
 	flashLabel.visible = true
@@ -168,13 +169,13 @@ func _updateStaminaBar():
 	stamBack.visible = true
 	var st = clamp(p.stamina, 0.0, 1.0)
 	stamFill.rect_size.x = 194.0 * st
-	stamFill.color = Color(0.31, 0.96, 0.66).linear_interpolate(Color(1.0, 0.75, 0.2), clamp((0.6 - st) * 2.5, 0, 1)).linear_interpolate(Color(0.95, 0.3, 0.25), clamp((0.3 - st) * 3.3, 0, 1))
+	stamFill.color = Color(0.12, 0.96, 0.51).linear_interpolate(Color(1.0, 0.75, 0.2), clamp((0.6 - st) * 2.5, 0, 1)).linear_interpolate(Color(0.95, 0.3, 0.25), clamp((0.3 - st) * 3.3, 0, 1))
 
 var cornerBox = null
 func _cornerHint(text, hint):
 	if cornerBox == null:
 		cornerBox = ColorRect.new()
-		cornerBox.color = Color(0.05, 0.07, 0.15, 0.9)
+		cornerBox.color = Color(0.055, 0.06, 0.078, 0.9)
 		cornerBox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(cornerBox)
 		_fcPlace(cornerBox, 22, 62, 300, 50)
@@ -193,7 +194,7 @@ var containUntil = 0
 func _containOn():
 	if containBox == null:
 		containBox = ColorRect.new()
-		containBox.color = Color(0.05, 0.07, 0.15, 0.9)
+		containBox.color = Color(0.055, 0.06, 0.078, 0.9)
 		containBox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(containBox)
 		_fcRect(containBox, 0, 0, 3, 34, FC_ACC)
@@ -573,7 +574,7 @@ func _showScorer( var t1s, var id, var assist = -1):
 	var i = id
 	if not t1s:
 		i += 12
-	$goalscorer.text = Global.ll.ingame[6] + pnames[i]
+	$goalscorer.text = Global.ll.ingame[6].trim_suffix(":").strip_edges().capitalize() + "  " + str(pnames[i]).to_upper()
 	if assist >= 0:
 		$goalscorer.text += "\nAssist: " + pnames[assist if t1s else assist + 12]
 	$goalscorer.visible = true
@@ -1066,12 +1067,13 @@ func _broadcastScoreboard():
 # =====================================================================================
 # FC-style presentation: scoreboard, pause menu with match facts, half-time and full-time
 # summaries with player ratings and man of the match.
-const FC_ACC = Color(0.31, 0.96, 0.66, 1)
+const FC_ACC = Color(0.12, 0.96, 0.51, 1)
 const FC_TXT = Color(0.96, 0.97, 1, 1)
-const FC_DIM = Color(0.7, 0.75, 0.86, 1)
-const FC_DARK = Color(0.04, 0.06, 0.13, 1)
-const FC_PANEL = Color(0.08, 0.11, 0.21, 0.94)
+const FC_DIM = Color(0.62, 0.65, 0.7, 1)
+const FC_DARK = Color(0.043, 0.047, 0.063, 1)
+const FC_PANEL = Color(0.094, 0.106, 0.133, 0.94)
 var FCM = preload("res://Scenes/Menu.gd")
+const FCUI = preload("res://Scenes/FCUI.gd")
 
 func _fcPlace(n, x, y, w, h):
 	n.anchor_left = 0; n.anchor_right = 0; n.anchor_top = 0; n.anchor_bottom = 0
@@ -1111,11 +1113,11 @@ func _fcScoreboard():
 	var y = 18.0
 	var h = 34.0
 	# each _sbRect goes to the back, so create them front to back
-	_sbRect(Vector2(x + 167, y + 10), Vector2(2, h - 20), Color(0.04, 0.06, 0.13, 0.35))
+	_sbRect(Vector2(x + 167, y + 10), Vector2(2, h - 20), Color(0.043, 0.047, 0.063, 0.35))
 	_sbRect(Vector2(x, y), Vector2(70, 2), FC_ACC)
 	_sbRect(Vector2(x + 136, y + 3), Vector2(64, h - 6), Color(0.97, 0.98, 1, 1))
-	_sbRect(Vector2(x + 70, y), Vector2(196, h), Color(0.08, 0.11, 0.21, 0.92))
-	_sbRect(Vector2(x, y), Vector2(70, h), Color(0.02, 0.03, 0.07, 0.92))
+	_sbRect(Vector2(x + 70, y), Vector2(196, h), Color(0.094, 0.106, 0.133, 0.92))
+	_sbRect(Vector2(x, y), Vector2(70, h), Color(0.02, 0.022, 0.03, 0.92))
 	var f = FCM.fcFont(22)
 	for n in [$GameTime, $Team1, $Team2, $Score1, $Score2]:
 		n.add_font_override("font", f)
@@ -1150,8 +1152,54 @@ func _fcScoreboard():
 	$Aggregate.rect_position = Vector2(x + 70, y + h + 2)
 	$Aggregate.rect_size = Vector2(196, 22)
 	$Aggregate.add_font_override("font", FCM.fcFont(16, false))
-	$goalscorer.add_font_override("font", FCM.fcFont(34))
+	# Messages sit in a compact banner under the scoreboard line.
+	$goalscorer.add_font_override("font", FCM.fcFont(24))
 	$goalscorer.add_color_override("font_color", FC_TXT)
+	$goalscorer.valign = Label.VALIGN_CENTER
+	var ban = FCUI.box(Color(0.02, 0.022, 0.03, 0.82), 0, FC_ACC, 4)
+	ban.border_width_left = 4
+	$goalscorer.add_stylebox_override("normal", ban)
+	_fcPlace($goalscorer, 290, 84, 451, 44)
+	$AnimationPlayer / Exclaim.add_font_override("font", FCM.fcFont(44))
+	$AnimationPlayer / Exclaim.add_color_override("font_color_shadow", Color(0, 0, 0, 0.5))
+	_fcCameraDialog()
+
+# --- camera settings (opened from the pause menu) ------------------------------------
+func _fcCameraDialog():
+	var d = $DialogSettings
+	_fcPlace(d, 181, 70, 669, 430)
+	d.rect_pivot_offset = Vector2(334, 215)
+	d.self_modulate = Color(1, 1, 1, 1)
+	d.color = Color(0.055, 0.06, 0.078, 0.97)
+	_fcRect(d, 0, 0, 669, 3, FC_ACC)
+	FCUI.text($DialogSettings / Title, 28, FC_TXT)
+	_fcPlace($DialogSettings / Title, 32, 14, 400, 44)
+	$DialogSettings / Title.text = "CAMERA"
+	var rows = [["CamLabel", "View", "CamButton", ""], ["CamFovLabel", "Field of view", "HSlider", "CamFovValue"],
+		["CamFovLabel2", "Height", "HeightSlider", "CamHeightValue"], ["CamFovLabel3", "Tilt", "TiltSlider", "CamTiltValue"],
+		["CamFovLabel4", "Offset", "OffsetSlider", "CamOffsetValue"], ["CamFovLabel5", "Background blur", "DOFSlider", "CamDOFValue"]]
+	for i in range(rows.size()):
+		var r = rows[i]
+		var y = 72 + i * 48
+		var l = d.get_node(r[0])
+		l.text = r[1]
+		FCUI.text(l, 20, FC_DIM, Label.ALIGN_LEFT, false)
+		_fcPlace(l, 32, y, 200, 40)
+		var c = d.get_node(r[2])
+		if r[3] == "":
+			_fcPlace(c, 250, y + 2, 387, 36)
+			FCUI.button(c, "ghost", 18)
+		else:
+			c.tick_count = 0
+			_fcPlace(c, 250, y + 10, 310, 20)
+			FCUI.text(d.get_node(r[3]), 20, FC_TXT, Label.ALIGN_RIGHT)
+			_fcPlace(d.get_node(r[3]), 570, y, 67, 40)
+	_fcPlace($DialogSettings / OkButton, 437, 372, 200, 40)
+	$DialogSettings / OkButton.text = "Done"
+	FCUI.button($DialogSettings / OkButton, "primary", 20)
+	_fcPlace($DialogSettings / ResetButton, 32, 372, 200, 40)
+	$DialogSettings / ResetButton.text = "Reset to default"
+	FCUI.button($DialogSettings / ResetButton, "ghost", 18)
 
 # --- match facts block -------------------------------------------------------------
 func _fcFacts(parent, x, y, w, rowH, which = null):
@@ -1200,11 +1248,11 @@ func _fcPause():
 	var d = $DialogPause
 	_fcPlace(d, 0, 0, 1031, 580)
 	d.rect_pivot_offset = Vector2(515, 290)
-	d.color = Color(0.02, 0.03, 0.07, 0.88)
+	d.color = Color(0.02, 0.022, 0.03, 0.88)
 	move_child(d, get_child_count() - 1)
 	$DialogPause / Label.visible = false
 	d.move_child(_fcRect(d, 330, 0, 2, 580, Color(FC_ACC.r, FC_ACC.g, FC_ACC.b, 0.5)), 0)
-	d.move_child(_fcRect(d, 0, 0, 330, 580, Color(0.05, 0.07, 0.15, 0.95)), 0)
+	d.move_child(_fcRect(d, 0, 0, 330, 580, Color(0.055, 0.06, 0.078, 0.95)), 0)
 	_fcLabel(d, "PAUSED", 36, 22, 260, 46, 40, FC_TXT)
 	var sl = _fcLabel(d, "", 36, 64, 270, 28, 18, FC_ACC, Label.ALIGN_LEFT, false)
 	sl.name = "FCScoreLine"
@@ -1310,7 +1358,7 @@ func _fcHalfTime():
 	var d = $Dialog
 	_fcPlace(d, 166, 30, 700, 520)
 	d.rect_pivot_offset = Vector2(350, 260)
-	d.color = Color(0.04, 0.06, 0.13, 0.97)
+	d.color = Color(0.043, 0.047, 0.063, 0.97)
 	for n in ["RichTextLabel", "T1", "T2", "TS1", "TS2"]:
 		d.get_node(n).visible = false
 	_fcScoreHeader(d, "HALF TIME", 700)
@@ -1329,6 +1377,7 @@ func _fcHalfTime():
 	b.add_font_override("font", FCM.fcFont(24))
 	b.add_stylebox_override("normal", FCM.fcBox(FC_ACC))
 	b.add_color_override("font_color", FC_DARK)
+	b.add_color_override("font_color_focus", FC_DARK)
 	b.add_stylebox_override("focus", FCM.fcFocus())
 
 func _fcFullTime():
@@ -1336,7 +1385,7 @@ func _fcFullTime():
 	var d = $DialogLarge
 	_fcPlace(d, 66, 22, 900, 536)
 	d.rect_pivot_offset = Vector2(450, 268)
-	d.color = Color(0.04, 0.06, 0.13, 0.97)
+	d.color = Color(0.043, 0.047, 0.063, 0.97)
 	for n in ["FullTime", "T1", "T2", "Score"]:
 		d.get_node(n).visible = false
 	_fcScoreHeader(d, "FULL TIME", 900)
@@ -1378,4 +1427,5 @@ func _fcFullTime():
 	$DialogLarge / exit.text = "CONTINUE  >"
 	$DialogLarge / exit.add_stylebox_override("normal", FCM.fcBox(FC_ACC))
 	$DialogLarge / exit.add_color_override("font_color", FC_DARK)
+	$DialogLarge / exit.add_color_override("font_color_focus", FC_DARK)
 	_fcPlace($DialogLarge / replay, 400, 470, 230, 46)

@@ -1,18 +1,23 @@
 extends Control
 
+const FCUI = preload("res://Scenes/FCUI.gd")
+
 # Manager career screen: set up, then My Career / Offers / Matches / Squads / Champions League tabs.
 # Everything is built in code on top of the shared UI theme, like the New UCL screen.
 
 const Career = preload("res://Scenes/Career.gd")
 
-const BG = Color(0.035, 0.05, 0.11)
-const PANEL = Color(0.08, 0.11, 0.21, 0.95)
+# The one green button on each page.
+const PRIMARY = ["play match", "continue saved career", "sign", "see offers"]
+
+const BG = FCUI.BG
+const PANEL = FCUI.PANEL
 const BAR_BACK = Color(1, 1, 1, 0.10)
-const BAR = Color(0.20, 0.80, 0.55)
+const BAR = FCUI.ACC
 const RED = Color(0.95, 0.45, 0.40)
-const GOLD = Color(0.31, 0.96, 0.66)
-const WHITE = Color(0.95, 0.97, 0.97)
-const DIM = Color(0.7, 0.75, 0.86)
+const GOLD = FCUI.ACC
+const WHITE = FCUI.TXT
+const DIM = FCUI.DIM
 
 var career = null
 var page = null
@@ -64,8 +69,7 @@ func _show():
 	var labels = ["my career", "offers" + (" (%d)" % offers if offers > 0 else "") + (" NEW" if fresh > 0 else ""), "matches", "squads", "champions league"]
 	for i in range(5):
 		var b = _button(page, labels[i], Vector2(22 + i * 200, 60), Vector2(190, 40), "_setTab", [i], fMed if i < 4 else fSmall)
-		if i == tab:
-			b.modulate = GOLD
+		FCUI.button(b, "tab", 17, i == tab)
 	if tab == 0:
 		_careerTab()
 	elif tab == 1:
@@ -402,7 +406,7 @@ func _menu():
 # --- Helpers -----------------------------------------------------------------------------------
 
 func _title(t):
-	_label(page, t, Vector2(18, 6), Vector2(990, 46), fTitle, GOLD)
+	var _c = FCUI.chrome(page, t, "", 50, false)
 
 func _font(p, size):
 	var f = DynamicFont.new()
@@ -440,7 +444,7 @@ func _button(parent, t, at, size, method, args, font):
 	b.rect_min_size = size
 	b.rect_size = size
 	b.clip_text = true
-	b.add_font_override("font", font)
+	FCUI.button(b, "primary" if t in PRIMARY else "ghost", font.size)
 	var _c = b.connect("pressed", self, method, args)
 	parent.add_child(b)
 	return b

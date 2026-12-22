@@ -1,5 +1,7 @@
 extends Control
 
+const FCUI = preload("res://Scenes/FCUI.gd")
+
 var but = null
 var ties = []
 var tstart = 0
@@ -10,6 +12,7 @@ func _ready():
 	gogoGame = false
 	but = $AcceptDialog.get_ok()
 	but.text = "  ok!  "
+	_fcLayout()
 	
 	if Global.tType == 5:
 		if Global.tournament.roundp < 0:
@@ -19,9 +22,6 @@ func _ready():
 			tstart = 32
 			scorestart = 16
 	var tc = load("res://Scenes/Tie.tscn")
-	if Global.tType == 4:
-		$ColorRect.color = Color(0.09, 0.17, 0.3)
-		$ColorRect.self_modulate = Color.white
 	
 			
 	
@@ -85,16 +85,16 @@ func _ready():
 	$ColorRect / PlayButton.grab_focus()
 	initCupView()
 	if Global.tournament.leg == 2:
-		$ColorRect / PlayButton.text = "2nd Leg"
+		$ColorRect / PlayButton.text = "PLAY 2ND LEG"
 	if Global.tournament.roundp == 3:
-		$ColorRect / PlayButton.text = "Play Final"
+		$ColorRect / PlayButton.text = "PLAY FINAL"
 
 func showRoundOfThirtyTwo():
 	
 	var tt = 0
 	var ii = 0
 	var tc = load("res://Scenes/Tie.tscn")
-	$ColorRect / Title.text = "Global Cup 2026 - round of 32"
+	$ColorRect / Title.text = "WORLD CUP 2026"
 	for i in range(0, 4):
 		var t = tc.instance()
 		ties.append(t)
@@ -135,7 +135,7 @@ func showRoundOfThirtyTwo():
 	$Transition._wipeOn()
 func initCupView():
 	
-	$ColorRect / Title.text = Global.tournament.tourneyName
+	$ColorRect / Title.text = str(Global.tournament.tourneyName).to_upper()
 
 func _populateTie( var t, var i):
 	var t1p = false
@@ -344,3 +344,17 @@ func _on_SaveButton_pressed():
 
 func _on_AcceptDialog_confirmed():
 	$ColorRect / PlayButton.grab_focus()
+
+func _fcLayout():
+	var r32 = Global.tType == 5 and Global.tournament.roundp < 0
+	FCUI.chrome($ColorRect, "", "Round of 32" if r32 else "Knockout stage")
+	FCUI.text($ColorRect / Title, 32, FCUI.TXT)
+	FCUI.place($ColorRect / Title, 44, 0, 660, 64)
+	FCUI.text($ColorRect / Final, 18, FCUI.ACC, Label.ALIGN_CENTER)
+	$ColorRect / Final.text = "FINAL"
+	FCUI.place($ColorRect / Final, 426, 318, 187, 26)
+	var s = 0.53 if r32 else 0.5
+	$ColorRect / TieGroup.rect_position = Vector2(28, -8) if r32 else Vector2(36, 0)
+	$ColorRect / TieGroup.rect_scale = Vector2(s, s)
+	$ColorRect / SaveButton.text = "Save"
+	FCUI.footer($ColorRect / BackButton, $ColorRect / PlayButton, [$ColorRect / SaveButton])

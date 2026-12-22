@@ -20,11 +20,23 @@ func _ready():
 	t = $TextureRect / TeamEntry4
 	table.append(t)
 	league = Global.tournament
-	
+	_fcLayout()
+
+const FCUI = preload("res://Scenes/FCUI.gd")
+var fcBack = null
+
+func _fcLayout():
+	$TextureRect.texture = null
+	$TextureRect2.texture = null
+	fcBack = FCUI.panel(self, 0, 0, 420, 372)
+	move_child(fcBack, 0)
+	FCUI.text($TextureRect / Label, 28, FCUI.TXT, Label.ALIGN_CENTER)
+
 func _initGroup( var g):
 	ties = $Ties.get_children()
 	
 	$TextureRect / Label.text = g.groupName
+	_fcHeads()
 	myG = g
 	_updateTable()
 	var chk = 3
@@ -32,6 +44,7 @@ func _initGroup( var g):
 		chk = 6
 	if Global.tournament.cr < chk:
 		_updateFixtures(g)
+	_hideEmpty()
 		
 	
 func _updateTable():
@@ -56,7 +69,7 @@ func _updateTable():
 				t2p = true
 		if t1p or t2p:
 			isPlayerGroup = true
-			$TextureRect2.visible = true
+			fcBack.add_stylebox_override("panel", FCUI.box(FCUI.PANEL, 2, FCUI.ACC))
 		ties[ctie]._setTie(Global.teams[t1].teamname, Global.teams[t2].teamname, myG.cround[ctie].x, myG.cround[ctie].y, t1p, t2p)
 		t1 = myG.teams[myG.games[f + 2]]
 		t2 = myG.teams[myG.games[f + 3]]
@@ -92,3 +105,17 @@ func _updateFixtures( var g):
 			t2p = true
 	ties[ctie + 1]._setTie(Global.teams[t1].teamname, Global.teams[t2].teamname, 0, 0, t1p, t2p)
 
+# Small headings over the standings, lined up with the first row's own numbers.
+func _fcHeads():
+	var row = $TextureRect / TeamEntry
+	for h in [["Played", "P"], ["For", "F"], ["Against", "A"], ["Points", "PTS"]]:
+		var n = row.get_node("ColorRect/" + h[0])
+		var at = (row.rect_position + (row.get_node("ColorRect").rect_position + n.rect_position) * row.rect_scale) * $TextureRect.rect_scale
+		FCUI.label(self, h[1], at.x - 9, 18, 40, 20, 15, FCUI.DIM, Label.ALIGN_LEFT, false)
+	$TextureRect / Label.align = Label.ALIGN_LEFT
+	$TextureRect / Label.rect_position.x = row.rect_position.x
+
+# Rounds that have not been drawn yet have no names, so leave their rows out.
+func _hideEmpty():
+	for t in ties:
+		t.visible = t.get_node("T1").text.strip_edges() != ""
