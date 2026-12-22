@@ -44,7 +44,10 @@ class FcStatsSourceTests(unittest.TestCase):
     def test_modded_modes_use_the_original_lob_and_pass_cap(self):
         ball = (ROOT / "Scenes" / "SmartBall.gd").read_text(encoding="utf-8")
         player = (ROOT / "Scenes" / "Player.gd").read_text(encoding="utf-8")
-        self.assertIn("if Global.originalPasses():\n\t\tmaxSpeed = 0.0", ball)
+        self.assertIn("if Global.originalPasses() and not keepPace:\n\t\tmaxSpeed = 0.0", ball)
+        # Long lobs go up like a keeper's kick and keep their own pace.
+        self.assertIn("_highLob(myTeam.passDir)", player)
+        self.assertIn("self, LOB_MAX_PACE, true)", player)
         self.assertIn("myTeam.passDir + Vector3(0, lift * 30.0, 0)) * 0.8", player)
 
 
