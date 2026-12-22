@@ -3,6 +3,7 @@ extends Reference
 # a slim header and a footer action bar. Screens keep their own nodes and signals; these helpers
 # only place and restyle them.
 
+const UCL = preload("res://Scenes/UCL.gd")
 const ACC = Color(0.12, 0.96, 0.51, 1)
 const TXT = Color(0.96, 0.97, 0.98, 1)
 const DIM = Color(0.62, 0.65, 0.7, 1)
@@ -245,7 +246,9 @@ static func _top(arr, n):
 		c += 1
 	return tot / max(c, 1)
 
-# [OVR, ATT, MID, DEF] for a squad file, from its players' own stats.
+# [OVR, ATT, MID, DEF] for a squad file. Clubs in the Champions League table show that rating, so
+# every screen agrees; other sides are averaged from their players' stats. ATT, MID and DEF keep the
+# squad's own balance around the overall.
 static func ratings(t):
 	var scale = 1.0
 	if t.get("statScale") == null or t.statScale <= 10.0:
@@ -261,11 +264,16 @@ static func ratings(t):
 		mid.append(_stat(pp, "smart", scale) * 0.5 + _stat(pp, "curl", scale) * 0.25 + _stat(pp, "agility", scale) * 0.25)
 		var tk = _stat(pp, "tackle", scale) if pp.has("tackle") else _stat(pp, "aggression", scale)
 		dfn.append(tk * 0.45 + _stat(pp, "strength", scale) * 0.3 + _stat(pp, "aerial", scale) * 0.25)
-	var a = clamp(round(_top(att, 3) * 1.04), 40, 99)
-	var m = clamp(round(_top(mid, 3) * 1.04), 40, 99)
-	var d = clamp(round(_top(dfn, 4) * 1.04), 40, 99)
-	var o = clamp(round((a + m + d) / 3.0 + 1), 40, 99)
-	return [o, a, m, d]
+	var a = _top(att, 3)
+	var m = _top(mid, 3)
+	var d = _top(dfn, 4)
+	var mean = (a + m + d) / 3.0
+	var o = UCL.RATINGS.get(str(t.get("teamname")).replace("/", " "), round(mean))
+	var out = [int(clamp(o, 40, 99))]
+	for line in [a, m, d]:
+		out.append(int(clamp(round(o + line - mean), 40, 99)))
+	return out
 
+# EA FC style bands: 83+ is five stars, then half a star less for every four points.
 static func star_rating(ovr):
-	return clamp(round((ovr - 60) / 6.0 * 2.0) / 2.0, 0.5, 5.0)
+	return clamp(floor((ovr - 67) / 4.0) * 0.5 + 3.0, 0.5, 5.0)
