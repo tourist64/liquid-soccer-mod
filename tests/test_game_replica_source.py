@@ -17,7 +17,7 @@ class GameReplicaSourceTests(unittest.TestCase):
         self.assertIn("func _mp_publish_replica_state(delta):", source)
         self.assertIn('"players": players', source)
         self.assertIn('"score": [score.x, score.y]', source)
-        self.assertIn("player.AI.astate", source)
+        self.assertIn('player.AI.get("astate")', source)
         self.assertIn('"referee":', source)
 
     def test_replica_freezes_only_authoritative_physics(self):
