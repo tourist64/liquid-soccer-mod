@@ -332,7 +332,7 @@ render_target_update_mode = 3
 [node name="Cups" parent="ColorRect/ViewportContainer/Viewport" instance=ExtResource( 4 )]
 
 [node name="CupName" type="Label" parent="ColorRect"]
-self_modulate = Color( 0.31, 0.96, 0.66, 1 )
+self_modulate = Color( 0.12, 0.96, 0.51, 1 )
 anchor_left = 0.599
 anchor_top = 0.149
 anchor_right = 0.989
@@ -434,7 +434,7 @@ margin_bottom = -0.0500183
 text = "load..."
 
 [node name="Label2" type="Label" parent="ColorRect"]
-modulate = Color( 0.31, 0.96, 0.66, 1 )
+modulate = Color( 0.12, 0.96, 0.51, 1 )
 anchor_left = 0.028
 anchor_top = 0.147
 anchor_right = 0.369

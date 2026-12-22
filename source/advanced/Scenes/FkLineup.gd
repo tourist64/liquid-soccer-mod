@@ -3,7 +3,7 @@ extends Control
 # small picture of it (goal at the top, the box below it, a dot for every man). Built and added to
 # the HUD by Game.gd (_showFkPopup).
 
-const GOLD = Color(0.31, 0.96, 0.66, 1.0)
+const GOLD = Color(0.12, 0.96, 0.51, 1.0)
 const PITCH_W = 140.0   # pitch width shown (z from -70 to 70)
 const PITCH_D = 112.0   # depth shown, off the goal line
 

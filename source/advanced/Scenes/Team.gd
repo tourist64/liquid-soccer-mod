@@ -64,6 +64,19 @@ var lastjx = 0.0
 var lastjy = 0.0
 var kotarget = Vector3.ZERO
 var isCorner = false
+# Seconds since the corner we are defending was taken.
+var cornerAge = 0.0
+const CORNER_OVER_AFTER = 6.0
+const CORNER_OVER_DEPTH = 90.0
+# The corner is over once the ball is well clear of our box or a few seconds have passed. Until this
+# only a foul, an offside or a save ended it, so man marking stayed off long after the corner.
+func _cornerTick(delta):
+	if not isCorner or not Global.gameOn:
+		cornerAge = 0.0
+		return
+	cornerAge += delta
+	if cornerAge > CORNER_OVER_AFTER or abs(Global.ballpos.x - dGoal.x) > CORNER_OVER_DEPTH * Global.ps:
+		isCorner = false
 
 enum teamState{INTRO, LINEUP, KICKOFF, DEFEND, ATTACK, GOAL, CONCEDED, REPLAY, HALFTIME, ENDGAME, FOUL, FOULED, PENALTY, PEN, SHOOTOUT, PLAY}
 var state
@@ -238,7 +251,7 @@ func _setHeight(p, h):
 # so Bellingham is a 93 engine whichever team or mode he turns up in.
 const FC_STAMINA = {
 	"A Andrade": 85, "A Baena": 78, "A Bardakci": 82, "A Bastoni": 81, "A Brown": 79, "A Bulatovic": 58,
-	"A Buongiorno": 78, "A Costa": 59, "A Davies": 79, "A Diao": 74, "A Ezzalzouli": 70, "A Garnacho": 77,
+	"A Buongiorno": 78, "A Costa": 88, "A Davies": 79, "A Diao": 74, "A Ezzalzouli": 70, "A Garnacho": 77,
 	"A Gordon": 87, "A Grimaldo": 91, "A Guler": 70, "A Hadj Moussa": 69, "A Haidara": 76, "A Hakimi": 95,
 	"A Helmersen": 68, "A Isak": 82, "A Karazor": 81, "A Koita": 76, "A Lookman": 73, "A Mac Allister": 87,
 	"A Moleiro": 76, "A Nusa": 73, "A Obispo": 69, "A Onana": 76, "A Ouedraogo": 57, "A Pavlovic": 77,
@@ -247,7 +260,7 @@ const FC_STAMINA = {
 	"B Cristante": 89, "B El Khannouss": 71, "B Fernandes": 95, "B Gilmour": 66, "B Gruda": 66,
 	"B Guimaraes": 90, "B Kamara": 81, "B Mbeumo": 85, "B Mechele": 80, "B Saka": 86, "B Sesko": 84,
 	"B Varga": 69, "B Yilmaz": 93, "Bruno Fernandes": 95, "C Baleba": 81, "C Baumgartner": 75, "C Forbs": 65,
-	"C Fuhrich": 75, "C Hernandez": 66, "C Lang": 63, "C Lukeba": 65, "C Nkunku": 65, "C Nwachukwu": 35,
+	"C Fuhrich": 75, "C Hernandez": 80, "C Lang": 63, "C Lukeba": 65, "C Nkunku": 65,
 	"C Palmer": 83, "C Romero": 69, "C Verdonk": 67, "Casemiro": 78, "D Bakwa": 74, "D Ceballos": 76,
 	"D Dalot": 81, "D Doue": 80, "D Frattesi": 80, "D Hancko": 74, "D Jurasek": 75, "D Kryskiv": 69,
 	"D Llorente": 65, "D Malen": 69, "D Man": 73, "D Moses": 67, "D Neres": 69, "D Raum": 89, "D Rice": 92,
@@ -279,7 +292,7 @@ const FC_STAMINA = {
 	"L Yamal": 73, "L Yoro": 69, "M Akanji": 71, "M Araujo": 78, "M Asensio": 64, "M Baturina": 76,
 	"M Beier": 82, "M Bogarde": 75, "M Caicedo": 90, "M Cash": 86, "M Chytil": 74, "M Cuisance": 86,
 	"M Cunha": 82, "M Gomes": 66, "M Greenwood": 78, "M Guehi": 73, "M Guendouzi": 90, "M Kean": 82,
-	"M Kempf": 80, "M Kerkez": 90, "M Kone": 28, "M Lemina": 83, "M Llorente": 92, "M Mittelstadt": 84,
+	"M Kempf": 80, "M Kerkez": 90, "M Lemina": 83, "M Llorente": 92, "M Mittelstadt": 84,
 	"M Odegaard": 88, "M Olise": 85, "M Perrone": 77, "M Roca": 75, "M Rogers": 83, "M Sabitzer": 78,
 	"M Sadilek": 86, "M Skriniar": 68, "M Soule": 86, "M Suleiman": 75, "M Thuram": 83, "M Usor": 76,
 	"M Zubimendi": 85, "Marquinhos": 79, "N Ake": 64, "N Barella": 89, "N Bentaleb": 64, "N D'Agostino": 85,
@@ -301,7 +314,7 @@ const FC_STAMINA = {
 	"T Santos": 72, "T Tomas": 80, "T Watanabe": 74, "U Saltnes": 88, "V Berisha": 80, "V Bondar": 76,
 	"V Froholdt": 80, "V Gyokeres": 93, "V Osimhen": 81, "V Vevatne": 81, "V van Dijk": 75, "Vini Jr": 84,
 	"Vitinha": 87, "W Anton": 79, "W Fofana": 67, "W Gomes": 58, "W Orban": 74, "W Pacho": 78, "W Saliba": 72,
-	"W Singo": 79, "Wesley": 78, "Y Diomande": 55, "Y Tielemans": 87, "Z Debast": 81, "Z Tripic": 86
+	"W Singo": 79, "Wesley": 78, "Y Diomande": 78, "Y Tielemans": 87, "Z Debast": 81, "Z Tripic": 86
 }
 
 func setPlayerParams( var p, var i):
@@ -361,8 +374,8 @@ func setPlayerParams( var p, var i):
 	p.pAcc = spd * 0.1
 	p.pShoot = pp["shoot"] * 0.1
 	p.pCurl = pp["curl"] * 0.1
-	# passing quality from the vision / passing rating (game 'smart'): 0.5 poor, 1.0 elite
-	p.set("pPass", clamp(float(pp["smart"]) * 0.1, 0.3, 1.1))
+	# Pass accuracy: FC rated squads only (Team.gd gameStats).
+	p.set("pPass", clamp(float(pp["passAcc"]), 0.3, 1.1) if pp.has("passAcc") else null)
 	p.set("pStrength", pp.get("strength", 5.0) * 0.1)
 	p.set("pAerial", pp.get("aerial", 5.0) * 0.1)
 	p.set("pBlock", pp.get("block", 0.0))
@@ -1517,19 +1530,31 @@ func _looseBall():
 		return false
 	return not posession and passto == null and not opponent.posession and opponent.passto == null
 
-# --- Tactics (pause menu): mentality moves the whole team up or back, the defensive line moves the
-# back line on top of that. -1 / 0 / +1.
+# --- Tactics: -1 / 0 / +1. Balanced (0) is the side's own way of playing, so a defensive club
+# still defends deep on it. High and low are for a situation, picked by the manager in the pause
+# menu or by the AI from the score and the clock. Both start from the side's own shape and go
+# further the same way, within limits that keep the back line from being left exposed.
 var tactMentality = 0
 var tactLine = 0
-# Pressing (pause menu): -1 low block, 0 balanced, 1 high press.
+# Pressing: -1 low block, 0 balanced, 1 high press.
 var tactPress = 0
-const HIGH_PRESS_EXTRA = 2
+const HIGH_PRESS_EXTRA = 1
+const HIGH_PRESS_MAX = 4            # never more men than this on the ball
 const TACT_MENTALITY_SHIFT = 15.0
-const TACT_LINE_SHIFT = 16.0
-const TACT_LOW_BLOCK_DROP = 20.0
-const TACT_LOW_BLOCK_NARROW = 0.8
+const TACT_LINE_SHIFT = 14.0
+const TACT_LOW_BLOCK_DROP = 16.0
+const TACT_LOW_BLOCK_NARROW = 0.85
 const TACT_HIGH_PRESS_PUSH = 14.0
-# AI sides pick their mentality from the score and the clock, like a manager would.
+const TACT_HIGH_PRESS_LINE = 8.0    # the back line follows a high press up only part of the way
+# However many of the settings are on, this is as far as they move a man in total.
+const TACT_MAX_SHIFT = 26.0
+const TACT_MAX_LINE_UP = 18.0
+# Tactics never take the back line closer to halfway than this, or anyone deeper than this.
+const TACT_LINE_CEILING = - 25.0
+const TACT_FLOOR = - 118.0
+
+# AI sides pick from the score and the share of the match left, like a manager would. They play
+# their own way until the match calls for something else.
 func _aiMentality(diff, left):
 	var m = 0
 	if diff < -1 or (diff < 0 and left < 0.4):
@@ -1537,22 +1562,37 @@ func _aiMentality(diff, left):
 	elif (diff > 1 and left < 0.5) or (diff > 0 and left < 0.25):
 		m = -1
 	tactMentality = m
+	var press = 0
+	if (diff < 0 and left < 0.3) or (diff < -1 and left < 0.5):
+		press = 1
+	elif (diff > 0 and left < 0.15) or (diff > 1 and left < 0.3):
+		press = -1
+	tactPress = press
 
 func _tactShift(p, pid):
 	if pid == 0 or (tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:
 		return p
+	var inLine = _lineIds().has(pid)
 	var dx = tactMentality * TACT_MENTALITY_SHIFT
 	# Out of possession a low block drops deep and squeezes narrow around the box; a high press
-	# pushes the whole shape up to win it back in their half.
+	# pushes the shape up to win it back in their half.
 	if not posession:
 		if tactPress < 0:
 			dx -= TACT_LOW_BLOCK_DROP
 			p.z *= TACT_LOW_BLOCK_NARROW
 		elif tactPress > 0:
-			dx += TACT_HIGH_PRESS_PUSH
-	if _lineIds().has(pid):
+			dx += TACT_HIGH_PRESS_LINE if inLine else TACT_HIGH_PRESS_PUSH
+	if inLine:
 		dx += tactLine * TACT_LINE_SHIFT
-	p.x = clamp(p.x + playDir * dx * Global.ps, - 130.0 * Global.ps, 130.0 * Global.ps)
+	dx = clamp(dx, - TACT_MAX_SHIFT, TACT_MAX_LINE_UP if inLine else TACT_MAX_SHIFT)
+	# The limits only stop the extra shift: a man whose own spot is past one stays where he is.
+	var own = p.x * playDir / Global.ps
+	var to = own + dx
+	if dx > 0.0:
+		to = min(to, max(own, TACT_LINE_CEILING if inLine and not posession else 130.0))
+	else:
+		to = max(to, min(own, TACT_FLOOR))
+	p.x = clamp(to, - 130.0, 130.0) * playDir * Global.ps
 	return p
 
 # --- Arsenal corners ----------------------------------------------------------------------------
@@ -2012,7 +2052,10 @@ func _counterPresser(p):
 		var mate = players[i]
 		if mate != p and i != tdata.anchorId and not _backLineHolds(mate) and mate.translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
-	return nearer < max(tdata.counterPressers, 1) + (HIGH_PRESS_EXTRA if tactPress > 0 else 0)
+	var men = max(tdata.counterPressers, 1)
+	if tactPress > 0:
+		men = max(men, min(men + HIGH_PRESS_EXTRA, HIGH_PRESS_MAX))
+	return nearer < men
 
 func _pepLine(line, ids):
 	# Vertical compactness: never more than PEP_MAX_GAP behind the midfield line.
@@ -2176,14 +2219,16 @@ const MARK_BEHIND_BALL = 25.0     # attackers up to this far behind the ball (to
 const MARK_NEAR_BALL = 30.0       # as does any attacker this close to the ball
 const MARK_MAX_DEPTH = 200.0      # nobody follows a man further than this from our goal
 const MARK_TIGHT = 3.0            # goal-side gap on a man near the ball...
-const MARK_LOOSE = 9.0            # ...and on a man far from it, leaning towards the ball
+const MARK_LOOSE = 6.0            # ...and on a man far from it, leaning towards the ball
 const MARK_LOOSE_FROM = 15.0      # the gap opens from this far from the ball...
 const MARK_LOOSE_AT = 80.0        # ...to fully loose at this distance
 const MARK_REASSIGN_FRAMES = 45   # full reassignment this often; in between a mark only changes when it's lost
 const MARK_KEEP = 0.6             # on a reassignment, a player's distance to his own man counts this much
 const MARK_SPRINT = 10.0          # further than this from his spot: sprint
-const MARK_PACK_DEPTH = 38.0      # packing the box, the same box as AI.PACK_DEPTH/PACK_WIDTH
-const MARK_PACK_WIDTH = 50.0
+# Packing the box: men in the box come first (nearest our goal), then those waiting around the edge.
+const MARK_PACK_DEPTH = 70.0
+const MARK_PACK_WIDTH = 70.0
+const MARK_LEAD = 0.3             # seconds of his run to stay ahead of
 var manMarksFrame = - 1
 var manMarksFull = - 1000
 var manMarks = {}                 # our player -> the attacker he marks
@@ -2211,7 +2256,7 @@ func _markable(o, carrier):
 	var depth = abs(o.translation.x - dGoal.x)
 	if depth > MARK_MAX_DEPTH * Global.ps:
 		return false
-	# Packing the box: only men who come inside it.
+	# Packing the box: nobody is followed further out than its edge.
 	if _packingBox() and (depth > MARK_PACK_DEPTH * Global.ps or abs(o.translation.z) > MARK_PACK_WIDTH * Global.ps):
 		return false
 	if depth <= abs(Global.ballpos.x - dGoal.x) + MARK_BEHIND_BALL * Global.ps:
@@ -2256,6 +2301,21 @@ func _assignManMarks():
 			break
 		manMarks[best] = o
 		free.erase(best)
+	if full:
+		_swapMarks()
+
+# Two markers trade men when that saves the pair of them running.
+func _swapMarks():
+	var ps = manMarks.keys()
+	for a in range(ps.size()):
+		for b in range(a + 1, ps.size()):
+			var oa = manMarks[ps[a]]
+			var ob = manMarks[ps[b]]
+			var now = max(ps[a].translation.distance_to(oa.translation), ps[b].translation.distance_to(ob.translation))
+			var then = max(ps[a].translation.distance_to(ob.translation), ps[b].translation.distance_to(oa.translation))
+			if then < now * 0.85:
+				manMarks[ps[a]] = ob
+				manMarks[ps[b]] = oa
 
 # Where this player stands to mark his man, or null when he has none.
 func _manMarkAllSpot(p):
@@ -2267,7 +2327,7 @@ func _manMarkAllSpot(p):
 	var man = manMarks.get(p)
 	if man == null:
 		return null
-	var at = man.translation + man.velocity * 0.2
+	var at = man.translation + man.velocity * MARK_LEAD
 	at.y = 0.0
 	var bp = Global.ballpos
 	bp.y = 0.0
@@ -3038,7 +3098,8 @@ func _halfTime():
 	for player in players:
 		player.AI._pause()
 		# everyone comes out for the second half fresh
-		player.stamina = 1.0
+		if player.get("stamina") != null:
+			player.stamina = 1.0
 		
 func _fullTime( var wewon):
 	state = teamState.ENDGAME

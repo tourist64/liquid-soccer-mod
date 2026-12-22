@@ -179,12 +179,12 @@ player7 = {
 "hair": Color( 0.050, 0.040, 0.030, 1 ),
 "hairtype": 2,
 "name": "Y Diomande",
-"stamina": 55,
+"stamina": 78,
 "tackle": 42,
 "shoot": 77,
 "skin": Color( 0.420, 0.270, 0.190, 1 ),
 "smart": 84,
-"speed": 71
+"speed": 93
 }
 player8 = {
 "strength": 50,

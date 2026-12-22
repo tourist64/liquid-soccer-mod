@@ -1,16 +1,13 @@
-[gd_scene load_steps=14 format=2]
+[gd_scene load_steps=11 format=2]
 
 [ext_resource path="res://Res/FCBold.ttf" type="DynamicFontData" id=1]
 [ext_resource path="res://Res/UI.tres" type="Theme" id=2]
-[ext_resource path="res://Scenes/Cups.tscn" type="PackedScene" id=3]
-[ext_resource path="res://Res/Cups.tres" type="Environment" id=4]
 [ext_resource path="res://Scenes/CupSelect.gd" type="Script" id=5]
 [ext_resource path="res://Scenes/Transition.tscn" type="PackedScene" id=6]
 [ext_resource path="res://Res/FCHeavy.ttf" type="DynamicFontData" id=7]
 
 [sub_resource type="DynamicFont" id=6]
 size = 140
-outline_size = 2
 use_mipmaps = true
 font_data = ExtResource( 7 )
 
@@ -19,9 +16,6 @@ size = 50
 use_mipmaps = true
 use_filter = true
 font_data = ExtResource( 1 )
-
-[sub_resource type="World" id=2]
-environment = ExtResource( 4 )
 
 [sub_resource type="DynamicFontData" id=4]
 font_path = "res://Res/FCBold.ttf"
@@ -73,27 +67,6 @@ align = 1
 __meta__ = {
 "_edit_use_anchors_": false
 }
-
-[node name="ViewportContainer" type="ViewportContainer" parent="ColorRect"]
-anchor_left = 0.183
-anchor_top = 0.1
-anchor_right = 0.567
-anchor_bottom = 0.583
-margin_left = 264.901
-margin_top = 21.0
-margin_right = 91.349
-margin_bottom = 25.16
-stretch = true
-
-[node name="Viewport" type="Viewport" parent="ColorRect/ViewportContainer"]
-size = Vector2( 221, 284 )
-own_world = true
-world = SubResource( 2 )
-transparent_bg = true
-handle_input_locally = false
-render_target_update_mode = 3
-
-[node name="Cups" parent="ColorRect/ViewportContainer/Viewport" instance=ExtResource( 3 )]
 
 [node name="CupName" type="Label" parent="ColorRect"]
 anchor_left = 0.299
@@ -167,7 +140,7 @@ focus_neighbour_right = NodePath("../CupTeams")
 text = "Load..."
 
 [node name="Label2" type="Label" parent="ColorRect"]
-modulate = Color( 0.31, 0.96, 0.66, 1 )
+modulate = Color( 0.12, 0.96, 0.51, 1 )
 anchor_left = 0.122
 anchor_top = 0.123
 anchor_right = 0.168

@@ -11,6 +11,8 @@ var dSmart = 0.16
 var pTSmart = 10
 var pShoot = 0.75
 var pCurl = 0.75
+# Pass accuracy (0 to 1). Only FC rated squads have one; null = the original game's perfect passes.
+var pPass = null
 var pLongShot = 0.0
 var pCloseRange = 0.0
 var pPressRes = 0.0
@@ -250,8 +252,11 @@ func _inputAction(action):
 func chipPass2( var dir):
 	dir = _capLob(dir)
 	var h = 0.1 + smoothstep(0, 100, dir.length())
-			
-	ball._passBall((dir + Vector3(0, h * 34.0, 0)) * 0.8, self)
+	
+	if Global.originalPasses() and Vector2(dir.x, dir.z).length() > HIGH_LOB_FROM:
+		_highLob(dir)
+	else:
+		ball._passBall((dir + Vector3(0, h * 34.0, 0)) * 0.8, self)
 	
 	
 	myTeam._cross(self)
@@ -272,6 +277,22 @@ func _clearBall():
 	AI._losePosession()
 	
 const LOB_MAX_PACE = 230.0
+# Long lobs in the original-pass modes go up like a keeper's long kick, a little lower: the lift
+# grows with distance from HIGH_LOB_FROM to HIGH_LOB_FULL, and the pace along the ground is what it
+# takes to come down on the aim, up to about what a keeper can manage.
+const HIGH_LOB_FROM = 60.0
+const HIGH_LOB_FULL = 140.0
+const HIGH_LOB_LOW_LIFT = 39.0
+const HIGH_LOB_LIFT = 50.0
+const HIGH_LOB_PACE = 95.0
+
+func _highLob(dir):
+	var flat = Vector3(dir.x, 0.0, dir.z)
+	var lift = lerp(HIGH_LOB_LOW_LIFT, HIGH_LOB_LIFT, smoothstep(HIGH_LOB_FROM, HIGH_LOB_FULL, flat.length()))
+	var hang = 2.0 * lift / (20.0 * ball.gravity_scale)
+	var pace = min(flat.length() * LOB_AIR_DRAG / (1.0 - exp( - LOB_AIR_DRAG * hang)), HIGH_LOB_PACE)
+	# _passBall adds 5 of lift itself.
+	ball._passBall(flat.normalized() * pace + Vector3(0, lift - 5.0, 0), self, LOB_MAX_PACE, true)
 # Long lobs hang in the air longer instead of being hit flatter and harder: same landing spot,
 # flight time grows with distance (about 1.8 s at 100 units, 2.9 s at 200, capped at 3.6 s).
 # Tune: LOB_HANG_PER larger = quicker long lobs, smaller = slower; LOB_SLOW_FROM = shortest lob touched.
@@ -290,6 +311,8 @@ const LOB_MAX_SHARE = 0.667
 func _lobMaxDist():
 	return abs(myTeam.goal.x) * 2.0 * LOB_MAX_SHARE
 func _capLob(flat):
+	if Global.originalPasses():
+		return flat
 	var m = _lobMaxDist()
 	var f = Vector3(flat.x, 0.0, flat.z)
 	if f.length() > m:
@@ -309,6 +332,13 @@ func _lobLaunch(flat):
 # The lob itself, aimed with myTeam.passDir / myTeam.passto. Open-play chips and lobbed free kicks
 # both go through here, so a set piece lob flies the same arc as one in play.
 func _lobLongPass():
+	if Global.originalPasses():
+		if Vector2(myTeam.passDir.x, myTeam.passDir.z).length() > HIGH_LOB_FROM:
+			_highLob(myTeam.passDir)
+			return
+		var lift = 0.4 + smoothstep(0, 100, myTeam.passDir.length())
+		ball._passBall((myTeam.passDir + Vector3(0, lift * 30.0, 0)) * 0.8, self)
+		return
 	# This lob comes down LOB_REACH times the aimed distance, so aim a little shorter at the cap.
 	myTeam.passDir = _capLob(myTeam.passDir * LOB_REACH) / LOB_REACH
 	var h = 0.4 + smoothstep(0, 100, myTeam.passDir.length())

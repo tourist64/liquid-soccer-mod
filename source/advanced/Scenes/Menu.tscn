@@ -9,12 +9,12 @@
 [ext_resource path="res://Res/FCHeavy.ttf" type="DynamicFontData" id=18]
 
 [sub_resource type="StyleBoxFlat" id=4]
-bg_color = Color( 0.31, 0.96, 0.66, 1 )
+bg_color = Color( 0.12, 0.96, 0.51, 1 )
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color( 0.31, 0.96, 0.66, 1 )
+border_color = Color( 0.12, 0.96, 0.51, 1 )
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -27,7 +27,7 @@ border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color( 0.31, 0.96, 0.66, 1 )
+border_color = Color( 0.12, 0.96, 0.51, 1 )
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -46,7 +46,7 @@ corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id=5]
-bg_color = Color( 0.31, 0.96, 0.66, 1 )
+bg_color = Color( 0.12, 0.96, 0.51, 1 )
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -59,16 +59,12 @@ corner_detail = 12
 
 [sub_resource type="DynamicFont" id=1]
 size = 200
-outline_size = 6
-outline_color = Color( 0.96, 0.97, 1, 1 )
 use_mipmaps = true
 use_filter = true
 font_data = ExtResource( 18 )
 
 [sub_resource type="DynamicFont" id=8]
 size = 160
-outline_size = 5
-outline_color = Color( 0.745098, 0.854902, 0.87451, 1 )
 use_mipmaps = true
 font_data = ExtResource( 18 )
 
@@ -80,8 +76,6 @@ font_data = ExtResource( 1 )
 
 [sub_resource type="DynamicFont" id=2]
 size = 137
-outline_size = 9
-outline_color = Color( 0.976471, 0.952941, 0.952941, 1 )
 use_mipmaps = true
 use_filter = true
 font_data = ExtResource( 1 )
@@ -109,7 +103,7 @@ margin_bottom = 580.0
 grow_horizontal = 2
 grow_vertical = 2
 rect_min_size = Vector2( 1031, 580 )
-color = Color( 0.035, 0.05, 0.11, 1 )
+color = Color( 0.039, 0.043, 0.059, 1 )
 
 [node name="ViewportContainer" type="ViewportContainer" parent="TextureRect"]
 margin_left = 245.0
@@ -172,7 +166,7 @@ action_mode = 0
 text = "play match"
 
 [node name="SettingsButton" type="Button" parent="TextureRect"]
-self_modulate = Color( 0.31, 0.96, 0.66, 1 )
+self_modulate = Color( 0.12, 0.96, 0.51, 1 )
 anchor_left = 0.854
 anchor_top = 0.189
 anchor_right = 0.938
@@ -287,7 +281,7 @@ custom_styles/normal = SubResource( 6 )
 text = "8v8"
 
 [node name="HelpButton" type="Button" parent="TextureRect"]
-self_modulate = Color( 0.31, 0.96, 0.66, 1 )
+self_modulate = Color( 0.12, 0.96, 0.51, 1 )
 anchor_left = 0.752
 anchor_top = 0.189
 anchor_right = 0.951
@@ -333,7 +327,7 @@ focus_neighbour_bottom = NodePath("../SettingsButton")
 text = "tutorial"
 
 [node name="Stats" type="Label" parent="TextureRect"]
-modulate = Color( 0.31, 0.96, 0.66, 1 )
+modulate = Color( 0.12, 0.96, 0.51, 1 )
 self_modulate = Color( 1, 1, 1, 0.67451 )
 anchor_left = 0.039
 anchor_top = 0.035

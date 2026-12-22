@@ -28,6 +28,7 @@ var mp_last_guest_selection = ""
 var mp_guest_has_snapshot = false
 
 func _ready():
+	_fcLayout()
 	_readTeams()
 	gogoGame = false
 	p1 = $TextureRect / Team1Container / Viewport / Player / QuickRigCharacter_Reference / PlayerM
@@ -39,7 +40,7 @@ func _ready():
 	
 	
 	
-	$TextureRect / GoGame.text = Global.ll.menus[0]
+	$TextureRect / GoGame.text = Global.ll.menus[0].strip_edges().to_upper()
 	$TextureRect / LabelHome.text = "HOME"
 	$TextureRect / LabelAway.text = "AWAY"
 	$TextureRect / T1Levels / T1Level.add_item("Womens")
@@ -82,6 +83,7 @@ func _ready():
 		_addTeams2(4)
 		$TextureRect / T1Levels.visible = false
 		$TextureRect / T2Levels.visible = false
+	_fcLists()
 	if Global.multiplayer_mode:
 		_select_multiplayer_defaults()
 	else:
@@ -173,14 +175,14 @@ func _mp_update_selection_ui(state):
 	var teams_received = _mp_has_teams(state)
 	if mp_host:
 		$TextureRect / GoGame.disabled = not teams_received
-		$TextureRect / GoGame.text = "Iniciar partida" if teams_received else "Aguardando escolha do convidado"
-		$TextureRect / Label2.text = "Times sincronizados" if teams_received else "Aguardando convidado"
+		$TextureRect / GoGame.text = "Start match" if teams_received else "Waiting for guest's pick"
+		$TextureRect / Label2.text = "Teams ready" if teams_received else "Waiting for guest"
 		return
 	$TextureRect / AwayTeams.disabled = not teams_received
 	$TextureRect / T2Alt.disabled = not teams_received
 	$TextureRect / GoGame.disabled = true
-	$TextureRect / GoGame.text = "Aguardando host"
-	$TextureRect / Label2.text = "Escolha seu time" if teams_received else "Recebendo time do host"
+	$TextureRect / GoGame.text = "Waiting for host"
+	$TextureRect / Label2.text = "Pick your team" if teams_received else "Getting host's team"
 
 
 func _setup_multiplayer():
@@ -193,12 +195,12 @@ func _setup_multiplayer():
 	$TextureRect / AwayTeams.disabled = mp_host
 	$TextureRect / T1Alt.disabled = not mp_host
 	$TextureRect / T2Alt.disabled = mp_host
-	$TextureRect / GoGame.text = "Confirmar time"
-	$TextureRect / Label2.text = "Aguardando host"
+	$TextureRect / GoGame.text = "Confirm team"
+	$TextureRect / Label2.text = "Waiting for host"
 	mp_configured = true
 	_mp_configure_single_team_selector()
 	if mp_host:
-		$TextureRect / Label2.text = "Aguardando convidado"
+		$TextureRect / Label2.text = "Waiting for guest"
 		_mp_publish_current_selection()
 	else:
 		$TextureRect / AwayTeams.disabled = true
@@ -641,94 +643,69 @@ func on_commercial_break_done():
 
 
 # FC-style team card above each kit: name, star rating and OVR / ATT / MID / DEF.
-func _fcStat(pp, k, scale):
-	if pp.has(k):
-		return float(pp[k]) * scale
-	return 60.0
+const FCUI = preload("res://Scenes/FCUI.gd")
 
-func _fcTop(arr, n):
-	arr.sort()
-	arr.invert()
-	var tot = 0.0
-	var c = 0
-	for i in range(min(n, arr.size())):
-		tot += arr[i]
-		c += 1
-	return tot / max(c, 1)
+# Two team lists on the outside, two team cards (kit, stars, ratings) in the middle.
+func _fcLayout():
+	var root = $TextureRect
+	var mode = "9v9" if Global.nineMode else ("11v11" if Global.elevenMode else ("8v8" if Global.eightMode else "Quick match"))
+	var c = FCUI.chrome(root, "Select teams", ("Online  /  " if Global.multiplayer_mode else "") + mode)
+	c.get_parent().color = FCUI.BG
+	for side in range(2):
+		var px = 28 if side == 0 else 771
+		var cx = 282 + side * 245
+		FCUI.panel(c, px, 84, 232, 424)
+		FCUI.panel(c, cx, 84, 222, 424)
+		FCUI.rect(c, cx, 84, 222, 3, FCUI.ACC if side == 0 else Color(1, 1, 1, 0.35))
+		var head = root.get_node("LabelHome" if side == 0 else "LabelAway")
+		FCUI.place(head, px + 16, 90, 200, 32)
+		FCUI.text(head, 20, FCUI.TXT)
+		var who = root.get_node("Label" if side == 0 else "Label2")
+		FCUI.place(who, cx + 14, 92, 194, 20)
+		FCUI.text(who, 14, FCUI.ACC if side == 0 else FCUI.DIM, Label.ALIGN_LEFT, false)
+		var vc = root.get_node("Team%dContainer" % (side + 1))
+		vc.stretch = true
+		FCUI.place(vc, cx + 36, 164, 150, 236)
+		var alt = root.get_node("T%dAlt" % (side + 1))
+		FCUI.place(alt, cx + 14, 460, 194, 34)
+		alt.text = "Change kit"
+		FCUI.button(alt, "ghost", 17)
+		var levels = root.get_node("T%dLevels" % (side + 1))
+		levels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		FCUI.place(levels, 0, 0, 0, 0)
+		var level = levels.get_node("T%dLevel" % (side + 1))
+		FCUI.place(level, px + 14, 126, 204, 34)
+		FCUI.button(level, "ghost", 17)
+	$TextureRect / Label.text = "PLAYER 1"
+	FCUI.footer($TextureRect / ButtonBack, $TextureRect / GoGame, [$TextureRect / RandomButton])
 
-func _fcRatings(t):
-	var scale = 1.0
-	if t.get("statScale") == null or t.statScale <= 10.0:
-		scale = 10.0
-	var att = []
-	var mid = []
-	var dfn = []
-	for i in range(1, 16):
-		var pp = t.get("player" + str(i))
-		if pp == null or typeof(pp) != TYPE_DICTIONARY:
-			continue
-		att.append(_fcStat(pp, "shoot", scale) * 0.55 + _fcStat(pp, "speed", scale) * 0.25 + _fcStat(pp, "agility", scale) * 0.2)
-		mid.append(_fcStat(pp, "smart", scale) * 0.5 + _fcStat(pp, "curl", scale) * 0.25 + _fcStat(pp, "agility", scale) * 0.25)
-		var tk = _fcStat(pp, "tackle", scale) if pp.has("tackle") else _fcStat(pp, "aggression", scale)
-		dfn.append(tk * 0.45 + _fcStat(pp, "strength", scale) * 0.3 + _fcStat(pp, "aerial", scale) * 0.25)
-	var a = clamp(round(_fcTop(att, 3) * 1.04), 40, 99)
-	var m = clamp(round(_fcTop(mid, 3) * 1.04), 40, 99)
-	var d = clamp(round(_fcTop(dfn, 4) * 1.04), 40, 99)
-	var o = clamp(round((a + m + d) / 3.0 + 1), 40, 99)
-	return [o, a, m, d]
+# The lists start higher when there is no level dropdown above them.
+func _fcLists():
+	for side in range(2):
+		var y = 172 if $TextureRect.get_node("T%dLevels" % (side + 1)).visible else 130
+		var il = $TextureRect / HomeTeams if side == 0 else $TextureRect / AwayTeams
+		FCUI.list(il, 29 if side == 0 else 772, y, 230, 500 - y)
+		il.ensure_current_is_visible()
 
 func _fcCard(side, t):
 	var nm = "FCCard" + str(side)
 	var card = $TextureRect.get_node_or_null(nm)
-	var Menu = load("res://Scenes/Menu.gd")
-	if card == null:
-		card = Panel.new()
-		card.name = nm
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.rect_position = Vector2(266 + side * 275, 18)
-		card.rect_size = Vector2(230, 76)
-		var sb = StyleBoxFlat.new()
-		sb.bg_color = Color(0.09, 0.13, 0.26, 0.94)
-		sb.border_width_top = 3
-		sb.border_color = Color(0.31, 0.96, 0.66, 1)
-		sb.corner_radius_bottom_left = 3
-		sb.corner_radius_bottom_right = 3
-		card.add_stylebox_override("panel", sb)
-		$TextureRect.add_child(card)
-		var n = Label.new()
-		n.name = "Name"
-		n.rect_position = Vector2(12, 4)
-		n.rect_size = Vector2(160, 30)
-		n.clip_text = true
-		n.add_font_override("font", Menu.fcFont(24))
-		n.add_color_override("font_color", Color(0.96, 0.97, 1))
-		card.add_child(n)
-		var st = Label.new()
-		st.name = "Stars"
-		st.rect_position = Vector2(150, 6)
-		st.rect_size = Vector2(70, 26)
-		st.align = Label.ALIGN_RIGHT
-		st.add_font_override("font", Menu.fcFont(18, false))
-		st.add_color_override("font_color", Color(1, 0.84, 0.3))
-		card.add_child(st)
-		for i in range(4):
-			var v = Label.new()
-			v.name = "V" + str(i)
-			v.rect_position = Vector2(12 + i * 54, 32)
-			v.rect_size = Vector2(50, 24)
-			v.add_font_override("font", Menu.fcFont(22))
-			v.add_color_override("font_color", Color(0.31, 0.96, 0.66) if i == 0 else Color(0.96, 0.97, 1))
-			card.add_child(v)
-			var k = Label.new()
-			k.rect_position = Vector2(12 + i * 54, 54)
-			k.rect_size = Vector2(50, 16)
-			k.text = ["OVR", "ATT", "MID", "DEF"][i]
-			k.add_font_override("font", Menu.fcFont(12, false))
-			k.add_color_override("font_color", Color(0.7, 0.75, 0.86))
-			card.add_child(k)
-	var r = _fcRatings(t)
-	card.get_node("Name").text = str(t.teamname).to_upper()
-	var stars = clamp(round((r[0] - 60) / 6.0 * 2.0) / 2.0, 0.5, 5.0)
-	card.get_node("Stars").text = str(stars) + " STARS"
+	if card != null:
+		card.name = "old"
+		card.queue_free()
+	card = Control.new()
+	card.name = nm
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$TextureRect.add_child_below_node($TextureRect / FCChrome, card)
+	FCUI.place(card, 282 + side * 245, 84, 222, 424)
+	var r = FCUI.ratings(t)
+	var tn = str(t.teamname).to_upper()
+	var size = 26
+	while size > 16 and FCUI.font(size).get_string_size(tn).x > 194:
+		size -= 2
+	FCUI.label(card, tn, 14, 28, 194, 30, size, FCUI.TXT)
+	FCUI.stars(card, 14, 60, FCUI.star_rating(r[0]))
+	FCUI.rect(card, 14, 322, 194, 1, FCUI.LINE)
 	for i in range(4):
-		card.get_node("V" + str(i)).text = str(int(r[i]))
+		FCUI.label(card, str(int(r[i])), 14 + i * 50, 326, 44, 28, 24, FCUI.ACC if i == 0 else FCUI.TXT, Label.ALIGN_CENTER)
+		FCUI.label(card, ["OVR", "ATT", "MID", "DEF"][i], 14 + i * 50, 350, 44, 16, 12, FCUI.DIM, Label.ALIGN_CENTER, false)

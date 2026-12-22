@@ -1,20 +1,24 @@
 extends Control
 
+const FCUI = preload("res://Scenes/FCUI.gd")
+
 # New UCL screen: pick a club, then the league table / knockout bracket and the next match.
 # Everything is built in code on top of the shared UI theme.
 
 const UCL = preload("res://Scenes/UCL.gd")
 
-const BG = Color(0.03, 0.06, 0.20)
-const PANEL = Color(0.06, 0.11, 0.30, 0.92)
-const LINE = Color(0.20, 0.30, 0.60, 0.6)
-const GOLD = Color(0.31, 0.96, 0.66)
-const WHITE = Color(0.95, 0.96, 1.0)
-const DIM = Color(0.62, 0.68, 0.85)
-const ZONE_TOP = Color(0.10, 0.45, 0.28, 0.55)
-const ZONE_PLAYOFF = Color(0.14, 0.32, 0.66, 0.45)
-const ZONE_OUT = Color(0.40, 0.12, 0.16, 0.35)
-const ME = Color(0.96, 0.80, 0.44, 0.22)
+# The one green button on each page.
+const PRIMARY = ["play match", "continue saved", "new tournament", "simulate to the final", "simulate round"]
+
+const BG = FCUI.BG
+const PANEL = FCUI.PANEL
+const GOLD = FCUI.ACC
+const WHITE = FCUI.TXT
+const DIM = FCUI.DIM
+const ZONE_TOP = Color(0.12, 0.96, 0.51)
+const ZONE_PLAYOFF = Color(0.27, 0.52, 1.0)
+const ZONE_OUT = Color(0.95, 0.3, 0.3)
+const ME = Color(0.12, 0.96, 0.51, 0.18)
 
 var ucl = null
 var page = null
@@ -35,12 +39,6 @@ func _ready():
 	fMed = _font("res://Res/FCBold.ttf", 18)
 	fSmall = _font("res://Res/FCBold.ttf", 13)
 	_rect(self, Vector2.ZERO, Vector2(1031, 580), BG)
-	# A few faint stars in the background.
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 2526
-	for _i in range(40):
-		var s = rng.randf_range(1.0, 2.5)
-		_rect(self, Vector2(rng.randf_range(0, 1031), rng.randf_range(0, 580)), Vector2(s, s), Color(1, 1, 1, rng.randf_range(0.08, 0.3)))
 	if Global.tournament != null and Global.tournament.get("koResults") != null:
 		ucl = Global.tournament
 	_show()
@@ -81,8 +79,9 @@ func _picker():
 	_button(page, "back", Vector2(22, 500), Vector2(150, 56), "_menu", [], fBig)
 	# Two separate campaigns: pick a slot, then continue it or pick a club to start a new one there.
 	for n in [1, 2]:
-		var tag = ("> slot " if n == _slot() else "slot ") + str(n) + (" (saved)" if UCL.hasSave(n) else "")
-		_button(page, tag, Vector2(190 + (n - 1) * 290, 500), Vector2(280, 56), "_setSlot", [n], fMed)
+		var tag = "Save slot " + str(n) + ("  -  saved" if UCL.hasSave(n) else "  -  empty")
+		var sb = _button(page, tag, Vector2(190 + (n - 1) * 290, 500), Vector2(280, 56), "_setSlot", [n], fMed)
+		FCUI.button(sb, "tab", 18, n == _slot())
 	if UCL.hasSave(_slot()):
 		_button(page, "continue saved", Vector2(780, 500), Vector2(228, 56), "_continue", [], fBig)
 
@@ -184,16 +183,23 @@ func _table(at):
 		var i = st[r]
 		var y = at.y + 22 + r * 13.0
 		var zone = ZONE_TOP if r < 8 else (ZONE_PLAYOFF if r < 24 else ZONE_OUT)
-		_rect(page, Vector2(at.x + 2, y), Vector2(w - 4, 12.5), zone)
+		# Plain rows; a coloured strip on the left says where the position leads.
+		if r % 2 == 0:
+			_rect(page, Vector2(at.x + 2, y), Vector2(w - 4, 13), Color(1, 1, 1, 0.035))
+		_rect(page, Vector2(at.x, y), Vector2(3, 13), zone)
 		if i == ucl.tTeam:
-			_rect(page, Vector2(at.x + 2, y), Vector2(w - 4, 12.5), ME)
+			_rect(page, Vector2(at.x + 2, y), Vector2(w - 4, 13), ME)
 		var t = ucl.table[i]
 		var col = GOLD if i == ucl.tTeam else WHITE
 		var gd = t.gf - t.ga
 		var vals = [str(r + 1), ucl.names[i], str(t.p), str(t.w), str(t.d), str(t.l), ("+" if gd > 0 else "") + str(gd), str(t.pts)]
 		for c in range(cols.size()):
 			_label(page, vals[c], Vector2(at.x + cols[c][1], y - 1), Vector2(280 if c == 1 else 50, 14), fSmall, col)
-	_label(page, "1-8 last 16    9-24 play-off    25-36 out", Vector2(at.x + 8, at.y + 494), Vector2(w, 16), fSmall, DIM)
+	var kx = at.x + 8
+	for z in [[ZONE_TOP, "1-8  Last 16"], [ZONE_PLAYOFF, "9-24  Play-off"], [ZONE_OUT, "25-36  Out"]]:
+		_rect(page, Vector2(kx, at.y + 498), Vector2(8, 8), z[0])
+		_label(page, z[1], Vector2(kx + 14, at.y + 494), Vector2(110, 16), fSmall, DIM)
+		kx += 120
 
 # --- Knockouts: bracket + next match --------------------------------------------------------
 
@@ -366,7 +372,7 @@ func _bigGame(td):
 		var plus = UCL.BIG_GAME_PLAYERS[pp["name"]]
 		for k in plus:
 			var v = float(boosted.get(k, 5.0))
-			boosted[k] = max(v, min(v + plus[k], 11.0 if k == "speed" else 10.0))
+			boosted[k] = max(v, min(v + plus[k], UCL.MADRID_2017_SPEED_CAP if k == "speed" else 10.0))
 		if ucl.koRound >= UCL.SEMI_ROUND and UCL.SEMI_SHOOT_PLAYERS.has(pp["name"]):
 			var sv = float(boosted.get("shoot", 5.0))
 			boosted["shoot"] = max(sv, min(sv + UCL.SEMI_SHOOT_PLAYERS[pp["name"]], UCL.SHOOT_CAP))
@@ -427,7 +433,7 @@ func _menu():
 # --- Helpers --------------------------------------------------------------------------------
 
 func _title(t):
-	_label(page, t, Vector2(18, 6), Vector2(700, 46), fTitle, GOLD)
+	var _c = FCUI.chrome(page, t, "", 50, false)
 
 func _font(p, size):
 	var f = DynamicFont.new()
@@ -465,7 +471,7 @@ func _button(parent, t, at, size, method, args, font):
 	b.rect_min_size = size
 	b.rect_size = size
 	b.clip_text = true
-	b.add_font_override("font", font)
+	FCUI.button(b, "primary" if t in PRIMARY else "ghost", font.size)
 	var _c = b.connect("pressed", self, method, args)
 	parent.add_child(b)
 	return b

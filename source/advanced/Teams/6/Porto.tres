@@ -198,12 +198,12 @@ player10 = {
 "hair": Color( 0.250, 0.150, 0.080, 1 ),
 "hairtype": 1,
 "name": "A Costa",
-"stamina": 59,
+"stamina": 88,
 "tackle": 75,
 "shoot": 63,
 "skin": Color( 0.880, 0.670, 0.550, 1 ),
 "smart": 72,
-"speed": 68
+"speed": 83
 }
 player11 = {
 "strength": 71,

@@ -1,5 +1,7 @@
 extends Control
 
+const FCUI = preload("res://Scenes/FCUI.gd")
+
 
 
 
@@ -38,6 +40,7 @@ func _ready():
 		
 		
 		
+	_fcLayout()
 	$Transition._wipeOn()
 	yield($Transition / Tween, "tween_completed")
 
@@ -50,3 +53,31 @@ func _on_BackButton_pressed():
 	yield($Transition / Tween, "tween_completed")
 	var _foo = get_tree().change_scene("res://Scenes/Menu.tscn")
 
+# Two columns of rows: what it does on the left, the key on the right.
+func _fcLayout():
+	for n in ["ColorRect", "ColorRect2", "Label5", "Keys"]:
+		get_node(n).visible = false
+	for n in ["Label", "Label2", "Label3"]:
+		$TextureRect.get_node(n).visible = false
+	FCUI.chrome($TextureRect, "Controls", "Change keys in settings")
+	var c = Global.ll.controls
+	var rows = [[c[0], $Keys / Up.text], [c[1], $Keys / Down.text], [c[2], $Keys / Left.text], [c[3], $Keys / Right.text],
+		[c[4], $Keys / Pass.text], [c[5], $Keys / Shoot.text], [c[6], $Keys / Chip.text], [c[7], $Keys / Thru.text], [c[8], $Keys / Burst.text]]
+	if OS.has_touchscreen_ui_hint():
+		rows = rows.slice(4, 8)
+	else:
+		for i in range(4):
+			rows[i][1] = OS.get_scancode_string(Global.udlrk[i])
+		for n in Global.EXTRA_ORDER:
+			rows.append([Global.EXTRA_NAMES[n], OS.get_scancode_string(Global.extrak[n])])
+	for i in range(rows.size()):
+		var x = 28 + (i / 8) * 493
+		var y = 84 + (i % 8) * 54
+		var p = FCUI.panel($TextureRect, x, y, 482, 46)
+		var t = str(rows[i][0]).strip_edges()
+		FCUI.label(p, t.substr(0, 1).to_upper() + t.substr(1), 18, 0, 330, 46, 20, FCUI.TXT, Label.ALIGN_LEFT, false)
+		var key = str(rows[i][1]).strip_edges().trim_prefix("<").trim_suffix(">").trim_prefix("(").trim_suffix(")").to_upper()
+		var w = max(38, FCUI.font(18).get_string_size(key).x + 24)
+		var cap = FCUI.panel(p, 468 - w, 7, w, 32, FCUI.TXT)
+		FCUI.label(cap, key, 0, 0, w, 32, 18, FCUI.DARK, Label.ALIGN_CENTER)
+	FCUI.footer($BackButton)

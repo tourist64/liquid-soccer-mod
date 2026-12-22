@@ -845,6 +845,11 @@ var eightMode = false
 # It counts as an 8v8-style mode too (eightMode stays true), so the stadium and crowd match.
 var nineMode = false
 
+# 8v8, 9v9, the Champions League, manager career and online 8v8 all kick lobs and passes exactly
+# like the original game: one simple lift, nothing hit harder than its pass cap.
+func originalPasses():
+	return eightMode
+
 func setEightMode(on):
 	setElevenMode(false)
 	eightMode = on

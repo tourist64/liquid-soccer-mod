@@ -21,7 +21,7 @@ script = ExtResource( 4 )
 [node name="TextureRect" type="ColorRect" parent="."]
 margin_right = 1031.0
 margin_bottom = 580.0
-color = Color( 0.035, 0.05, 0.11, 1 )
+color = Color( 0.039, 0.043, 0.059, 1 )
 
 [node name="Groups" type="Control" parent="TextureRect"]
 anchor_right = 0.13
@@ -182,7 +182,7 @@ anchor_right = 0.878
 anchor_bottom = 0.887
 margin_right = 6.0
 margin_bottom = 40.0
-text = "Save..."
+text = "Save"
 
 [node name="AcceptDialog" type="AcceptDialog" parent="TextureRect"]
 margin_left = 400.0

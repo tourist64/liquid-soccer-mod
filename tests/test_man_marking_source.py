@@ -20,6 +20,14 @@ class ManMarkingSourceTests(unittest.TestCase):
         body = ai[start:ai.index("func supportState", start)]
         self.assertIn("myTeam._manMarkAllSpot(myPlayer)", body)
 
+    def test_marking_comes_back_after_a_corner(self):
+        team = (SCENES / "Team.gd").read_text(encoding="utf-8")
+        body = team.split("func _cornerTick(delta):", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("isCorner = false", body)
+        game = (SCENES / "Game.gd").read_text(encoding="utf-8")
+        for side in ("team1", "team2"):
+            self.assertIn(side + "._cornerTick(delta)", game)
+
 
 if __name__ == "__main__":
     unittest.main()

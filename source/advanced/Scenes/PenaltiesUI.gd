@@ -16,16 +16,16 @@ func _initShootout():
 	$ColorRect / Team2.text = Global.t2.shortname
 func resetIcons():
 	for ic in icons:
-		ic.modulate = Color(0.6, 0.1, 0.1)
+		ic.modulate = Color(0.26, 0.28, 0.33)
 func _setIcon( var team, var id, var scored):
 	var i = team * 5 + id
 	if sDeath:
 		i = team
 	if scored:
-		icons[i].modulate = Color(0.1, 0.9, 0.0)
+		icons[i].modulate = Color(0.12, 0.96, 0.51)
 		totals[team] += 1
 	else:
-		icons[i].modulate = Color(0.9, 0.1, 0.0)
+		icons[i].modulate = Color(0.95, 0.25, 0.25)
 
 	rleft[team] -= 1
 

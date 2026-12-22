@@ -255,33 +255,56 @@ export var cor = [Vector2(0.451, 0.258), Vector2(0.472, 0.456), Vector2(0.62, 0.
 # passing for curl, dribbling for agility, reactions for smart, ...). FC ratings are turned into
 # game numbers when a match loads, so the gameplay maths is unchanged.
 export (float) var statScale = 10.0
-# FC rating -> game number: [offset, factor, cap]. Pace: the fastest (96) is 11. The others are
-# fitted so the squads keep the spread the game was tuned for.
-const FC_MAP = {"speed": [0.0, 0.1, 10.0], "shoot": [-1.17, 0.1208, 10.0], "curl": [-7.74, 0.2095, 12.0],
-	"agility": [-1.06, 0.1219, 11.0], "smart": [0.05, 0.1071, 11.0], "aggression": [-3.05, 0.1452, 11.0],
-	"strength": [0.0, 0.1, 10.0], "aerial": [-8.17, 0.211, 11.5]}
+# FC rating -> game number for outfield players, as [rating, game number] points with straight
+# lines between. Fitted to the original game's own squads (pace about 2 to 8.5, averaging under 5),
+# so an FC rated side moves at the original game's speed. Dividing by ten instead made a typical
+# player quicker than nearly everyone the game was built around.
+const FC_CURVES = {
+	"speed": [[30, 1.5], [60, 3.2], [75, 5.0], [85, 6.4], [92, 7.6], [99, 8.8]],
+	"shoot": [[20, 1.5], [50, 4.4], [70, 6.7], [85, 8.7], [94, 10.0]],
+	"curl": [[40, 1.5], [55, 3.0], [70, 5.0], [80, 6.8], [88, 8.6], [94, 10.0]],
+	"agility": [[45, 2.0], [60, 3.2], [75, 5.0], [85, 6.8], [93, 8.5], [99, 9.5]],
+	"smart": [[50, 4.5], [65, 6.2], [75, 7.5], [85, 8.9], [94, 10.0]],
+	"aggression": [[30, 2.0], [55, 4.0], [72, 5.8], [82, 7.5], [92, 9.5]],
+	"strength": [[30, 3.0], [99, 9.9]],
+	"aerial": [[50, 3.5], [70, 6.0], [80, 7.6], [92, 10.0]]}
+# Keepers keep their own conversion: offset, factor, cap.
 const FC_GK_MAP = {"speed": [3.09, 0.0576, 8.0], "shoot": [0.0, 0.1, 10.0], "curl": [-7.09, 0.1609, 10.0],
 	"agility": [-6.09, 0.1852, 12.0], "smart": [-3.16, 0.1521, 12.0], "aggression": [0.0, 0.1, 10.0],
 	"strength": [0.0, 0.1, 10.0], "aerial": [0.0, 0.1, 10.0]}
-# Explosive acceleration (FC 27 Quick Step PlayStyle, "explosive": true in the squad file):
-# 1 extra pace in game numbers, on top of the conversion and past its cap.
+# Explosive acceleration (FC 27 Quick Step PlayStyle, "explosive": true in the squad file).
 const EXPLOSIVE_PACE = 0.3
-# One-off pace exceptions, in game numbers, set after the conversion and past its cap of 11.
-const PACE_OVERRIDES = {}
+# Nobody in an FC rated squad gets past this, boosts included.
+const FC_PACE_CAP = 9.0
+
+static func _fcCurve(curve, v):
+	if v <= curve[0][0]:
+		return float(curve[0][1])
+	for i in range(1, curve.size()):
+		if v <= curve[i][0]:
+			return range_lerp(v, curve[i - 1][0], curve[i][0], curve[i - 1][1], curve[i][1])
+	return float(curve[curve.size() - 1][1])
 
 # One squad entry in game numbers.
 func gameStats(pp, keeper):
 	if statScale <= 10.0 or typeof(pp) != TYPE_DICTIONARY:
 		return pp
 	var out = pp.duplicate()
-	var m = FC_GK_MAP if keeper else FC_MAP
-	for k in m:
+	if keeper:
+		for k in FC_GK_MAP:
+			if out.has(k):
+				var m = FC_GK_MAP[k]
+				out[k] = clamp(m[0] + float(out[k]) * m[1], 1.0, m[2])
+		return out
+	# Pass accuracy (0 to 1) from the passing rating, with some of the player's reactions.
+	out["passAcc"] = (float(pp.get("curl", 70.0)) * 0.6 + float(pp.get("smart", 70.0)) * 0.4) * 0.01 + 0.04
+	for k in FC_CURVES:
 		if out.has(k):
-			out[k] = clamp(m[k][0] + float(out[k]) * m[k][1], 1.0, m[k][2])
-	# Pace is the FC 26 PAC rating over ten (Mbappe 97 = 9.7), like the original game's speeds, and
-	# nobody goes past 10.
-	if not keeper and out.get("explosive", false):
-		out["speed"] = min(float(out["speed"]) + EXPLOSIVE_PACE, 10.0)
+			out[k] = _fcCurve(FC_CURVES[k], float(out[k]))
+	if out.get("explosive", false):
+		out["speed"] = min(float(out["speed"]) + EXPLOSIVE_PACE, FC_PACE_CAP)
+	# Everyone has the original game's body size; ratings decide duels, not oversized hitboxes.
+	out.erase("hitbox")
 	return out
 
 # A copy of the whole team in game numbers (itself if it already is).

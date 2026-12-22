@@ -1,5 +1,7 @@
 extends Control
 
+const FCUI = preload("res://Scenes/FCUI.gd")
+
 var teams
 var teamfiles
 var selteams = []
@@ -54,6 +56,7 @@ func _ready():
 	_on_CupTeams_item_selected(t)
 	$ColorRect / CupTeams.ensure_current_is_visible()
 	$ColorRect / SelectBtn.grab_focus()
+	_fcLayout()
 	$Transition._wipeOn()
 func readLevel( var lev):
 	var dir = Directory.new()
@@ -108,6 +111,7 @@ func fillList():
 func _on_CupTeams_item_selected(index):
 	
 	playerTeam = selteams[index]
+	_fcName()
 	var shirt = "res://Images/player1.png"
 	var lev = 0
 	var t = teams[lev + playerTeam]
@@ -182,3 +186,30 @@ func _on_Button19_pressed():
 
 func _on_Button20_pressed():
 	pass
+
+var fcTeam = null
+
+func _fcName():
+	if fcTeam != null:
+		fcTeam.text = str(teams[playerTeam].teamname).to_upper()
+
+func _fcLayout():
+	var root = $ColorRect
+	var title = $ColorRect / Label.text
+	for n in ["Label", "ColorRect", "ColorRect2"]:
+		root.get_node(n).visible = false
+	var c = FCUI.chrome(root, title, "Select your nation")
+	FCUI.panel(c, 28, 84, 300, 424)
+	FCUI.panel(c, 340, 84, 663, 424)
+	FCUI.glow(c, 330, 90, 460, 400, Color(FCUI.ACC.r, FCUI.ACC.g, FCUI.ACC.b, 0.22))
+	FCUI.place($ColorRect / Label2, 44, 90, 260, 32)
+	$ColorRect / Label2.text = "NATIONS"
+	FCUI.text($ColorRect / Label2, 20, FCUI.TXT)
+	FCUI.list($ColorRect / CupTeams, 29, 128, 298, 372)
+	FCUI.place($ColorRect / ViewportContainer, 450, 90, 230, 412)
+	FCUI.place($ColorRect / ViewportContainer2, 710, 110, 256, 256)
+	FCUI.label(c, "YOUR NATION", 700, 400, 280, 20, 15, FCUI.ACC, Label.ALIGN_CENTER, false)
+	fcTeam = FCUI.label(c, "", 690, 420, 300, 44, 34, FCUI.TXT, Label.ALIGN_CENTER)
+	_fcName()
+	$ColorRect / ContinueButton.text = "Load"
+	FCUI.footer($ColorRect / backBtn, $ColorRect / SelectBtn, [$ColorRect / ContinueButton])

@@ -13,6 +13,6 @@ __meta__ = {
 }
 
 [node name="TextureRect" type="ColorRect" parent="."]
-margin_right = 40.0
-margin_bottom = 40.0
-color = Color( 0.203922, 0.501961, 0.141176, 1 )
+margin_right = 1031.0
+margin_bottom = 580.0
+color = Color( 0.039, 0.043, 0.059, 1 )

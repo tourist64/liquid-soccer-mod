@@ -826,6 +826,9 @@ func _process(delta):
 	_mp_apply_remote_controls()
 	_mp_publish_replica_state(delta)
 	_updateRemontada()
+	if team1 != null and team2 != null:
+		team1._cornerTick(delta)
+		team2._cornerTick(delta)
 
 	if recording:
 		frame += 1
@@ -2341,7 +2344,7 @@ func _marker():
 		var mat = SpatialMaterial.new()
 		mat.flags_unshaded = true
 		mat.flags_transparent = true
-		mat.albedo_color = Color(0.31, 0.96, 0.66, 0.85)
+		mat.albedo_color = Color(0.12, 0.96, 0.51, 0.85)
 		var ring = MeshInstance.new()
 		var cm = CylinderMesh.new()
 		cm.top_radius = 6.0 * Global.ps
@@ -2361,7 +2364,7 @@ func _marker():
 		var hmat = SpatialMaterial.new()
 		hmat.flags_unshaded = true
 		hmat.flags_transparent = true
-		hmat.albedo_color = Color(0.31, 0.96, 0.66, 0.22)
+		hmat.albedo_color = Color(0.12, 0.96, 0.51, 0.22)
 		hole.material_override = hmat
 		hole.translation.y = 0.05
 		cornerMarker.add_child(hole)

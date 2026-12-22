@@ -36,7 +36,7 @@ script = ExtResource( 5 )
 margin_right = 1031.0
 margin_bottom = 580.0
 rect_pivot_offset = Vector2( -726.805, 449.317 )
-color = Color( 0.035, 0.05, 0.11, 1 )
+color = Color( 0.039, 0.043, 0.059, 1 )
 
 [node name="ColorRect" type="ColorRect" parent="ColorRect"]
 self_modulate = Color( 1, 1, 1, 0.745098 )
@@ -44,7 +44,7 @@ margin_left = 148.0
 margin_top = -4.0
 margin_right = 240.0
 margin_bottom = 582.0
-color = Color( 0.08, 0.11, 0.21, 1 )
+color = Color( 0.094, 0.106, 0.133, 1 )
 
 [node name="ColorRect2" type="ColorRect" parent="ColorRect"]
 self_modulate = Color( 1, 1, 1, 0.396078 )
@@ -172,7 +172,7 @@ margin_bottom = 1.81995
 text = "load..."
 
 [node name="Label2" type="Label" parent="ColorRect"]
-modulate = Color( 0.31, 0.96, 0.66, 1 )
+modulate = Color( 0.12, 0.96, 0.51, 1 )
 anchor_left = 0.122
 anchor_top = 0.123
 anchor_right = 0.168
