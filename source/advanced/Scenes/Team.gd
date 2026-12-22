@@ -1517,19 +1517,31 @@ func _looseBall():
 		return false
 	return not posession and passto == null and not opponent.posession and opponent.passto == null
 
-# --- Tactics (pause menu): mentality moves the whole team up or back, the defensive line moves the
-# back line on top of that. -1 / 0 / +1.
+# --- Tactics: -1 / 0 / +1. Balanced (0) is the side's own way of playing, so a defensive club
+# still defends deep on it. High and low are for a situation, picked by the manager in the pause
+# menu or by the AI from the score and the clock. Both start from the side's own shape and go
+# further the same way, within limits that keep the back line from being left exposed.
 var tactMentality = 0
 var tactLine = 0
-# Pressing (pause menu): -1 low block, 0 balanced, 1 high press.
+# Pressing: -1 low block, 0 balanced, 1 high press.
 var tactPress = 0
-const HIGH_PRESS_EXTRA = 2
+const HIGH_PRESS_EXTRA = 1
+const HIGH_PRESS_MAX = 4            # never more men than this on the ball
 const TACT_MENTALITY_SHIFT = 15.0
-const TACT_LINE_SHIFT = 16.0
-const TACT_LOW_BLOCK_DROP = 20.0
-const TACT_LOW_BLOCK_NARROW = 0.8
+const TACT_LINE_SHIFT = 14.0
+const TACT_LOW_BLOCK_DROP = 16.0
+const TACT_LOW_BLOCK_NARROW = 0.85
 const TACT_HIGH_PRESS_PUSH = 14.0
-# AI sides pick their mentality from the score and the clock, like a manager would.
+const TACT_HIGH_PRESS_LINE = 8.0    # the back line follows a high press up only part of the way
+# However many of the settings are on, this is as far as they move a man in total.
+const TACT_MAX_SHIFT = 26.0
+const TACT_MAX_LINE_UP = 18.0
+# Tactics never take the back line closer to halfway than this, or anyone deeper than this.
+const TACT_LINE_CEILING = - 25.0
+const TACT_FLOOR = - 118.0
+
+# AI sides pick from the score and the share of the match left, like a manager would. They play
+# their own way until the match calls for something else.
 func _aiMentality(diff, left):
 	var m = 0
 	if diff < -1 or (diff < 0 and left < 0.4):
@@ -1537,22 +1549,37 @@ func _aiMentality(diff, left):
 	elif (diff > 1 and left < 0.5) or (diff > 0 and left < 0.25):
 		m = -1
 	tactMentality = m
+	var press = 0
+	if (diff < 0 and left < 0.3) or (diff < -1 and left < 0.5):
+		press = 1
+	elif (diff > 0 and left < 0.15) or (diff > 1 and left < 0.3):
+		press = -1
+	tactPress = press
 
 func _tactShift(p, pid):
 	if pid == 0 or (tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:
 		return p
+	var inLine = _lineIds().has(pid)
 	var dx = tactMentality * TACT_MENTALITY_SHIFT
 	# Out of possession a low block drops deep and squeezes narrow around the box; a high press
-	# pushes the whole shape up to win it back in their half.
+	# pushes the shape up to win it back in their half.
 	if not posession:
 		if tactPress < 0:
 			dx -= TACT_LOW_BLOCK_DROP
 			p.z *= TACT_LOW_BLOCK_NARROW
 		elif tactPress > 0:
-			dx += TACT_HIGH_PRESS_PUSH
-	if _lineIds().has(pid):
+			dx += TACT_HIGH_PRESS_LINE if inLine else TACT_HIGH_PRESS_PUSH
+	if inLine:
 		dx += tactLine * TACT_LINE_SHIFT
-	p.x = clamp(p.x + playDir * dx * Global.ps, - 130.0 * Global.ps, 130.0 * Global.ps)
+	dx = clamp(dx, - TACT_MAX_SHIFT, TACT_MAX_LINE_UP if inLine else TACT_MAX_SHIFT)
+	# The limits only stop the extra shift: a man whose own spot is past one stays where he is.
+	var own = p.x * playDir / Global.ps
+	var to = own + dx
+	if dx > 0.0:
+		to = min(to, max(own, TACT_LINE_CEILING if inLine and not posession else 130.0))
+	else:
+		to = max(to, min(own, TACT_FLOOR))
+	p.x = clamp(to, - 130.0, 130.0) * playDir * Global.ps
 	return p
 
 # --- Arsenal corners ----------------------------------------------------------------------------
@@ -2012,7 +2039,10 @@ func _counterPresser(p):
 		var mate = players[i]
 		if mate != p and i != tdata.anchorId and not _backLineHolds(mate) and mate.translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
-	return nearer < max(tdata.counterPressers, 1) + (HIGH_PRESS_EXTRA if tactPress > 0 else 0)
+	var men = max(tdata.counterPressers, 1)
+	if tactPress > 0:
+		men = max(men, min(men + HIGH_PRESS_EXTRA, HIGH_PRESS_MAX))
+	return nearer < men
 
 func _pepLine(line, ids):
 	# Vertical compactness: never more than PEP_MAX_GAP behind the midfield line.

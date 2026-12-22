@@ -84,7 +84,7 @@ func _ready():
 		$DialogSettings / CamButton.select(Global.config.get_value("gfx", "elevenview", 0))
 	
 const TACT_NAMES = ["Defensive", "Balanced", "Attacking"]
-const LINE_NAMES = ["Deep", "Normal", "High"]
+const LINE_NAMES = ["Low", "Balanced", "High"]
 const PRESS_NAMES = ["Low block", "Balanced", "High press"]
 var tactBtns = []
 func _addTacticsButtons():
