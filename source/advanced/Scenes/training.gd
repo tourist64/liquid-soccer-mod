@@ -23,6 +23,11 @@ var posession = false
 var AIteam = false
 var instructions = []
 var currI = - 1
+# Looked up on the match by players, the ball and the pause menu.
+var cornerAim = null
+var kickTaker = null
+var startframe = 0
+var score = [0, 0]
 
 func _ready():
 	Global.game = self
@@ -76,6 +81,12 @@ func _ready():
 	
 	$Goal2 / Nets / Nettest._calcNet()
 	$Players.Game = self
+	$Players.goalL = $Goal2 / Left.get_global_transform().origin
+	$Players.goalR = $Goal2 / Right.get_global_transform().origin
+	$Players.goal = $Goal2 / Center.get_global_transform().origin
+	$Players.dGoal = $Goal.get_global_transform().origin
+	team1 = $Players
+	team2 = $Players
 	hud._tutorial()
 	ctask = task.MOVE
 	ntask = task.MOVE
@@ -189,6 +200,8 @@ func _oob( var _foo):
 		
 		
 
+func _flashMove(_text):
+	pass
 func _hitP():
 	pass
 func _slide():

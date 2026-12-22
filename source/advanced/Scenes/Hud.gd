@@ -1316,6 +1316,15 @@ func _fcRefreshPause():
 	if not has_node("DialogPause/FCRightTitle"):
 		return
 	var d = $DialogPause
+	# The tutorial has no teams or match facts, just the controls.
+	if Global.isTutorial:
+		$DialogPause / Control.visible = true
+		d.get_node("FCRightTitle").text = "CONTROLS"
+		for n in ["FCScoreLine", "FCT1", "FCT2", "KeysButton"] + tactBtns:
+			var c = d.get_node_or_null(n) if n is String else n
+			if c != null:
+				c.visible = false
+		return
 	_fcRegister()
 	var mins = $GameTime.text
 	d.get_node("FCScoreLine").text = Global.t1.shortname + "  " + $Score1.text + " - " + $Score2.text + "  " + Global.t2.shortname + "     " + mins
