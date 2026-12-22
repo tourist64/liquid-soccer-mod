@@ -18,7 +18,7 @@ func _ready():
 	if OS.has_feature("HTML5"):
 		JavaScript.eval("window.slsMultiplayerEnsure && window.slsMultiplayerEnsure()", true)
 	else:
-		_set_status("O multiplayer funciona na versão publicada no navegador.")
+		_set_status("Multiplayer works in the browser version.")
 
 
 func _process(delta):
@@ -41,11 +41,11 @@ func _process(delta):
 	var host = bool(state.get("host", false))
 	busy = bridge_busy
 	$Screens/CreateScreen/CreateConfirm.disabled = bridge_busy or (host and connected)
-	$Screens/CreateScreen/CreateConfirm.text = "Conectando..." if bridge_busy else ("Sala criada" if host and connected else "Criar sala")
+	$Screens/CreateScreen/CreateConfirm.text = "Connecting..." if bridge_busy else ("Room created" if host and connected else "Create room")
 	$Screens/CreateScreen/Start.visible = host and connected
 	$Screens/CreateScreen/Start.disabled = not connected
 	$Screens/RoomsScreen/JoinSelected.disabled = bool(state.get("busy", false))
-	$Screens/RoomsScreen/JoinSelected.text = "Conectando..." if bridge_busy else "Entrar na sala"
+	$Screens/RoomsScreen/JoinSelected.text = "Connecting..." if bridge_busy else "Join room"
 	$Screens/RoomsScreen/Refresh.disabled = bool(state.get("rooms_busy", false))
 
 	var status = str(state.get("status", ""))
@@ -77,25 +77,25 @@ func _js_string(value):
 func _on_Continue_pressed():
 	nickname = $Screens/NicknameScreen/Nickname.text.strip_edges()
 	if nickname == "":
-		_set_status("Digite um nickname para continuar.")
+		_set_status("Enter a nickname to continue.")
 		$Screens/NicknameScreen/Nickname.grab_focus()
 		return
 
 	_show_screen("ChoiceScreen")
-	_set_status("Nickname salvo. Escolha criar uma sala ou entrar em uma existente.")
+	_set_status("Nickname saved. Create a room or join one.")
 
 
 func _on_Create_choice_pressed():
 	_show_screen("CreateScreen")
 	$Screens/CreateScreen/Room.grab_focus()
-	_set_status("Defina o nome e a senha da sala.")
+	_set_status("Choose a room name and password.")
 
 
 func _on_Enter_choice_pressed():
 	_show_screen("RoomsScreen")
 	waiting_for_connection = true
 	poll_elapsed = 0.0
-	_set_status("Procurando salas disponíveis...")
+	_set_status("Looking for rooms...")
 	if OS.has_feature("HTML5"):
 		JavaScript.eval("window.slsMultiplayerListRooms && window.slsMultiplayerListRooms()", true)
 
@@ -103,7 +103,7 @@ func _on_Enter_choice_pressed():
 func _on_Refresh_pressed():
 	waiting_for_connection = true
 	poll_elapsed = 0.0
-	_set_status("Atualizando salas disponíveis...")
+	_set_status("Refreshing rooms...")
 	if OS.has_feature("HTML5"):
 		JavaScript.eval("window.slsMultiplayerListRooms && window.slsMultiplayerListRooms()", true)
 
@@ -119,12 +119,12 @@ func _update_rooms(rooms):
 	for room in rooms:
 		if typeof(room) == TYPE_DICTIONARY:
 			var index = $Screens/RoomsScreen/RoomList.get_item_count()
-			$Screens/RoomsScreen/RoomList.add_item(str(room.get("name", "Sala")))
+			$Screens/RoomsScreen/RoomList.add_item(str(room.get("name", "Room")))
 			$Screens/RoomsScreen/RoomList.set_item_metadata(index, str(room.get("id", "")))
 	if rooms.size() == 0:
-		_set_status("Nenhuma sala encontrada. Crie uma sala ou atualize a lista.")
+		_set_status("No rooms found. Create one or refresh the list.")
 	else:
-		_set_status("Selecione uma sala e informe a senha para entrar.")
+		_set_status("Select a room and enter the password.")
 
 
 func _on_Create_confirm_pressed():
@@ -133,14 +133,14 @@ func _on_Create_confirm_pressed():
 	var room = $Screens/CreateScreen/Room.text.strip_edges()
 	var password = $Screens/CreateScreen/Password.text
 	if room == "" or password == "":
-		_set_status("Preencha o nome e a senha da sala.")
+		_set_status("Enter a room name and password.")
 		return
 	busy = true
 	waiting_for_connection = true
 	poll_elapsed = 0.0
 	$Screens/CreateScreen/CreateConfirm.disabled = true
-	$Screens/CreateScreen/CreateConfirm.text = "Conectando..."
-	_set_status("Conectando à sala...")
+	$Screens/CreateScreen/CreateConfirm.text = "Connecting..."
+	_set_status("Connecting to the room...")
 	if OS.has_feature("HTML5"):
 		var call = "window.slsMultiplayerCreate(%s,%s,%s)" % [_js_string(nickname), _js_string(room), _js_string(password)]
 		JavaScript.eval(call, true)
@@ -151,19 +151,19 @@ func _on_Join_selected_pressed():
 		return
 	var selected = $Screens/RoomsScreen/RoomList.get_selected_items()
 	if selected.size() == 0:
-		_set_status("Selecione uma sala primeiro.")
+		_set_status("Select a room first.")
 		return
 	var password = $Screens/RoomsScreen/Password.text
 	if password == "":
-		_set_status("Digite a senha da sala.")
+		_set_status("Enter the room password.")
 		return
 	var room_id = str($Screens/RoomsScreen/RoomList.get_item_metadata(selected[0]))
 	busy = true
 	waiting_for_connection = true
 	poll_elapsed = 0.0
 	$Screens/RoomsScreen/JoinSelected.disabled = true
-	$Screens/RoomsScreen/JoinSelected.text = "Conectando..."
-	_set_status("Conectando à sala...")
+	$Screens/RoomsScreen/JoinSelected.text = "Connecting..."
+	_set_status("Connecting to the room...")
 	if OS.has_feature("HTML5"):
 		var call = "window.slsMultiplayerJoin(%s,%s,%s)" % [_js_string(nickname), _js_string(room_id), _js_string(password)]
 		JavaScript.eval(call, true)
@@ -171,7 +171,7 @@ func _on_Join_selected_pressed():
 
 func _on_Start_pressed():
 	if OS.has_feature("HTML5"):
-		_set_status("Iniciando partida...")
+		_set_status("Starting match...")
 		JavaScript.eval("window.slsMultiplayerStart && window.slsMultiplayerStart()", true)
 
 

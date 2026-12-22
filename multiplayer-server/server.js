@@ -28,9 +28,9 @@ function roomKey(value) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let body = "";
-    req.on("data", chunk => { body += chunk; if (body.length > 100000) reject(new Error("payload grande")); });
+    req.on("data", chunk => { body += chunk; if (body.length > 100000) reject(new Error("Payload too large")); });
     req.on("end", () => {
-      try { resolve(body ? JSON.parse(body) : {}); } catch (_error) { reject(new Error("JSON inválido")); }
+      try { resolve(body ? JSON.parse(body) : {}); } catch (_error) { reject(new Error("Invalid JSON")); }
     });
     req.on("error", reject);
   });
@@ -38,8 +38,8 @@ function readBody(req) {
 
 function getRoom(body) {
   const room = rooms.get(roomKey(body.room));
-  if (!room) throw new Error("Sala não encontrada.");
-  if (body.client !== "host" && body.client !== "guest") throw new Error("Cliente inválido.");
+  if (!room) throw new Error("Room not found.");
+  if (body.client !== "host" && body.client !== "guest") throw new Error("Invalid client.");
   room.lastActivity = Date.now();
   return room;
 }
@@ -59,13 +59,13 @@ async function handle(req, res) {
       .map(([id, room]) => ({id, name: room.name, players: 1}));
     return json(res, 200, {rooms: available});
   }
-  if (req.method !== "POST") return json(res, 404, {error: "Rota não encontrada."});
+  if (req.method !== "POST") return json(res, 404, {error: "Route not found."});
 
   const body = await readBody(req);
   if (url.pathname === "/create") {
     const key = roomKey(body.room);
-    if (!key || !body.password || !body.nickname) throw new Error("Preencha nickname, sala e senha.");
-    if (rooms.has(key)) throw new Error("Sala já existe.");
+    if (!key || !body.password || !body.nickname) throw new Error("Enter a nickname, room and password.");
+    if (rooms.has(key)) throw new Error("Room already exists.");
     rooms.set(key, {
       name: clean(body.room), password: String(body.password), host: {nickname: clean(body.nickname)}, guest: null,
       queues: {host: [], guest: []}, lastActivity: Date.now()
@@ -74,9 +74,9 @@ async function handle(req, res) {
   }
   if (url.pathname === "/join") {
     const room = rooms.get(roomKey(body.room));
-    if (!room) throw new Error("Sala não encontrada.");
-    if (room.password !== String(body.password || "")) throw new Error("Senha incorreta.");
-    if (room.guest) throw new Error("A sala já está cheia.");
+    if (!room) throw new Error("Room not found.");
+    if (room.password !== String(body.password || "")) throw new Error("Wrong password.");
+    if (room.guest) throw new Error("The room is full.");
     room.guest = {nickname: clean(body.nickname)};
     room.lastActivity = Date.now();
     enqueue(room, "host", {type: "join", nickname: room.guest.nickname});
@@ -89,7 +89,7 @@ async function handle(req, res) {
     return json(res, 200, {messages});
   }
   if (url.pathname === "/send") {
-    if (body.to !== "host" && body.to !== "guest") throw new Error("Destinatário inválido.");
+    if (body.to !== "host" && body.to !== "guest") throw new Error("Invalid recipient.");
     enqueue(room, body.to, body.message || {});
     return json(res, 200, {ok: true});
   }
@@ -99,7 +99,7 @@ async function handle(req, res) {
     else room.guest = null;
     return json(res, 200, {ok: true});
   }
-  return json(res, 404, {error: "Rota não encontrada."});
+  return json(res, 404, {error: "Route not found."});
 }
 
 setInterval(() => {
@@ -110,4 +110,4 @@ setInterval(() => {
 const server = http.createServer((req, res) => {
   handle(req, res).catch(error => json(res, 400, {error: error.message}));
 });
-server.listen(port, "0.0.0.0", () => console.log(`Sinalização HTTP na porta ${port}`));
+server.listen(port, "0.0.0.0", () => console.log(`HTTP signaling on port ${port}`));

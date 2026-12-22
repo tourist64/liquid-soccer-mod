@@ -2,10 +2,10 @@
   "use strict";
 
   const protocol = window.SLSMultiplayerProtocol;
-  if (!protocol) throw new Error("Núcleo do protocolo multiplayer não carregado");
+  if (!protocol) throw new Error("Multiplayer protocol not loaded");
 
   const state = {
-    status: "Digite seu nickname para começar.",
+    status: "Enter your nickname to start.",
     busy: false,
     rooms_busy: false,
     rooms: [],
@@ -47,7 +47,7 @@
       try {
         line += " " + (typeof details === "string" ? details : JSON.stringify(details));
       } catch (_error) {
-        line += " [detalhes indisponíveis]";
+        line += " [details unavailable]";
       }
     }
     logs.push(line);
@@ -77,7 +77,7 @@
     const panel = document.createElement("div");
     panel.style.cssText = "display:none;position:fixed;right:12px;bottom:52px;width:min(720px,calc(100vw - 24px));height:240px;z-index:20000;padding:10px;border:1px solid #f5ca70;border-radius:8px;background:rgba(4,15,22,.96);box-sizing:border-box";
     const copy = document.createElement("button");
-    copy.textContent = "Copiar logs";
+    copy.textContent = "Copy logs";
     copy.style.cssText = "padding:5px 9px;border:1px solid #f5ca70;border-radius:5px;background:#153d4a;color:#fff;font:12px sans-serif;cursor:pointer";
     debugOutput = document.createElement("pre");
     debugOutput.style.cssText = "height:190px;margin:8px 0 0;overflow:auto;white-space:pre-wrap;color:#d8eeee;font:11px monospace";
@@ -92,13 +92,22 @@
     document.body.appendChild(toggle);
   }
 
+  // Older servers answer in Portuguese.
+  const serverErrors = {
+    "Sala não encontrada.": "Room not found.",
+    "Preencha nickname, sala e senha.": "Enter a nickname, room and password.",
+    "Sala já existe.": "Room already exists.",
+    "Senha incorreta.": "Wrong password.",
+    "A sala já está cheia.": "The room is full."
+  };
+
   function setStatus(message) {
     if (state.status !== message) log("status:", message);
     state.status = message;
   }
 
   async function signalRequest(path, payload, method) {
-    if (!signalServerUrl) throw new Error("Servidor de sinalização não configurado");
+    if (!signalServerUrl) throw new Error("Signaling server not configured");
     const options = {method: method || (payload === undefined ? "GET" : "POST"), headers: {}};
     if (payload !== undefined) {
       options.headers["Content-Type"] = "application/json";
@@ -108,7 +117,7 @@
     const text = await response.text();
     let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch (_error) { data = {error: text}; }
-    if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
+    if (!response.ok) throw new Error(serverErrors[data.error] || data.error || ("HTTP " + response.status));
     return data;
   }
 
@@ -134,8 +143,8 @@
         const result = await signalRequest("/poll", roomData());
         for (const message of result.messages || []) await handleSignal(message);
       } catch (error) {
-        log("erro no polling", {message: error.message});
-        if (roomSession) setStatus("O servidor multiplayer não respondeu.");
+        log("polling error", {message: error.message});
+        if (roomSession) setStatus("The multiplayer server did not respond.");
       }
       if (roomSession) pollTimer = window.setTimeout(poll, 300);
     };
@@ -150,7 +159,7 @@
   function bindDataChannel(channel, isHost) {
     dataChannel = channel;
     channel.onopen = () => {
-      log("canal de controle aberto", {host: isHost});
+      log("control channel open", {host: isHost});
       state.connected = true;
       state.busy = false;
       if (isHost && pendingHostTeams) {
@@ -161,7 +170,7 @@
         channel.send(JSON.stringify({type: "team_request", path: pendingGuestTeam.path, alt: pendingGuestTeam.alt}));
         pendingGuestTeam = null;
       }
-      setStatus(isHost ? state.guest + " conectado. Clique em iniciar partida." : "Conectado. Aguardando o início.");
+      setStatus(isHost ? state.guest + " connected. Press start match." : "Connected. Waiting for the host to start.");
     };
     channel.onmessage = (event) => {
       let message;
@@ -172,7 +181,7 @@
       }
       if (!isHost && message.type === "start") {
         state.started = true;
-        setStatus("Partida iniciando...");
+        setStatus("Match starting...");
       }
       if (message.type === "teams" && !state.host) protocol.applyTeamsMessage(state, message);
       if (message.type === "game_state") {
@@ -193,7 +202,7 @@
       }
       if (message.type === "match_start") {
         state.match_started = true;
-        setStatus("Partida em andamento.");
+        setStatus("Match in progress.");
       }
     };
     channel.onclose = () => {
@@ -204,7 +213,7 @@
       state.match_started = false;
       remoteGameState = null;
       remoteGameStateVersion = 0;
-      setStatus("A conexão foi encerrada.");
+      setStatus("The connection was closed.");
     };
   }
 
@@ -214,7 +223,7 @@
       pendingCandidates.push(candidate);
       return;
     }
-    try { await rtc.addIceCandidate(candidate); } catch (error) { log("erro adicionando candidato ICE", {message: error.message}); }
+    try { await rtc.addIceCandidate(candidate); } catch (error) { log("error adding ICE candidate", {message: error.message}); }
   }
 
   async function flushCandidates() {
@@ -224,16 +233,16 @@
   }
 
   function createRtc(isHost) {
-    if (!window.RTCPeerConnection) throw new Error("WebRTC não disponível neste navegador");
+    if (!window.RTCPeerConnection) throw new Error("WebRTC is not available in this browser");
     rtc = new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]});
     rtc.onicecandidate = (event) => {
-      if (event.candidate) sendSignal({type: "candidate", candidate: event.candidate}, isHost ? "guest" : "host").catch((error) => log("erro enviando ICE", {message: error.message}));
+      if (event.candidate) sendSignal({type: "candidate", candidate: event.candidate}, isHost ? "guest" : "host").catch((error) => log("error sending ICE", {message: error.message}));
     };
     rtc.onconnectionstatechange = () => {
-      log("estado WebRTC", {state: rtc.connectionState});
+      log("WebRTC state", {state: rtc.connectionState});
       if (rtc.connectionState === "failed" || rtc.connectionState === "closed") {
         state.connected = false;
-        setStatus("A conexão WebRTC falhou.");
+        setStatus("The WebRTC connection failed.");
       }
     };
     if (isHost) {
@@ -249,10 +258,10 @@
       const offer = await rtc.createOffer();
       await rtc.setLocalDescription(offer);
       await sendSignal({type: "offer", description: rtc.localDescription}, "guest");
-      setStatus("Conectando com seu amigo...");
+      setStatus("Connecting to your friend...");
     } catch (error) {
-      log("erro criando oferta", {message: error.message, stack: error.stack});
-      setStatus("Não foi possível preparar a partida.");
+      log("error creating offer", {message: error.message, stack: error.stack});
+      setStatus("Could not set up the match.");
     }
   }
 
@@ -260,7 +269,7 @@
     if (!protocol.canStartMatch(state)) return;
     state.match_started = true;
     if (dataChannel && dataChannel.readyState === "open") dataChannel.send(JSON.stringify({type: "match_start"}));
-    setStatus("Partida em andamento.");
+    setStatus("Match in progress.");
   }
 
   function sendTeamsSnapshot() {
@@ -270,7 +279,7 @@
   }
 
   async function handleSignal(message) {
-    log("mensagem de sinalização", {type: message.type});
+    log("signaling message", {type: message.type});
     if (message.type === "join" && state.host) {
       state.guest = message.nickname;
       await createOffer();
@@ -283,77 +292,77 @@
         await rtc.setLocalDescription(answer);
         await sendSignal({type: "answer", description: rtc.localDescription}, "host");
       } catch (error) {
-        log("erro respondendo oferta", {message: error.message, stack: error.stack});
-        setStatus("Não foi possível entrar na partida.");
+        log("error answering offer", {message: error.message, stack: error.stack});
+        setStatus("Could not join the match.");
       }
     } else if (message.type === "answer" && state.host && rtc) {
       try {
         await rtc.setRemoteDescription(message.description);
         await flushCandidates();
-      } catch (error) { log("erro aceitando resposta", {message: error.message}); }
+      } catch (error) { log("error accepting answer", {message: error.message}); }
     } else if (message.type === "candidate") {
       await addCandidate(message.candidate);
     } else if (message.type === "left") {
       state.connected = false;
       state.started = false;
-      setStatus("O outro jogador saiu da sala.");
+      setStatus("The other player left the room.");
     }
   }
 
   async function listRooms() {
-    log("solicitando lista de salas");
+    log("requesting room list");
     state.rooms_busy = true;
     try {
       const result = await signalRequest("/rooms");
       state.rooms = (result.rooms || []).map(room => Object.assign({id: room.name}, room));
-      setStatus(state.rooms.length ? "Selecione uma sala e digite a senha para entrar." : "Nenhuma sala encontrada.");
-      log("salas recebidas", {total: state.rooms.length});
+      setStatus(state.rooms.length ? "Select a room and enter the password." : "No rooms found.");
+      log("rooms received", {total: state.rooms.length});
     } catch (error) {
-      log("erro listando salas", {message: error.message});
-      setStatus("Não foi possível buscar as salas.");
+      log("error listing rooms", {message: error.message});
+      setStatus("Could not load rooms.");
     } finally {
       state.rooms_busy = false;
     }
   }
 
   async function createRoom(nickname, room, password) {
-    log("pedido para criar sala", {nickname, room});
+    log("create room requested", {nickname, room});
     state.busy = true;
-    setStatus("Criando sala...");
+    setStatus("Creating room...");
     try {
       const result = await signalRequest("/create", {nickname, room, password});
       roomSession = {room: result.room, client: result.client};
       state.host = true;
       state.busy = false;
-      setStatus("Sala criada. Aguardando seu amigo entrar.");
+      setStatus("Room created. Waiting for your friend to join.");
       startPolling();
     } catch (error) {
-      log("erro criando sala", {message: error.message});
+      log("error creating room", {message: error.message});
       state.busy = false;
-      setStatus(error.message === "Sala já existe." ? error.message : "Não foi possível criar a sala.");
+      setStatus(error.message === "Room already exists." ? error.message : "Could not create the room.");
     }
   }
 
   async function joinRoom(nickname, room, password) {
-    log("pedido para entrar na sala", {nickname, room});
+    log("join room requested", {nickname, room});
     state.busy = true;
-    setStatus("Entrando na sala...");
+    setStatus("Joining room...");
     try {
       const result = await signalRequest("/join", {nickname, room, password});
       roomSession = {room: result.room, client: result.client};
       state.host = false;
       state.busy = false;
-      setStatus("Sala encontrada. Negociando conexão...");
+      setStatus("Room found. Connecting...");
       startPolling();
     } catch (error) {
-      log("erro entrando na sala", {message: error.message});
+      log("error joining room", {message: error.message});
       state.busy = false;
-      setStatus(error.message || "Não foi possível entrar na sala.");
+      setStatus(error.message || "Could not join the room.");
     }
   }
 
   window.slsMultiplayerEnsure = () => {
-    if (!signalServerUrl) setStatus("Servidor multiplayer não configurado.");
+    if (!signalServerUrl) setStatus("Multiplayer server not configured.");
   };
   window.slsMultiplayerState = () => JSON.stringify(state);
   window.slsMultiplayerGetLogs = () => logs.join("\n");
@@ -386,11 +395,11 @@
   window.slsMultiplayerReady = () => {
     if (!dataChannel || dataChannel.readyState !== "open") return;
     if (!state.host) {
-      setStatus("Aguardando o host iniciar a partida.");
+      setStatus("Waiting for the host to start the match.");
       return;
     }
     if (!state.started || !state.team1 || !state.team2) {
-      setStatus("Aguardando a escolha dos dois times.");
+      setStatus("Waiting for both teams to be picked.");
       return;
     }
     state.team1_ready = true;
@@ -416,10 +425,10 @@
     remoteGameStateVersion = 0;
     remoteKeyQueue.length = 0;
     dataChannel.send(JSON.stringify({type: "start"}));
-    setStatus("Partida iniciando...");
+    setStatus("Match starting...");
   };
   window.slsMultiplayerLeave = () => {
-    log("saindo da sala");
+    log("leaving room");
     if (roomSession) signalRequest("/leave", roomData()).catch(() => {});
     stopPolling();
     if (dataChannel) dataChannel.close();
@@ -459,5 +468,5 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", installDebugPanel);
   else installDebugPanel();
-  log("bridge multiplayer inicializado", {url: window.location.href, signal_server: signalServerUrl || "não configurado"});
+  log("multiplayer bridge ready", {url: window.location.href, signal_server: signalServerUrl || "not configured"});
 })();

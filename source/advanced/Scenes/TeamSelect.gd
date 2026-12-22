@@ -175,14 +175,14 @@ func _mp_update_selection_ui(state):
 	var teams_received = _mp_has_teams(state)
 	if mp_host:
 		$TextureRect / GoGame.disabled = not teams_received
-		$TextureRect / GoGame.text = "Iniciar partida" if teams_received else "Aguardando escolha do convidado"
-		$TextureRect / Label2.text = "Times sincronizados" if teams_received else "Aguardando convidado"
+		$TextureRect / GoGame.text = "Start match" if teams_received else "Waiting for guest's pick"
+		$TextureRect / Label2.text = "Teams ready" if teams_received else "Waiting for guest"
 		return
 	$TextureRect / AwayTeams.disabled = not teams_received
 	$TextureRect / T2Alt.disabled = not teams_received
 	$TextureRect / GoGame.disabled = true
-	$TextureRect / GoGame.text = "Aguardando host"
-	$TextureRect / Label2.text = "Escolha seu time" if teams_received else "Recebendo time do host"
+	$TextureRect / GoGame.text = "Waiting for host"
+	$TextureRect / Label2.text = "Pick your team" if teams_received else "Getting host's team"
 
 
 func _setup_multiplayer():
@@ -195,12 +195,12 @@ func _setup_multiplayer():
 	$TextureRect / AwayTeams.disabled = mp_host
 	$TextureRect / T1Alt.disabled = not mp_host
 	$TextureRect / T2Alt.disabled = mp_host
-	$TextureRect / GoGame.text = "Confirmar time"
-	$TextureRect / Label2.text = "Aguardando host"
+	$TextureRect / GoGame.text = "Confirm team"
+	$TextureRect / Label2.text = "Waiting for host"
 	mp_configured = true
 	_mp_configure_single_team_selector()
 	if mp_host:
-		$TextureRect / Label2.text = "Aguardando convidado"
+		$TextureRect / Label2.text = "Waiting for guest"
 		_mp_publish_current_selection()
 	else:
 		$TextureRect / AwayTeams.disabled = true
