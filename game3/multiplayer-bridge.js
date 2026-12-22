@@ -319,7 +319,7 @@
       log("rooms received", {total: state.rooms.length});
     } catch (error) {
       log("error listing rooms", {message: error.message});
-      setStatus("Could not load rooms.");
+      setStatus(error.message || "Could not load rooms.");
     } finally {
       state.rooms_busy = false;
     }
@@ -339,7 +339,7 @@
     } catch (error) {
       log("error creating room", {message: error.message});
       state.busy = false;
-      setStatus(error.message === "Room already exists." ? error.message : "Could not create the room.");
+      setStatus(error.message || "Could not create the room.");
     }
   }
 

@@ -535,8 +535,17 @@ func _mp_enable_replica():
 			player.set_physics_process(false)
 			player.AI.set_process(false)
 			player.AI.set_physics_process(false)
+	_mp_stop_areas(self)
 	set_process(true)
 	set_physics_process(true)
+
+
+# Touches, tackles and goals are the host's to decide, so nothing on this copy may react to them.
+func _mp_stop_areas(node):
+	if node is Area:
+		node.set_deferred("monitoring", false)
+	for child in node.get_children():
+		_mp_stop_areas(child)
 
 
 func _mp_apply_remote_controls():
@@ -586,9 +595,12 @@ func _mp_publish_replica_state(delta):
 	var players = []
 	var rendered_ball = replayBall if state == gameState.REPLAY else ball
 	for current_team in [team1, team2]:
-		for player_index in range(min(7, current_team.players.size())):
+		for player_index in range(min(Global.squad, current_team.players.size())):
 			var player = current_team.players[player_index]
-			var animation = player.AI.astate
+			var animation = player.AI.get("astate")
+			if animation == null:
+				# Keepers keep it on the animation itself.
+				animation = player.myAState.get_current_node() if player.myAState != null else ""
 			if state == gameState.REPLAY:
 				animation = player.myRoot._getState()
 			players.append([player.translation.x, player.translation.y, player.translation.z, player.rotation.x, player.rotation.y, player.rotation.z, animation])
@@ -629,7 +641,7 @@ func _mp_apply_replica_state():
 	if typeof(player_states) == TYPE_ARRAY:
 		var player_number = 0
 		for current_team in [team1, team2]:
-			for player_index in range(min(7, current_team.players.size())):
+			for player_index in range(min(Global.squad, current_team.players.size())):
 				if player_number >= player_states.size():
 					break
 				var player_state = player_states[player_number]
@@ -953,7 +965,8 @@ func _unstickBall(delta):
 		best._on_TrapArea_body_entered(ball)
 
 func _physics_process(delta):
-	_unstickBall(delta)
+	if not mp_replica:
+		_unstickBall(delta)
 	if Global.elevenMode and ball and state != gameState.REPLAY and not ball.visible:
 		ball.visible = true
 	if mp_replica:

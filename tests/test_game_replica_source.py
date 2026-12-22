@@ -27,6 +27,14 @@ class GameReplicaSourceTests(unittest.TestCase):
         self.assertIn("player._mp_apply_visual_state", source)
         self.assertIn("func _mp_apply_replica_presentation():", source)
 
+    def test_everyone_on_the_pitch_can_show_the_hosts_animation(self):
+        for name in ("Player.gd", "Keeper.gd"):
+            self.assertIn("func _mp_apply_visual_state(animation):", SOURCE.with_name(name).read_text(encoding="utf-8"), name)
+
+    def test_every_player_is_sent(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertEqual(2, source.count("range(min(Global.squad, current_team.players.size()))"))
+
     def test_replica_receives_visual_state_with_authoritative_snapshot(self):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn("_mp_apply_referee_state", source)

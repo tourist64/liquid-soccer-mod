@@ -96,6 +96,14 @@ var jflip = 1
 var mv = null
 var mvt = null
 
+# Online, the joining player's copy only shows what the host sends: play this animation.
+func _mp_apply_visual_state(animation):
+	if animation == "" or animation == "Null" or myAState == null:
+		return
+	myATree.active = true
+	if myAState.get_current_node() != animation:
+		myAState.travel(animation)
+
 func _ready():
 	velocity = Vector3(0, 0, 0)
 	heading = Vector3(1, 0, 0)
