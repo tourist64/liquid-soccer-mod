@@ -64,6 +64,19 @@ var lastjx = 0.0
 var lastjy = 0.0
 var kotarget = Vector3.ZERO
 var isCorner = false
+# Seconds since the corner we are defending was taken.
+var cornerAge = 0.0
+const CORNER_OVER_AFTER = 6.0
+const CORNER_OVER_DEPTH = 90.0
+# The corner is over once the ball is well clear of our box or a few seconds have passed. Until this
+# only a foul, an offside or a save ended it, so man marking stayed off long after the corner.
+func _cornerTick(delta):
+	if not isCorner or not Global.gameOn:
+		cornerAge = 0.0
+		return
+	cornerAge += delta
+	if cornerAge > CORNER_OVER_AFTER or abs(Global.ballpos.x - dGoal.x) > CORNER_OVER_DEPTH * Global.ps:
+		isCorner = false
 
 enum teamState{INTRO, LINEUP, KICKOFF, DEFEND, ATTACK, GOAL, CONCEDED, REPLAY, HALFTIME, ENDGAME, FOUL, FOULED, PENALTY, PEN, SHOOTOUT, PLAY}
 var state
@@ -2206,14 +2219,16 @@ const MARK_BEHIND_BALL = 25.0     # attackers up to this far behind the ball (to
 const MARK_NEAR_BALL = 30.0       # as does any attacker this close to the ball
 const MARK_MAX_DEPTH = 200.0      # nobody follows a man further than this from our goal
 const MARK_TIGHT = 3.0            # goal-side gap on a man near the ball...
-const MARK_LOOSE = 9.0            # ...and on a man far from it, leaning towards the ball
+const MARK_LOOSE = 6.0            # ...and on a man far from it, leaning towards the ball
 const MARK_LOOSE_FROM = 15.0      # the gap opens from this far from the ball...
 const MARK_LOOSE_AT = 80.0        # ...to fully loose at this distance
 const MARK_REASSIGN_FRAMES = 45   # full reassignment this often; in between a mark only changes when it's lost
 const MARK_KEEP = 0.6             # on a reassignment, a player's distance to his own man counts this much
 const MARK_SPRINT = 10.0          # further than this from his spot: sprint
-const MARK_PACK_DEPTH = 38.0      # packing the box, the same box as AI.PACK_DEPTH/PACK_WIDTH
-const MARK_PACK_WIDTH = 50.0
+# Packing the box: men in the box come first (nearest our goal), then those waiting around the edge.
+const MARK_PACK_DEPTH = 70.0
+const MARK_PACK_WIDTH = 70.0
+const MARK_LEAD = 0.3             # seconds of his run to stay ahead of
 var manMarksFrame = - 1
 var manMarksFull = - 1000
 var manMarks = {}                 # our player -> the attacker he marks
@@ -2241,7 +2256,7 @@ func _markable(o, carrier):
 	var depth = abs(o.translation.x - dGoal.x)
 	if depth > MARK_MAX_DEPTH * Global.ps:
 		return false
-	# Packing the box: only men who come inside it.
+	# Packing the box: nobody is followed further out than its edge.
 	if _packingBox() and (depth > MARK_PACK_DEPTH * Global.ps or abs(o.translation.z) > MARK_PACK_WIDTH * Global.ps):
 		return false
 	if depth <= abs(Global.ballpos.x - dGoal.x) + MARK_BEHIND_BALL * Global.ps:
@@ -2286,6 +2301,21 @@ func _assignManMarks():
 			break
 		manMarks[best] = o
 		free.erase(best)
+	if full:
+		_swapMarks()
+
+# Two markers trade men when that saves the pair of them running.
+func _swapMarks():
+	var ps = manMarks.keys()
+	for a in range(ps.size()):
+		for b in range(a + 1, ps.size()):
+			var oa = manMarks[ps[a]]
+			var ob = manMarks[ps[b]]
+			var now = max(ps[a].translation.distance_to(oa.translation), ps[b].translation.distance_to(ob.translation))
+			var then = max(ps[a].translation.distance_to(ob.translation), ps[b].translation.distance_to(oa.translation))
+			if then < now * 0.85:
+				manMarks[ps[a]] = ob
+				manMarks[ps[b]] = oa
 
 # Where this player stands to mark his man, or null when he has none.
 func _manMarkAllSpot(p):
@@ -2297,7 +2327,7 @@ func _manMarkAllSpot(p):
 	var man = manMarks.get(p)
 	if man == null:
 		return null
-	var at = man.translation + man.velocity * 0.2
+	var at = man.translation + man.velocity * MARK_LEAD
 	at.y = 0.0
 	var bp = Global.ballpos
 	bp.y = 0.0

@@ -826,6 +826,9 @@ func _process(delta):
 	_mp_apply_remote_controls()
 	_mp_publish_replica_state(delta)
 	_updateRemontada()
+	if team1 != null and team2 != null:
+		team1._cornerTick(delta)
+		team2._cornerTick(delta)
 
 	if recording:
 		frame += 1
