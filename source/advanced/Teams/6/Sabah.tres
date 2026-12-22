@@ -118,12 +118,11 @@ player6 = {
 "facehair": 2,
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 6,
-"stamina": 35,
 "name": "C Nwachukwu",
 "shoot": 68,
 "skin": Color( 0.330, 0.210, 0.140, 1 ),
 "smart": 68,
-"speed": 78
+"speed": 72
 }
 player7 = {
 "strength": 72,

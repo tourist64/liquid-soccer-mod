@@ -11,6 +11,8 @@ var dSmart = 0.16
 var pTSmart = 10
 var pShoot = 0.75
 var pCurl = 0.75
+# Pass accuracy (0 to 1). Only FC rated squads have one; null = the original game's perfect passes.
+var pPass = null
 var pLongShot = 0.0
 var pCloseRange = 0.0
 var pPressRes = 0.0
@@ -290,6 +292,8 @@ const LOB_MAX_SHARE = 0.667
 func _lobMaxDist():
 	return abs(myTeam.goal.x) * 2.0 * LOB_MAX_SHARE
 func _capLob(flat):
+	if Global.originalPasses():
+		return flat
 	var m = _lobMaxDist()
 	var f = Vector3(flat.x, 0.0, flat.z)
 	if f.length() > m:
@@ -309,6 +313,10 @@ func _lobLaunch(flat):
 # The lob itself, aimed with myTeam.passDir / myTeam.passto. Open-play chips and lobbed free kicks
 # both go through here, so a set piece lob flies the same arc as one in play.
 func _lobLongPass():
+	if Global.originalPasses():
+		var lift = 0.4 + smoothstep(0, 100, myTeam.passDir.length())
+		ball._passBall((myTeam.passDir + Vector3(0, lift * 30.0, 0)) * 0.8, self)
+		return
 	# This lob comes down LOB_REACH times the aimed distance, so aim a little shorter at the cap.
 	myTeam.passDir = _capLob(myTeam.passDir * LOB_REACH) / LOB_REACH
 	var h = 0.4 + smoothstep(0, 100, myTeam.passDir.length())

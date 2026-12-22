@@ -112,12 +112,12 @@ player5 = {
 "hair": Color( 0.080, 0.050, 0.040, 1 ),
 "hairtype": 5,
 "name": "C Hernandez",
-"stamina": 66,
+"stamina": 80,
 "tackle": 42,
 "shoot": 78,
 "skin": Color( 0.620, 0.420, 0.300, 1 ),
 "smart": 78,
-"speed": 33
+"speed": 81
 }
 player6 = {
 "strength": 65,

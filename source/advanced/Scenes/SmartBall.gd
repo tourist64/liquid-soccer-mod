@@ -336,6 +336,9 @@ func _passError(direction, passer):
 	if rand_range(0, 1) < lerp(0.10, 0.0, q) * pressure:
 		ang += PASS_MISHIT * (1 if randf() < 0.5 else -1)
 		weight *= rand_range(0.7, 1.25)
+	# A lob keeps the original game's flight; a poor pass only sends it off line.
+	if Global.originalPasses() and direction.y > 6.0:
+		weight = 1.0
 	var flat = Vector3(direction.x, 0.0, direction.z).rotated(Vector3.UP, ang) * weight
 	return Vector3(flat.x, direction.y * weight, flat.z)
 
@@ -357,6 +360,8 @@ func _passBall( var direction, var passer, var maxSpeed = 0.0):
 	player = null
 	
 	var dl = direction.length()
+	if Global.originalPasses():
+		maxSpeed = 0.0
 	var dr = _passError(direction, passer)
 	var ddl = max(minPassSpeed, min(dl, max(maxPassSpeed, maxSpeed)))
 	

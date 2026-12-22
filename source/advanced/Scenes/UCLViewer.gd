@@ -366,7 +366,7 @@ func _bigGame(td):
 		var plus = UCL.BIG_GAME_PLAYERS[pp["name"]]
 		for k in plus:
 			var v = float(boosted.get(k, 5.0))
-			boosted[k] = max(v, min(v + plus[k], 11.0 if k == "speed" else 10.0))
+			boosted[k] = max(v, min(v + plus[k], UCL.MADRID_2017_SPEED_CAP if k == "speed" else 10.0))
 		if ucl.koRound >= UCL.SEMI_ROUND and UCL.SEMI_SHOOT_PLAYERS.has(pp["name"]):
 			var sv = float(boosted.get("shoot", 5.0))
 			boosted["shoot"] = max(sv, min(sv + UCL.SEMI_SHOOT_PLAYERS[pp["name"]], UCL.SHOOT_CAP))

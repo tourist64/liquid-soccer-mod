@@ -913,7 +913,7 @@ func posessionState():
 	if myTeam.zone < 3 and bodies.size() > 0 and Global.gameOn and randf() < AI_DRAG_CHANCE * (0.5 + myPlayer.pAgility * 0.1):
 		for b in bodies:
 			var pp = b.get_parent()
-			if pp != null and pp != myPlayer and pp.get("myTeam") != null and pp.myTeam.teamID != myTeam.teamID:
+			if pp != null and pp != myPlayer and typeof(pp.get("myTeam")) == TYPE_OBJECT and pp.myTeam != null and pp.myTeam.teamID != myTeam.teamID:
 				var ahead = (pp.translation - myPlayer.translation).dot(- myPlayer.transform.basis.z)
 				if ahead > 0.0 and (pp.translation - myPlayer.translation).length() < 7.0 * Global.ps:
 					myPlayer._dragBack()
@@ -1639,10 +1639,14 @@ func _directBall(mate, spot, lob):
 	var pd = spot - Global.ballpos
 	pd.y = 0.0
 	if lob:
-		pd = myPlayer._loftAt(spot, mate)
 		myTeam._passTo(mate)
-		myTeam.posession = false
-		_losePosession()
+		if Global.originalPasses():
+			pd *= 0.85
+			myPlayer.chipPass2(pd)
+		else:
+			pd = myPlayer._loftAt(spot, mate)
+			myTeam.posession = false
+			_losePosession()
 		mate.AI._receivePass(pos, pd, 1)
 	else:
 		myTeam.passDir = pd + Vector3(0, 1, 0)

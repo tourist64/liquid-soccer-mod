@@ -238,7 +238,7 @@ func _setHeight(p, h):
 # so Bellingham is a 93 engine whichever team or mode he turns up in.
 const FC_STAMINA = {
 	"A Andrade": 85, "A Baena": 78, "A Bardakci": 82, "A Bastoni": 81, "A Brown": 79, "A Bulatovic": 58,
-	"A Buongiorno": 78, "A Costa": 59, "A Davies": 79, "A Diao": 74, "A Ezzalzouli": 70, "A Garnacho": 77,
+	"A Buongiorno": 78, "A Costa": 88, "A Davies": 79, "A Diao": 74, "A Ezzalzouli": 70, "A Garnacho": 77,
 	"A Gordon": 87, "A Grimaldo": 91, "A Guler": 70, "A Hadj Moussa": 69, "A Haidara": 76, "A Hakimi": 95,
 	"A Helmersen": 68, "A Isak": 82, "A Karazor": 81, "A Koita": 76, "A Lookman": 73, "A Mac Allister": 87,
 	"A Moleiro": 76, "A Nusa": 73, "A Obispo": 69, "A Onana": 76, "A Ouedraogo": 57, "A Pavlovic": 77,
@@ -247,7 +247,7 @@ const FC_STAMINA = {
 	"B Cristante": 89, "B El Khannouss": 71, "B Fernandes": 95, "B Gilmour": 66, "B Gruda": 66,
 	"B Guimaraes": 90, "B Kamara": 81, "B Mbeumo": 85, "B Mechele": 80, "B Saka": 86, "B Sesko": 84,
 	"B Varga": 69, "B Yilmaz": 93, "Bruno Fernandes": 95, "C Baleba": 81, "C Baumgartner": 75, "C Forbs": 65,
-	"C Fuhrich": 75, "C Hernandez": 66, "C Lang": 63, "C Lukeba": 65, "C Nkunku": 65, "C Nwachukwu": 35,
+	"C Fuhrich": 75, "C Hernandez": 80, "C Lang": 63, "C Lukeba": 65, "C Nkunku": 65,
 	"C Palmer": 83, "C Romero": 69, "C Verdonk": 67, "Casemiro": 78, "D Bakwa": 74, "D Ceballos": 76,
 	"D Dalot": 81, "D Doue": 80, "D Frattesi": 80, "D Hancko": 74, "D Jurasek": 75, "D Kryskiv": 69,
 	"D Llorente": 65, "D Malen": 69, "D Man": 73, "D Moses": 67, "D Neres": 69, "D Raum": 89, "D Rice": 92,
@@ -279,7 +279,7 @@ const FC_STAMINA = {
 	"L Yamal": 73, "L Yoro": 69, "M Akanji": 71, "M Araujo": 78, "M Asensio": 64, "M Baturina": 76,
 	"M Beier": 82, "M Bogarde": 75, "M Caicedo": 90, "M Cash": 86, "M Chytil": 74, "M Cuisance": 86,
 	"M Cunha": 82, "M Gomes": 66, "M Greenwood": 78, "M Guehi": 73, "M Guendouzi": 90, "M Kean": 82,
-	"M Kempf": 80, "M Kerkez": 90, "M Kone": 28, "M Lemina": 83, "M Llorente": 92, "M Mittelstadt": 84,
+	"M Kempf": 80, "M Kerkez": 90, "M Lemina": 83, "M Llorente": 92, "M Mittelstadt": 84,
 	"M Odegaard": 88, "M Olise": 85, "M Perrone": 77, "M Roca": 75, "M Rogers": 83, "M Sabitzer": 78,
 	"M Sadilek": 86, "M Skriniar": 68, "M Soule": 86, "M Suleiman": 75, "M Thuram": 83, "M Usor": 76,
 	"M Zubimendi": 85, "Marquinhos": 79, "N Ake": 64, "N Barella": 89, "N Bentaleb": 64, "N D'Agostino": 85,
@@ -301,7 +301,7 @@ const FC_STAMINA = {
 	"T Santos": 72, "T Tomas": 80, "T Watanabe": 74, "U Saltnes": 88, "V Berisha": 80, "V Bondar": 76,
 	"V Froholdt": 80, "V Gyokeres": 93, "V Osimhen": 81, "V Vevatne": 81, "V van Dijk": 75, "Vini Jr": 84,
 	"Vitinha": 87, "W Anton": 79, "W Fofana": 67, "W Gomes": 58, "W Orban": 74, "W Pacho": 78, "W Saliba": 72,
-	"W Singo": 79, "Wesley": 78, "Y Diomande": 55, "Y Tielemans": 87, "Z Debast": 81, "Z Tripic": 86
+	"W Singo": 79, "Wesley": 78, "Y Diomande": 78, "Y Tielemans": 87, "Z Debast": 81, "Z Tripic": 86
 }
 
 func setPlayerParams( var p, var i):
@@ -361,8 +361,8 @@ func setPlayerParams( var p, var i):
 	p.pAcc = spd * 0.1
 	p.pShoot = pp["shoot"] * 0.1
 	p.pCurl = pp["curl"] * 0.1
-	# passing quality from the vision / passing rating (game 'smart'): 0.5 poor, 1.0 elite
-	p.set("pPass", clamp(float(pp["smart"]) * 0.1, 0.3, 1.1))
+	# Pass accuracy: FC rated squads only (Team.gd gameStats).
+	p.set("pPass", clamp(float(pp["passAcc"]), 0.3, 1.1) if pp.has("passAcc") else null)
 	p.set("pStrength", pp.get("strength", 5.0) * 0.1)
 	p.set("pAerial", pp.get("aerial", 5.0) * 0.1)
 	p.set("pBlock", pp.get("block", 0.0))
@@ -3038,7 +3038,8 @@ func _halfTime():
 	for player in players:
 		player.AI._pause()
 		# everyone comes out for the second half fresh
-		player.stamina = 1.0
+		if player.get("stamina") != null:
+			player.stamina = 1.0
 		
 func _fullTime( var wewon):
 	state = teamState.ENDGAME

@@ -301,7 +301,7 @@ func _uclTab():
 
 # --- Squads ------------------------------------------------------------------------------------
 
-const COLUMNS = [["OVR", ""], ["PAC", "speed"], ["FIN", "shoot"], ["AGI", "agility"], ["TEC", "curl"], ["IQ", "smart"], ["WRK", "aggression"]]
+const COLUMNS = [["OVR", ""], ["PAC", "speed"], ["SHO", "shoot"], ["PAS", "curl"], ["DRI", "agility"], ["REA", "smart"], ["AGG", "aggression"]]
 
 # Every player of one club, rated out of 99.
 func _squadTab():
