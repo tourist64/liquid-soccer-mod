@@ -561,8 +561,10 @@ const PARRY_OPEN = 0.55            # how far a fingertip turns the bounce
 const PARRY_CENTRE = 1.0           # hit him this close to his middle: the shot's own angle decides
 
 func _parryVelocity(N, ddir, iUp, handling, postL, postR):
-	# Away from the goal he is guarding, whichever way his body has twisted.
-	var out = - sign(postL.x) if postL != null else sign(N.x)
+	# Away from the goal he is guarding, whichever way his body has twisted. postL and postR are
+	# his team's goalL and goalR: the posts of the goal they attack, at the other end of the pitch
+	# (the minus sign here used to send nearly every parry back towards his own net).
+	var out = sign(postL.x) if postL != null else sign(N.x)
 	if out == 0:
 		out = 1.0
 	# The shot as it came in. If the ball has already bounced off his body, use the shot as struck.

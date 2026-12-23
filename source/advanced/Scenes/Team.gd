@@ -3970,7 +3970,7 @@ func _counterBonus():
 	return counter * 2.5
 
 # --- Possession style (tdata.possession, 0-1) -------------------------------------------------
-# Arsenal, Barcelona, Man City, Spain (and, going long more, Real Madrid and PSG): with the ball, a midfield three holds a triangle around it
+# Arsenal, Barcelona, Man City, Real Madrid, Spain (and, going long more, PSG; Madrid break fast too): with the ball, a midfield three holds a triangle around it
 # (one pivot behind, two ahead either side) so the carrier always has short options. The carrier
 # plays short, safe passes to a free team-mate down a clear lane, keeps it in that three where he
 # can, and only plays forward, in behind or at goal when a clear opening appears. The longer a
