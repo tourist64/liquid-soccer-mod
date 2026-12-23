@@ -107,14 +107,24 @@
   }
 
   async function signalRequest(path, payload, method) {
-    if (!signalServerUrl) throw new Error("Signaling server not configured");
+    if (!signalServerUrl) throw new Error("Online play isn't set up on this site yet.");
     const options = {method: method || (payload === undefined ? "GET" : "POST"), headers: {}};
     if (payload !== undefined) {
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(payload);
     }
-    const response = await window.fetch(signalServerUrl + path, options);
-    const text = await response.text();
+    // A free server sleeps when nobody plays and needs up to a minute to wake.
+    const waking = path === "/poll" || path === "/send" || path === "/leave" ? null
+      : window.setTimeout(() => setStatus("Waking up the server, this can take a minute..."), 3000);
+    let response, text;
+    try {
+      response = await window.fetch(signalServerUrl + path, options);
+      text = await response.text();
+    } catch (_error) {
+      throw new Error("Could not reach the multiplayer server. Try again in a moment.");
+    } finally {
+      if (waking) window.clearTimeout(waking);
+    }
     let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch (_error) { data = {error: text}; }
     if (!response.ok) throw new Error(serverErrors[data.error] || data.error || ("HTTP " + response.status));
@@ -319,7 +329,7 @@
       log("rooms received", {total: state.rooms.length});
     } catch (error) {
       log("error listing rooms", {message: error.message});
-      setStatus("Could not load rooms.");
+      setStatus(error.message || "Could not load rooms.");
     } finally {
       state.rooms_busy = false;
     }
@@ -339,7 +349,7 @@
     } catch (error) {
       log("error creating room", {message: error.message});
       state.busy = false;
-      setStatus(error.message === "Room already exists." ? error.message : "Could not create the room.");
+      setStatus(error.message || "Could not create the room.");
     }
   }
 
@@ -362,7 +372,12 @@
   }
 
   window.slsMultiplayerEnsure = () => {
-    if (!signalServerUrl) setStatus("Multiplayer server not configured.");
+    if (!signalServerUrl) {
+      setStatus("Multiplayer server not configured.");
+      return;
+    }
+    // Start waking it while the player types a nickname.
+    window.fetch(signalServerUrl + "/health").catch(() => {});
   };
   window.slsMultiplayerState = () => JSON.stringify(state);
   window.slsMultiplayerGetLogs = () => logs.join("\n");

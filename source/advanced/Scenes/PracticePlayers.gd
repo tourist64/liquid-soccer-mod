@@ -214,6 +214,10 @@ func _isLocked(_p):
 	return false
 func _isOffsidePosition(_p):
 	return false
+func _parkedBus():
+	return false
+func _parkSteps(_p):
+	return false
 func _isPoacher(_pid):
 	return false
 func _keepOnside(p, _pid):

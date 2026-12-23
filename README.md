@@ -65,7 +65,9 @@ npm install
 npm start
 ```
 
-Para a Discloud, envie apenas a pasta `multiplayer-server/`, que já contém `discloud.config`. Depois, defina `window.SLS_SIGNAL_SERVER` em `game3/multiplayer-config.js` com a URL HTTPS desse servidor, por exemplo `"https://seu-app.discloud.app"`. A documentação da Discloud exige `TYPE=site` e porta `8080` para aplicações externas: [Websites & APIs](https://docs.discloud.com/en/how-to-host/websites-and-apis).
+Para a Discloud, envie apenas a pasta `multiplayer-server/`, que já contém `discloud.config`. Depois, defina `slsServer` em `game3/multiplayer-config.js` com a URL HTTPS desse servidor, por exemplo `"https://seu-app.discloud.app"`. A documentação da Discloud exige `TYPE=site` e porta `8080` para aplicações externas: [Websites & APIs](https://docs.discloud.com/en/how-to-host/websites-and-apis).
+
+No Render (plano gratuito), crie um Web Service com este repositório, Root Directory `multiplayer-server`, Build Command `npm install` e Start Command `npm start`. O servidor gratuito dorme sem uso e leva cerca de um minuto para acordar.
 
 Durante o desenvolvimento local, o botão `Logs` mostra o diagnóstico do polling e `game3/multiplayer.log` recebe as mesmas linhas.
 

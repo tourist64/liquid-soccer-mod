@@ -17,7 +17,7 @@ class GameReplicaSourceTests(unittest.TestCase):
         self.assertIn("func _mp_publish_replica_state(delta):", source)
         self.assertIn('"players": players', source)
         self.assertIn('"score": [score.x, score.y]', source)
-        self.assertIn("player.AI.astate", source)
+        self.assertIn('player.AI.get("astate")', source)
         self.assertIn('"referee":', source)
 
     def test_replica_freezes_only_authoritative_physics(self):
@@ -26,6 +26,14 @@ class GameReplicaSourceTests(unittest.TestCase):
         self.assertIn("set_process(true)", source[source.index("func _mp_enable_replica():"):source.index("func _mp_apply_remote_controls():")])
         self.assertIn("player._mp_apply_visual_state", source)
         self.assertIn("func _mp_apply_replica_presentation():", source)
+
+    def test_everyone_on_the_pitch_can_show_the_hosts_animation(self):
+        for name in ("Player.gd", "Keeper.gd"):
+            self.assertIn("func _mp_apply_visual_state(animation):", SOURCE.with_name(name).read_text(encoding="utf-8"), name)
+
+    def test_every_player_is_sent(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertEqual(2, source.count("range(min(Global.squad, current_team.players.size()))"))
 
     def test_replica_receives_visual_state_with_authoritative_snapshot(self):
         source = SOURCE.read_text(encoding="utf-8")

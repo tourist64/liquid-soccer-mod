@@ -497,6 +497,16 @@ func playingState():
 			marking = null
 	elif (myTeam.zone == 3) and myTeam.momentum and myTeam.tdata.unitShape <= 0.0 and not myTeam._boxCrashing(myPlayer):
 		t = (t * 0.7 + (Global.ballpos + Global.ballvel * 0.3) * 0.3)
+	# Parking the bus: hold the bank whatever the ball does, and get back into it quickly.
+	var bus = myTeam._parkedBus()
+	if bus and not myPlayer.ball._isCrossing():
+		if marking:
+			_dropMark()
+		t = target
+		if myTeam._parkSteps(myPlayer):
+			t = _parkPress()
+		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > 15.0 * Global.ps:
+			myPlayer._burst()
 	# Everyone not pressing the ball marks a man (see Team._manMarkAllSpot); the older back-line
 	# man-marking only steps in when he has no man of his own.
 	var manSpot = myTeam._manMarkAllSpot(myPlayer)
@@ -505,7 +515,7 @@ func playingState():
 		t = manSpot
 		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > myTeam.MARK_SPRINT * Global.ps:
 			myPlayer._burst()
-	else:
+	elif not bus:
 		var markSpot = _manMarkSpot()
 		if markSpot != null and not myPlayer.ball._isCrossing():
 			t = markSpot
@@ -526,7 +536,7 @@ func playingState():
 		t = trapSpot
 		if myPlayer.pSpeed <= myPlayer.pOSpeed:
 			myPlayer._burst()
-	if manSpot == null:
+	if manSpot == null and not bus:
 		t = _packBox(t)
 	var boxMan = myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
@@ -640,6 +650,17 @@ func _aiStandTackle():
 	if randf() < AI_STAND_CHANCE * (0.5 + myPlayer.pAggression):
 		myPlayer._standTackle()
 
+# Goal side of the man on the ball, close enough to block or tackle him.
+func _parkPress():
+	var c = myTeam.opponent.pplayer
+	if c == null:
+		return target
+	var at = c.translation + c.velocity * 0.2
+	at.y = 0.0
+	var toGoal = myTeam.dGoal - at
+	toGoal.y = 0.0
+	return at + toGoal.normalized() * 3.0
+
 func pressState():
 	
 	
@@ -675,6 +696,10 @@ func pressState():
 	var containing = _containTarget()
 	if containing != null:
 		target = containing
+	# A parked side lets them have it until they come near the box.
+	if myTeam._parkedBus() and myTeam.opponent.posession and not myTeam._parkSteps(myPlayer):
+		target = myTeam._getPlayPos(myPlayer.myID)
+		containing = target
 	
 	target.y = 0.05
 	atarget = target

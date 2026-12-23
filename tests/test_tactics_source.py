@@ -26,6 +26,13 @@ class TacticsSourceTests(unittest.TestCase):
             self.assertIn(limit, body)
         self.assertIn("HIGH_PRESS_MAX", self.body("_counterPresser"))
 
+    def test_deep_and_low_press_parks_everyone(self):
+        self.assertIn("tactPress < 0 and (tactLine < 0 or tactMentality < 0)", self.body("_parked"))
+        # Nothing may pull a man out of the banks: outlets, poachers, pressers or distant marks.
+        for name in ("_isStayUp", "_isPoacher", "_trackPresser", "_trackBackSpot", "_markable", "_getPlayPos"):
+            self.assertIn("_parkedBus()", self.body(name), name)
+        self.assertIn("_parkHold(", self.body("_getPlayPos"))
+
 
 if __name__ == "__main__":
     unittest.main()
