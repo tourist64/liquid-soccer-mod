@@ -175,6 +175,7 @@ func seek( var t):
 	# going for the ball itself - receiving a pass, pressing, intercepting, heading - may cross it.
 	if not _offsideFree():
 		t = myTeam._keepOnside(t, myPlayer.myID)
+	t = myTeam._inFrontOfKeeper(t)
 	var diff = (t - pos)
 
 	var dl = diff.length()
@@ -503,9 +504,12 @@ func playingState():
 		if marking:
 			_dropMark()
 		t = target
-		if myTeam._parkSteps(myPlayer):
+		# Live spot, not the target from a moment ago: he has to move with the shooter.
+		if myTeam._inWall(myPlayer):
+			t = myTeam._parkSpot(myPlayer.myID)
+		elif myTeam._parkSteps(myPlayer):
 			t = _parkPress()
-		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > 15.0 * Global.ps:
+		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > (5.0 if myTeam._inWall(myPlayer) else 15.0) * Global.ps:
 			myPlayer._burst()
 	# Everyone not pressing the ball marks a man (see Team._manMarkAllSpot); the older back-line
 	# man-marking only steps in when he has no man of his own.
@@ -520,7 +524,7 @@ func playingState():
 		if markSpot != null and not myPlayer.ball._isCrossing():
 			t = markSpot
 	# Counter-press: straight after losing the ball, the nearest players swarm the carrier.
-	if myTeam._counterPressing() and myTeam._counterPresser(myPlayer):
+	if not myTeam._parkedBus() and myTeam._counterPressing() and myTeam._counterPresser(myPlayer):
 		var carrier = myTeam.opponent.pplayer
 		t = carrier.translation + carrier.velocity * 0.2
 		t.y = 0.0
@@ -538,11 +542,14 @@ func playingState():
 			myPlayer._burst()
 	if manSpot == null and not bus:
 		t = _packBox(t)
-	var boxMan = myTeam._crossMarkSpot(myPlayer)
+	var boxMan = null if myTeam._inWall(myPlayer) else myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
 		t = boxMan
 		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > 4.0:
 			myPlayer._burst()
+	# Cover on our own corner: he holds halfway and isn't drawn towards the ball.
+	if myTeam._isCornerCover(myPlayer.myID):
+		t = myTeam._cornerCoverSpot(myPlayer.myID)
 	atarget = t
 	
 	var _close = seek(t)
@@ -551,6 +558,9 @@ func playingState():
 		myPlayer._burst()
 	# Box-drop teams sprint back when the ball is past them in our half.
 	elif _close > UNIT_SPRINT_GAP * 0.5 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._boxDropSprint(myPlayer):
+		myPlayer._burst()
+	# Going forward: nobody jogs into an attack.
+	elif _attackSprint(_close):
 		myPlayer._burst()
 	# Overlapping full-backs sprint past the winger.
 	elif _close > 6.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._overlapping(myPlayer):
@@ -577,11 +587,22 @@ func supportState():
 			t += (dp * (1.0 - (dp.length_squared() / 500.0))) * 30
 	
 	t = _packBox(t)
+	if myTeam._isCornerCover(myPlayer.myID):
+		t = myTeam._cornerCoverSpot(myPlayer.myID)
 	atarget = t
 	var _close = seek(t)
 	if _close > 4.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._boxCrashing(myPlayer):
 		myPlayer._burst()
+	elif _attackSprint(_close):
+		myPlayer._burst()
 
+# With our side on the ball, a man with ground to make up to his attacking spot sprints there as
+# long as he has the legs for it.
+const ATTACK_SPRINT_GAP = 6.0
+const ATTACK_SPRINT_STAMINA = 0.35
+
+func _attackSprint(gap):
+	return Global.gameOn and myTeam._onTheBall() and gap > ATTACK_SPRINT_GAP and myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.stamina > ATTACK_SPRINT_STAMINA
 
 
 
@@ -604,7 +625,7 @@ func defendState():
 			diff.z *= 0.15
 			t = target + diff.normalized() * 25
 	t = _packBox(t)
-	var boxMan = myTeam._crossMarkSpot(myPlayer)
+	var boxMan = null if myTeam._inWall(myPlayer) else myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
 		t = boxMan
 	
@@ -760,6 +781,8 @@ func pcollectState():
 		if Global.ballpos.y > 4:
 			lookahead = 0.5
 		target = Global.ballpos + (Global.ballvel * lookahead)
+	elif _meetSpot() != null:
+		target = _meetSpot()
 	else:
 		var angle = (myPlayer.translation - Global.ballpos).normalized().dot(Global.ballvel.normalized())
 		
@@ -787,6 +810,26 @@ func pcollectState():
 
 
 
+
+# Where the receiver of a possession side meets a pass into feet: the first point on the ball's
+# path he can reach, so he steps across to it instead of chasing it once it has gone past.
+const MEET_LOOK = 1.6
+const MEET_REACH = 2.0
+
+func _meetSpot():
+	if not myTeam._possStyle() or myTeam.passto != myPlayer or Global.ballpos.y > 3.0:
+		return null
+	var flight = Vector3(Global.ballvel.x, 0.0, Global.ballvel.z)
+	if flight.length() < 20.0:
+		return null
+	var at = 0.05
+	while at <= MEET_LOOK:
+		var spot = Global.ballpos + flight * (1.0 - exp( - THRU_DECEL * at)) / THRU_DECEL
+		spot.y = myPlayer.translation.y
+		if (spot - myPlayer.translation).length() - MEET_REACH <= myPlayer.pOSpeed * at:
+			return spot
+		at += 0.05
+	return null
 
 # The earliest point on an opponent's low pass that this player can get to first.
 func _laneSpot():
@@ -1626,7 +1669,7 @@ func findPass():
 					pd = (bestplayer.translation + bestplayer.velocity * bestplayer.dSmart + (myGoal - bestplayer.translation) * 0.05) - pos
 					# Possession sides play it into feet.
 					if myTeam._possStyle() or escaping:
-						pd = myTeam._possAim(bestplayer.translation + bestplayer.velocity * 0.2) - pos
+						pd = myTeam._possAim(myTeam._possLead(pos, bestplayer)) - pos
 					if Global.elevenMode:
 						pd = myTeam._safePassSpot(pos + pd, bestplayer) - pos
 		

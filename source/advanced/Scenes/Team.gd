@@ -1532,7 +1532,7 @@ func _looseBall():
 
 # --- Tactics: -1 / 0 / +1. Balanced (0) is the side's own way of playing, so a defensive club
 # still defends deep on it. High and low are for a situation, picked by the manager in the pause
-# menu or by the AI from the score and the clock. Both start from the side's own shape and go
+# menu or by the AI from the score. Both start from the side's own shape and go
 # further the same way, within limits that keep the back line from being left exposed.
 var tactMentality = 0
 var tactLine = 0
@@ -1553,21 +1553,16 @@ const TACT_MAX_LINE_UP = 18.0
 const TACT_LINE_CEILING = - 25.0
 const TACT_FLOOR = - 118.0
 
-# AI sides pick from the score and the share of the match left, like a manager would. They play
-# their own way until the match calls for something else.
-func _aiMentality(diff, left):
-	var m = 0
-	if diff < -1 or (diff < 0 and left < 0.4):
-		m = 1
-	elif (diff > 1 and left < 0.5) or (diff > 0 and left < 0.25):
-		m = -1
-	tactMentality = m
-	var press = 0
-	if (diff < 0 and left < 0.3) or (diff < -1 and left < 0.5):
-		press = 1
-	elif (diff > 0 and left < 0.15) or (diff > 1 and left < 0.3):
-		press = -1
-	tactPress = press
+# AI managers play their own way (balanced) while winning, drawing or a goal down. Two or more
+# behind they drop into the low block, which makes them harder to score against again. Arsenal's
+# manager sits in it all match. They never go high: that is only for someone picking it in the menu.
+const AI_LOW_BLOCK_BEHIND = 2
+
+func _aiMentality(diff, _left):
+	tactMentality = 0
+	tactLine = 0
+	var arsenal = "arsenal" in str(tdata.get("teamname")).to_lower()
+	tactPress = -1 if arsenal or diff <= - AI_LOW_BLOCK_BEHIND else 0
 
 func _tactShift(p, pid):
 	if pid == 0 or (tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:
@@ -1596,14 +1591,25 @@ func _tactShift(p, pid):
 	return p
 
 # --- Parking the bus ------------------------------------------------------------------------------
-# Low block together with a deep line or a defensive mentality: everybody, wingers and strikers
-# too, sits in two flat banks in front of our own box. Nobody chases the ball or follows a man away
-# from there. One man steps out once the ball is near the box, and only runners who come into
-# it get marked. With the ball only two go forward and the rest stay in our half.
+# A low block (without a high line or an attacking mentality to contradict it): everybody, wingers
+# and strikers too, walls off our box in two banks, one across the middle of it and one along its
+# edge, always in front of the keeper. Nobody chases the ball or follows a man away from there. Once
+# the ball is near, one man steps out to it and two more stand in the way of the shot; only runners
+# who come into the box get marked. With a deep line or a defensive mentality on top, only two go
+# forward with the ball and the rest stay in our half.
 const PARK_ENGAGE = 62.0            # the ball this close to our goal: one man steps out to it
-const PARK_BACK_NEAR = 15.0         # the back bank with the ball at the box...
-const PARK_BACK_FAR = 34.0          # ...and with it up the other end
-const PARK_BANK_GAP = 17.0
+const PARK_BACK_NEAR = 26.0         # the back bank with the ball at the box...
+const PARK_BACK_FAR = 40.0          # ...and with it up the other end
+const PARK_BANK_GAP = 18.0
+const PARK_WALL_MEN = 2             # stand between the shooter and the goal...
+const PARK_WALL_DIST = 16.0         # ...this far off the ball...
+const PARK_WALL_LEAD = 0.25         # ...reading his run this many seconds ahead...
+const PARK_WALL_KEEP = 0.5          # he keeps his side of the wall unless someone is much nearer
+const PARK_WALL_AIM = 0.45          # ...covering either side of the goal (share of its half-width)
+const PARK_WALL_WIDE = 45.0         # out wider than this it's a cross, not a shot: they keep the box shut
+const PARK_KEEPER_ROOM = 6.0        # nobody drops nearer our goal than this in front of the keeper
+const PARK_FRONT_MIN = 9.0
+const PARK_FRONT_MAX = 16.0
 const PARK_MARK_DEPTH = 48.0        # runners inside this area get a man
 const PARK_MARK_WIDTH = 48.0
 const PARK_SHIFT = 0.3              # the banks slide this share of the way to the ball's side
@@ -1617,13 +1623,35 @@ var parkSpots = {}
 var parkBack = []
 var parkForwards = []
 var parkStep = null
+var parkWall = []
 
 func _parked():
 	return tactPress < 0 and (tactLine < 0 or tactMentality < 0) and Global.gameOn and not isCorner and not opponent.isCorner
 
 # Parked, and the other side has the ball (or it's loose).
 func _parkedBus():
-	return _parked() and not _onTheBall()
+	return tactPress < 0 and tactLine <= 0 and tactMentality <= 0 and Global.gameOn and not isCorner and not opponent.isCorner and not _onTheBall()
+
+# One of the men blocking the shot.
+func _inWall(p):
+	return _parkedBus() and parkWall.has(p)
+
+# How far from our goal line the wall has to stay to be in front of the keeper.
+func _keeperFront():
+	var k = abs(players[0].translation.x - dGoal.x) / Global.ps
+	return clamp(k + PARK_KEEPER_ROOM, PARK_FRONT_MIN, PARK_FRONT_MAX)
+
+# Parked defenders stay in front of the keeper. Only a ball that has got in behind that, or a shot
+# on its way (clearing it off the line), takes them any deeper.
+func _inFrontOfKeeper(t):
+	if not _parkedBus() or ball._isShooting():
+		return t
+	var front = _keeperFront()
+	if abs(Global.ballpos.x - dGoal.x) < (front + 2.0) * Global.ps:
+		return t
+	if abs(t.x - dGoal.x) < front * Global.ps or abs(t.x) > abs(dGoal.x):
+		t.x = dGoal.x - sign(dGoal.x) * front * Global.ps
+	return t
 
 func _acrossPitch(a, b):
 	return formation[a].y < formation[b].y
@@ -1645,13 +1673,15 @@ func _parkPlan():
 	parkForwards = others.slice(max(others.size() - PARK_COUNTER_MEN, 0), others.size() - 1) if others.size() > 0 else []
 	var ballDepth = abs(Global.ballpos.x - dGoal.x) / Global.ps
 	var back = lerp(PARK_BACK_NEAR, PARK_BACK_FAR, smoothstep(50.0, 140.0, ballDepth))
-	back = min(back, max(ballDepth - 4.0, 6.0))
+	back = min(back, max(ballDepth - 4.0, _keeperFront()))
 	var front = min(back + PARK_BANK_GAP, max(ballDepth - 2.0, back + 4.0))
 	var shift = clamp(Global.ballpos.z / Global.ps * PARK_SHIFT, - PARK_SHIFT_MAX, PARK_SHIFT_MAX)
 	_parkBank(parkBack.duplicate(), back, shift)
 	_parkBank(others, front, shift)
 	# The nearest man goes to a carrier near the box, unless the player you control is on him.
 	parkStep = null
+	var wallBefore = parkWall
+	parkWall = []
 	var c = opponent.pplayer
 	if c == null or not opponent.posession or abs(c.translation.x - dGoal.x) > PARK_ENGAGE * Global.ps:
 		return
@@ -1669,11 +1699,38 @@ func _parkPlan():
 			if players[i].isAI and d < best:
 				best = d
 				parkStep = players[i]
+	if abs(c.translation.z) < PARK_WALL_WIDE * Global.ps:
+		_parkShotWall(ids, c, wallBefore)
+
+# The next nearest men get between the ball and the goal, one covering each side of it.
+func _parkShotWall(ids, c, before):
+	var from = c.translation + c.velocity * PARK_WALL_LEAD
+	from.y = 0.0
+	var half = abs(opponent.goalL.z - opponent.goalR.z) * 0.5
+	for k in range(PARK_WALL_MEN):
+		var side = - 1.0 if k == 0 else 1.0
+		var to = Vector3(dGoal.x, 0.0, opponent.goal.z + side * half * PARK_WALL_AIM) - from
+		var spot = from + to.normalized() * min(PARK_WALL_DIST * Global.ps, to.length() * 0.45)
+		var best = null
+		var bd = 1000000.0
+		for i in ids:
+			var p = players[i]
+			if p == parkStep or not p.isAI or parkWall.has(p):
+				continue
+			var d = p.translation.distance_to(spot)
+			if k < before.size() and before[k] == p:
+				d *= PARK_WALL_KEEP
+			if d < bd:
+				bd = d
+				best = p
+		if best != null:
+			parkWall.append(best)
+			parkSpots[best.myID] = spot
 
 # One bank: evenly spread across the front of the box, everyone on his own side.
 func _parkBank(ids, depth, shift):
 	ids.sort_custom(self, "_acrossPitch")
-	var half = 9.0 * (ids.size() - 1) + 4.0
+	var half = 6.0 * (ids.size() - 1) + 14.0
 	for k in range(ids.size()):
 		var z = shift
 		if ids.size() > 1:
@@ -1782,6 +1839,8 @@ func _getPlayPos(pid):
 	# Our corner against Mbappe: one man stays goal side of him on halfway.
 	if _isMbappeWatch(pid):
 		return _mbappeWatchSpot()
+	if _isCornerCover(pid):
+		return _cornerCoverSpot(pid)
 	# While their all-up corner is live the outlet waits on halfway and our last man stays home.
 	if Global.gameOn and isCorner and _isOutlet(pid):
 		return _outletSpot()
@@ -2088,6 +2147,64 @@ func _mbappeWatchSpot():
 	var x = s * max(at.x * s + WATCH_GAP * Global.ps, WATCH_HALFWAY * Global.ps)
 	return Vector3(x, 0.0, at.z)
 
+# --- Cover on our own corners -------------------------------------------------------------------
+# Nobody sends the whole side up: two men wait just inside our own half until the corner is over.
+# They come from the back of the shape, and the strongest headers there still go up.
+const CORNER_COVER_MEN = 2
+const CORNER_COVER_POOL = 4
+const CORNER_COVER_DEPTH = 10.0
+const CORNER_COVER_WIDE = 16.0
+const CORNER_COVER_HOLD = 300       # frames of live play they hold for once it's struck
+var cornerCover = []
+var cornerCoverLive = 0           # frame the corner was struck, 0 while it's being set up
+
+func _weakerInAir(a, b):
+	return players[a].pStrength < players[b].pStrength
+
+func _pickCornerCover():
+	cornerCover = []
+	cornerCoverLive = 0
+	var need = CORNER_COVER_MEN
+	var ids = []
+	for i in range(1, Global.squad):
+		if i == mbappeWatch:
+			need -= 1
+		elif _isLastMan(i):
+			need -= 1
+			cornerCover.append(i)
+		elif players[i] != Game.kickTaker and players[i].carded < 2 and not arsenalStack.has(i) and not _isOutlet(i):
+			ids.append(i)
+	ids.sort_custom(self, "_deeperInShape")
+	ids = ids.slice(0, min(CORNER_COVER_POOL, ids.size()) - 1) if ids.size() > 0 else []
+	ids.sort_custom(self, "_weakerInAir")
+	for k in range(min(need, ids.size())):
+		cornerCover.append(ids[k])
+	for id in cornerCover:
+		players[id].AI.target = _cornerCoverSpot(id)
+		players[id].AI.atarget = players[id].AI.target
+
+func _isCornerCover(pid):
+	if not cornerCover.has(pid):
+		return false
+	if not Global.gameOn:
+		if cornerCoverLive > 0:
+			cornerCover = []        # play has stopped again: the corner is over
+			return false
+		return state == teamState.LINEUP
+	if cornerCoverLive == 0:
+		cornerCoverLive = Engine.get_physics_frames()
+	if Engine.get_physics_frames() - cornerCoverLive > CORNER_COVER_HOLD:
+		cornerCover = []
+		return false
+	# While the other side has it they defend as normal.
+	return not opponent.posession
+
+func _cornerCoverSpot(pid):
+	var z = 0.0
+	if cornerCover.size() > 1:
+		z = CORNER_COVER_WIDE * (1.0 if cornerCover[0] == pid else - 1.0)
+	return Vector3(sign(dGoal.x) * CORNER_COVER_DEPTH * Global.ps, 0.0, z * Global.ps)
+
 # Where everyone stands for our own corner or attacking free kick when we send them all up.
 func _allUpSpot(pid):
 	if _isLastMan(pid):
@@ -2326,7 +2443,7 @@ func _crossMarkSpot(p):
 # players left over keep their usual spot as cover. The keeper, stayUp outlets and poachers keep
 # their jobs. Marks are held between reassignments so nobody swaps men every frame.
 const MARK_ALL = true             # false turns the whole thing off
-const MARK_BEHIND_BALL = 25.0     # attackers up to this far behind the ball (towards their goal) still get a man
+const MARK_BEHIND_BALL = 60.0     # attackers up to this far behind the ball (towards their goal) still get a man
 const MARK_NEAR_BALL = 30.0       # as does any attacker this close to the ball
 const MARK_MAX_DEPTH = 200.0      # nobody follows a man further than this from our goal
 const MARK_TIGHT = 3.0            # goal-side gap on a man near the ball...
@@ -2335,7 +2452,7 @@ const MARK_LOOSE_FROM = 15.0      # the gap opens from this far from the ball...
 const MARK_LOOSE_AT = 80.0        # ...to fully loose at this distance
 const MARK_REASSIGN_FRAMES = 45   # full reassignment this often; in between a mark only changes when it's lost
 const MARK_KEEP = 0.6             # on a reassignment, a player's distance to his own man counts this much
-const MARK_SPRINT = 10.0          # further than this from his spot: sprint
+const MARK_SPRINT = 6.0          # further than this from his spot: sprint
 # Packing the box: men in the box come first (nearest our goal), then those waiting around the edge.
 const MARK_PACK_DEPTH = 70.0
 const MARK_PACK_WIDTH = 70.0
@@ -2354,7 +2471,7 @@ func _canManMark(p):
 	var id = p.myID
 	if id == 0 or not p.isAI or p.carded > 1 or p == closest or p.AI.state != p.AI.pstate.PLAYING:
 		return false
-	if _isStayUp(id) or _isPoacher(id) or _parkSteps(p):
+	if _isStayUp(id) or _isPoacher(id) or _parkSteps(p) or _inWall(p):
 		return false
 	if _counterPressing() and _counterPresser(p):
 		return false
@@ -2566,6 +2683,11 @@ func _flatLine(t, p):
 		# The middle one (of two, the higher), so one deep spot can't drag the line back.
 		flatDepth = depths[int(depths.size() * 0.5)]
 		flatDepth = max(min(flatDepth, ballDepth - LINE_BALL_GAP), LINE_MIN_DEPTH)
+	# Only dropping off behind the line plays anyone onside. A defender whose man is in front of it
+	# steps up and goes tight on him.
+	var stepped = abs(t.x - dGoal.x)
+	if stepped > flatDepth and manMarks.has(p) and _markingAll():
+		return t
 	t.x = dGoal.x - sign(dGoal.x) * flatDepth
 	return t
 
@@ -3480,6 +3602,7 @@ func _corner( var side, var e):
 	Game.kickTaker.AI.setTarget(posi + posi * 0.04)
 	_pickMbappeWatch()
 	_arsenalSetup()
+	_pickCornerCover()
 	state = teamState.LINEUP
 	pplayer = Game.kickTaker
 
@@ -3869,8 +3992,8 @@ const POSS_PRESS_RESIST = 3.0    # extra hold score in challenges (x possession)
 const POSS_TOUCH = 0.1           # seconds a free carrier takes on the ball before passing
 const POSS_SHIELD = 14.0         # with an opponent this close and no pass on, carry it away from him
 const POSS_CARRY_BACK = 0.3      # ...but mostly sideways: at most this much of the turn is backwards
-const POSS_ARRIVE = 1.0          # the ball must reach the receiver before any opponent can (x the ball's travel time)
-const POSS_ARRIVE_PRESSED = 0.6  # ...relaxed to this when the carrier is pressed and nothing cleaner is on
+const POSS_ARRIVE = 1.25          # the ball must reach the receiver before any opponent can (x the ball's travel time)
+const POSS_ARRIVE_PRESSED = 0.85  # ...relaxed to this when the carrier is pressed and nothing cleaner is on
 const POSS_CARRY_BACK_HIGH = 0.85  # in the other half he may turn right round and dribble back to keep it
 const POSS_CARRY_ALL = 0.5       # sides without the style: how hard a pressed carrier with no safe pass turns away
 const POSS_PATIENCE = 6.0        # seconds of possession before they start forcing it
@@ -4032,7 +4155,7 @@ func _possArrivalOk(from, tpt, share):
 
 # A pass a side without the possession style was about to play: clear lane, receiver gets there first.
 func _passSafe(c, m):
-	var tpt = m.translation + m.velocity * 0.1
+	var tpt = _possLead(c.translation, m)
 	return _possLaneClear(c.translation, tpt, POSS_LANE * Global.ps) and _possArrivalOk(c.translation, tpt, POSS_ARRIVE_PRESSED)
 
 # A team-mate is an option if nobody is touch-tight on him and nobody close to him is on the
@@ -4049,6 +4172,14 @@ func _possReceiverOk(from, tpt, need):
 		if d < need and rel.dot(toPasser) > 0.0:
 			return false
 	return true
+
+# Where a team-mate will meet a pass into feet: on his run, allowing for him checking to the ball.
+const POSS_LEAD_SPEED = 75.0
+const POSS_LEAD_SHARE = 0.6
+
+func _possLead(from, m):
+	var t = Vector2(m.translation.x - from.x, m.translation.z - from.z).length() / POSS_LEAD_SPEED
+	return m.translation + m.velocity * clamp(t * POSS_LEAD_SHARE, 0.1, 0.5)
 
 # Where a pass into feet is aimed: kept inside the lines.
 func _possAim(spot):
@@ -4110,7 +4241,8 @@ func _possPass(c, fallback):
 	if best == null and _possNearestOpp(c.translation) < POSS_DANGER * Global.ps:
 		# About to be tackled: a bounce pass to anyone with a clear lane beats losing it.
 		best = _possBest(c, urgency, POSS_CONTACT, POSS_RISK_DANGER)
-	if best == null and urgency >= 1.0 and fallback != null:
+	# Out of patience: the ordinary choice, but never one that is about to be cut out.
+	if best == null and urgency >= 1.0 and fallback != null and _passSafe(c, fallback) and _possReceiverOk(c.translation, _possLead(c.translation, fallback), POSS_TIGHT * Global.ps):
 		return fallback
 	return best
 
@@ -4161,7 +4293,7 @@ func _possBest(c, urgency, tight, maxRisk, betterThan = - 1.0):
 		var m = players[i]
 		if m == c or m.carded > 1 or not m.visible or _isOffsidePosition(m):
 			continue
-		var tpt = m.translation + m.velocity * 0.1
+		var tpt = _possLead(from, m)
 		var d = Vector2(tpt.x - from.x, tpt.z - from.z).length()
 		if d < POSS_MIN * Global.ps or d > maxLen:
 			continue

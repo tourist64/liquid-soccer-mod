@@ -36,14 +36,17 @@ class KeeperSourceTests(unittest.TestCase):
         self.assertNotIn("_ballTrapped", meet)
         self.assertIn("_bootFirstTouch()", meet)
 
-    def test_first_touch_boot_is_immediate_and_upfield(self):
+    def test_first_touch_boot_leaves_when_the_foot_meets_it(self):
         source = (SCENES / "AIKeeper.gd").read_text(encoding="utf-8")
         boot = _body(source, "_bootFirstTouch")
-        # The ball leaves at once: the kick animation is only for show.
-        self.assertIn("tryLongPass(", boot)
-        self.assertIn("doKick = false", boot)
-        self.assertLess(boot.index("tryLongPass("), boot.index('travel("kick")'))
+        # Swing first, wait for the foot, then the ball goes.
+        swing = boot.index('start("kick")')
+        contact = boot.index("create_timer(KICK_CONTACT / pace)")
+        self.assertLess(swing, contact)
+        self.assertLess(contact, boot.index("tryLongPass("))
         self.assertLess(boot.index("myPlayer.canSave = false"), boot.index("tryLongPass("))
+        self.assertIn("if booting and Global.gameOn and _ballAtFeet():", boot)
+        self.assertIn("_bootFirstTouch(true)", _body(source, "_bootBall"))
         # With nobody to aim at, a long ball goes up the pitch, never along a stale passDir.
         self.assertIn("BOOT_LENGTH", _body(source, "tryLongPass"))
 

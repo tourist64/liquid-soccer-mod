@@ -66,7 +66,7 @@ class PossessionPassSafetySourceTests(unittest.TestCase):
 
     def test_possession_pass_aim_stays_inside_the_pitch(self):
         ai = AI.read_text(encoding="utf-8")
-        self.assertIn("myTeam._possAim(bestplayer.translation", ai)
+        self.assertIn("myTeam._possAim(myTeam._possLead(pos, bestplayer))", ai)
 
     def test_no_forced_pass_when_nothing_is_on(self):
         ai = AI.read_text(encoding="utf-8")
@@ -74,7 +74,7 @@ class PossessionPassSafetySourceTests(unittest.TestCase):
         self.assertIn("_backPassToKeeper()", body)
         self.assertIn("return", body)
         team = TEAM.read_text(encoding="utf-8")
-        self.assertIn("if best == null and urgency >= 1.0 and fallback != null:", team)
+        self.assertIn("if best == null and urgency >= 1.0 and fallback != null and _passSafe(c, fallback) and _possReceiverOk(", team)
 
 
 

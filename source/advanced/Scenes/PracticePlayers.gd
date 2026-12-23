@@ -214,6 +214,16 @@ func _isLocked(_p):
 	return false
 func _isOffsidePosition(_p):
 	return false
+func _parkSpot(_pid):
+	return null
+func _isCornerCover(_pid):
+	return false
+func _cornerCoverSpot(_pid):
+	return Vector3.ZERO
+func _inWall(_p):
+	return false
+func _inFrontOfKeeper(t):
+	return t
 func _parkedBus():
 	return false
 func _parkSteps(_p):
@@ -248,6 +258,9 @@ func _packingBox():
 	return false
 func _passSafe(_c, _m):
 	return true
+func _possLead(_from, m):
+	return m.translation + m.velocity * 0.2
+
 func _possAim(spot):
 	return spot
 func _possBest(_c, _urgency, _tight, _maxRisk, _betterThan = - 1.0):
