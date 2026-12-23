@@ -214,6 +214,10 @@ func _isLocked(_p):
 	return false
 func _isOffsidePosition(_p):
 	return false
+func _inWall(_p):
+	return false
+func _inFrontOfKeeper(t):
+	return t
 func _parkedBus():
 	return false
 func _parkSteps(_p):

@@ -1596,14 +1596,25 @@ func _tactShift(p, pid):
 	return p
 
 # --- Parking the bus ------------------------------------------------------------------------------
-# Low block together with a deep line or a defensive mentality: everybody, wingers and strikers
-# too, sits in two flat banks in front of our own box. Nobody chases the ball or follows a man away
-# from there. One man steps out once the ball is near the box, and only runners who come into
-# it get marked. With the ball only two go forward and the rest stay in our half.
+# A low block (without a high line or an attacking mentality to contradict it): everybody, wingers
+# and strikers too, walls off our box in two banks, one across the middle of it and one along its
+# edge, always in front of the keeper. Nobody chases the ball or follows a man away from there. Once
+# the ball is near, one man steps out to it and two more stand in the way of the shot; only runners
+# who come into the box get marked. With a deep line or a defensive mentality on top, only two go
+# forward with the ball and the rest stay in our half.
 const PARK_ENGAGE = 62.0            # the ball this close to our goal: one man steps out to it
-const PARK_BACK_NEAR = 15.0         # the back bank with the ball at the box...
-const PARK_BACK_FAR = 34.0          # ...and with it up the other end
-const PARK_BANK_GAP = 17.0
+const PARK_BACK_NEAR = 26.0         # the back bank with the ball at the box...
+const PARK_BACK_FAR = 40.0          # ...and with it up the other end
+const PARK_BANK_GAP = 18.0
+const PARK_WALL_MEN = 2             # stand between the shooter and the goal...
+const PARK_WALL_DIST = 16.0         # ...this far off the ball...
+const PARK_WALL_LEAD = 0.25         # ...reading his run this many seconds ahead...
+const PARK_WALL_KEEP = 0.5          # he keeps his side of the wall unless someone is much nearer
+const PARK_WALL_AIM = 0.45          # ...covering either side of the goal (share of its half-width)
+const PARK_WALL_WIDE = 45.0         # out wider than this it's a cross, not a shot: they keep the box shut
+const PARK_KEEPER_ROOM = 6.0        # nobody drops nearer our goal than this in front of the keeper
+const PARK_FRONT_MIN = 9.0
+const PARK_FRONT_MAX = 16.0
 const PARK_MARK_DEPTH = 48.0        # runners inside this area get a man
 const PARK_MARK_WIDTH = 48.0
 const PARK_SHIFT = 0.3              # the banks slide this share of the way to the ball's side
@@ -1617,13 +1628,35 @@ var parkSpots = {}
 var parkBack = []
 var parkForwards = []
 var parkStep = null
+var parkWall = []
 
 func _parked():
 	return tactPress < 0 and (tactLine < 0 or tactMentality < 0) and Global.gameOn and not isCorner and not opponent.isCorner
 
 # Parked, and the other side has the ball (or it's loose).
 func _parkedBus():
-	return _parked() and not _onTheBall()
+	return tactPress < 0 and tactLine <= 0 and tactMentality <= 0 and Global.gameOn and not isCorner and not opponent.isCorner and not _onTheBall()
+
+# One of the men blocking the shot.
+func _inWall(p):
+	return _parkedBus() and parkWall.has(p)
+
+# How far from our goal line the wall has to stay to be in front of the keeper.
+func _keeperFront():
+	var k = abs(players[0].translation.x - dGoal.x) / Global.ps
+	return clamp(k + PARK_KEEPER_ROOM, PARK_FRONT_MIN, PARK_FRONT_MAX)
+
+# Parked defenders stay in front of the keeper. Only a ball that has got in behind that, or a shot
+# on its way (clearing it off the line), takes them any deeper.
+func _inFrontOfKeeper(t):
+	if not _parkedBus() or ball._isShooting():
+		return t
+	var front = _keeperFront()
+	if abs(Global.ballpos.x - dGoal.x) < (front + 2.0) * Global.ps:
+		return t
+	if abs(t.x - dGoal.x) < front * Global.ps or abs(t.x) > abs(dGoal.x):
+		t.x = dGoal.x - sign(dGoal.x) * front * Global.ps
+	return t
 
 func _acrossPitch(a, b):
 	return formation[a].y < formation[b].y
@@ -1645,13 +1678,15 @@ func _parkPlan():
 	parkForwards = others.slice(max(others.size() - PARK_COUNTER_MEN, 0), others.size() - 1) if others.size() > 0 else []
 	var ballDepth = abs(Global.ballpos.x - dGoal.x) / Global.ps
 	var back = lerp(PARK_BACK_NEAR, PARK_BACK_FAR, smoothstep(50.0, 140.0, ballDepth))
-	back = min(back, max(ballDepth - 4.0, 6.0))
+	back = min(back, max(ballDepth - 4.0, _keeperFront()))
 	var front = min(back + PARK_BANK_GAP, max(ballDepth - 2.0, back + 4.0))
 	var shift = clamp(Global.ballpos.z / Global.ps * PARK_SHIFT, - PARK_SHIFT_MAX, PARK_SHIFT_MAX)
 	_parkBank(parkBack.duplicate(), back, shift)
 	_parkBank(others, front, shift)
 	# The nearest man goes to a carrier near the box, unless the player you control is on him.
 	parkStep = null
+	var wallBefore = parkWall
+	parkWall = []
 	var c = opponent.pplayer
 	if c == null or not opponent.posession or abs(c.translation.x - dGoal.x) > PARK_ENGAGE * Global.ps:
 		return
@@ -1669,11 +1704,38 @@ func _parkPlan():
 			if players[i].isAI and d < best:
 				best = d
 				parkStep = players[i]
+	if abs(c.translation.z) < PARK_WALL_WIDE * Global.ps:
+		_parkShotWall(ids, c, wallBefore)
+
+# The next nearest men get between the ball and the goal, one covering each side of it.
+func _parkShotWall(ids, c, before):
+	var from = c.translation + c.velocity * PARK_WALL_LEAD
+	from.y = 0.0
+	var half = abs(opponent.goalL.z - opponent.goalR.z) * 0.5
+	for k in range(PARK_WALL_MEN):
+		var side = - 1.0 if k == 0 else 1.0
+		var to = Vector3(dGoal.x, 0.0, opponent.goal.z + side * half * PARK_WALL_AIM) - from
+		var spot = from + to.normalized() * min(PARK_WALL_DIST * Global.ps, to.length() * 0.45)
+		var best = null
+		var bd = 1000000.0
+		for i in ids:
+			var p = players[i]
+			if p == parkStep or not p.isAI or parkWall.has(p):
+				continue
+			var d = p.translation.distance_to(spot)
+			if k < before.size() and before[k] == p:
+				d *= PARK_WALL_KEEP
+			if d < bd:
+				bd = d
+				best = p
+		if best != null:
+			parkWall.append(best)
+			parkSpots[best.myID] = spot
 
 # One bank: evenly spread across the front of the box, everyone on his own side.
 func _parkBank(ids, depth, shift):
 	ids.sort_custom(self, "_acrossPitch")
-	var half = 9.0 * (ids.size() - 1) + 4.0
+	var half = 6.0 * (ids.size() - 1) + 14.0
 	for k in range(ids.size()):
 		var z = shift
 		if ids.size() > 1:
@@ -2354,7 +2416,7 @@ func _canManMark(p):
 	var id = p.myID
 	if id == 0 or not p.isAI or p.carded > 1 or p == closest or p.AI.state != p.AI.pstate.PLAYING:
 		return false
-	if _isStayUp(id) or _isPoacher(id) or _parkSteps(p):
+	if _isStayUp(id) or _isPoacher(id) or _parkSteps(p) or _inWall(p):
 		return false
 	if _counterPressing() and _counterPresser(p):
 		return false

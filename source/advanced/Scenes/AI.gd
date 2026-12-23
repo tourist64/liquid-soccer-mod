@@ -175,6 +175,7 @@ func seek( var t):
 	# going for the ball itself - receiving a pass, pressing, intercepting, heading - may cross it.
 	if not _offsideFree():
 		t = myTeam._keepOnside(t, myPlayer.myID)
+	t = myTeam._inFrontOfKeeper(t)
 	var diff = (t - pos)
 
 	var dl = diff.length()
@@ -503,9 +504,12 @@ func playingState():
 		if marking:
 			_dropMark()
 		t = target
-		if myTeam._parkSteps(myPlayer):
+		# Live spot, not the target from a moment ago: he has to move with the shooter.
+		if myTeam._inWall(myPlayer):
+			t = myTeam._parkSpot(myPlayer.myID)
+		elif myTeam._parkSteps(myPlayer):
 			t = _parkPress()
-		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > 15.0 * Global.ps:
+		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > (5.0 if myTeam._inWall(myPlayer) else 15.0) * Global.ps:
 			myPlayer._burst()
 	# Everyone not pressing the ball marks a man (see Team._manMarkAllSpot); the older back-line
 	# man-marking only steps in when he has no man of his own.
@@ -520,7 +524,7 @@ func playingState():
 		if markSpot != null and not myPlayer.ball._isCrossing():
 			t = markSpot
 	# Counter-press: straight after losing the ball, the nearest players swarm the carrier.
-	if myTeam._counterPressing() and myTeam._counterPresser(myPlayer):
+	if not myTeam._parkedBus() and myTeam._counterPressing() and myTeam._counterPresser(myPlayer):
 		var carrier = myTeam.opponent.pplayer
 		t = carrier.translation + carrier.velocity * 0.2
 		t.y = 0.0
@@ -538,7 +542,7 @@ func playingState():
 			myPlayer._burst()
 	if manSpot == null and not bus:
 		t = _packBox(t)
-	var boxMan = myTeam._crossMarkSpot(myPlayer)
+	var boxMan = null if myTeam._inWall(myPlayer) else myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
 		t = boxMan
 		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > 4.0:
@@ -604,7 +608,7 @@ func defendState():
 			diff.z *= 0.15
 			t = target + diff.normalized() * 25
 	t = _packBox(t)
-	var boxMan = myTeam._crossMarkSpot(myPlayer)
+	var boxMan = null if myTeam._inWall(myPlayer) else myTeam._crossMarkSpot(myPlayer)
 	if boxMan != null:
 		t = boxMan
 	

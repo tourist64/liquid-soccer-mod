@@ -141,6 +141,7 @@ func moveKeeperIntersect():
 # Top keepers (rushClass, set in Team.setPlayerParams) come out up to 40% further and close the
 # shooter down to 65% of the way instead of halfway, leaving a smaller angle.
 const RUSH_EXTRA = 0.4
+const BLOCK_KEEPER_OUT = 10.0
 const RUSH_CLOSE = 0.65
 const NEAR_POST_SHADE = 0.12
 const NEAR_POST_MAX = 5.0
@@ -186,6 +187,9 @@ func moveKeeper():
 		myPlayer.pAggression = max((bpos - dGoal).length() * lerp(0.5, RUSH_CLOSE, rushIn), 1.0)
 	myPlayer.pAggression = max(1.0, myPlayer.pAggression)
 	
+	# Behind a low block he stays home and lets the wall do its job, unless a man is clean through.
+	if AIKeeper and myTeam._parkedBus() and not _isOneOnOne(Global.ballpos):
+		myPlayer.pAggression = min(myPlayer.pAggression, BLOCK_KEEPER_OUT)
 	target = dGoal + (bpos - dGoal).normalized() * myPlayer.pAggression
 	if (Global.elevenMode or myTeam.tdata.sweeperKeeper > 0.0) and _shouldSweep():
 		target = Global.ballpos + Global.ballvel * 0.3

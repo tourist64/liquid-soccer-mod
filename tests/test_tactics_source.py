@@ -32,6 +32,9 @@ class TacticsSourceTests(unittest.TestCase):
         for name in ("_isStayUp", "_isPoacher", "_trackPresser", "_trackBackSpot", "_markable", "_getPlayPos"):
             self.assertIn("_parkedBus()", self.body(name), name)
         self.assertIn("_parkHold(", self.body("_getPlayPos"))
+        # The wall stays in front of the keeper and gets in the way of the shot.
+        self.assertIn("_keeperFront()", self.body("_inFrontOfKeeper"))
+        self.assertIn("_parkShotWall(", self.body("_parkPlan"))
 
 
 if __name__ == "__main__":
