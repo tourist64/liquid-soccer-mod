@@ -704,6 +704,18 @@ func kickerState():
 	
 	if (close < 2.0) and myPlayer.canControl:
 		myPlayer.canControl = false
+		# Swing first; the ball goes when his foot meets it.
+		doKick = false
+		state = pstate.CLEARING
+		tostate = pstate.ACTIVE
+		divevel = Vector3( - sign(dGoal.x) * 0.8, 0.0, 0.0)
+		view = divevel
+		_kickSpeed(KICK_PACE)
+		myPlayer.myAState.start("kick")
+		yield(get_tree().create_timer(KICK_CONTACT / KICK_PACE), "timeout")
+		if state != pstate.CLEARING:
+			myPlayer.canControl = true
+			return
 		
 		var r = rand_range(0, 1)
 		if r > myTeam.tictacs and not _goesLong():
@@ -711,9 +723,10 @@ func kickerState():
 		else:
 			tryLongPass()
 		
-		yield(get_tree().create_timer(0.5), "timeout")
+		yield(get_tree().create_timer(0.4), "timeout")
 		myPlayer.canControl = true
-		fChangeState(pstate.ACTIVE)
+		if state == pstate.CLEARING:
+			forceChangeState(pstate.ACTIVE)
 		
 		
 	
@@ -1417,6 +1430,7 @@ func fChangeState(newState):
 		tostate = newState
 			
 func forceChangeState(newState):
+	booting = false
 	
 	
 	var nstate = newState
@@ -1437,6 +1451,10 @@ func forceChangeState(newState):
 		myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 1
 
 func changeState(newState):
+	# Mid-swing: whatever comes up waits until the ball has gone.
+	if booting:
+		tostate = pstate.ACTIVE if newState == pstate.DEFEND and DZ else newState
+		return
 	
 	
 	
@@ -1481,33 +1499,59 @@ const WEAK_BALL_PACE = 55.0       # a ball on the ground slower than this (a pas
 const WEAK_BALL_HEIGHT = 2.5      # no power, a loose ball) is booted on first touch, not caught
 
 # A keeper never keeps the ball at his feet: a pass back, a weak shot or a loose ball he gets to
-# is booted upfield the moment he touches it, with no wind-up. AI and human keepers alike.
-func _bootFirstTouch():
-	if not Global.gameOn:
+# is booted upfield. He takes it on his foot, swings, and it leaves when the foot meets it. The
+# swing is quick, and quicker still with an attacker on him. AI and human keepers alike.
+const KICK_CONTACT = 0.52          # seconds into the kick animation that the foot meets the ball
+const KICK_PACE = 1.33             # the animation's usual speed
+const BOOT_PACE = 2.2
+const BOOT_PACE_RUSHED = 3.2
+const BOOT_FOLLOW = 0.25           # he finishes the swing before doing anything else
+var booting = false
+
+func _kickSpeed(v):
+	myPlayer.myATree["parameters/StateMachine/kick/TimeScale/scale"] = v
+
+func _bootFirstTouch(mayPlayShort = false):
+	if not Global.gameOn or booting:
 		return
+	booting = true
 	meetUntil = 0
 	doKick = false
-	view = Vector3( - sign(dGoal.x) * 70.0 * Global.ps, 0.0, clamp(pos.z, - 25.0, 25.0))
+	var pace = BOOT_PACE_RUSHED if _attackerChasing(Global.ballpos) else BOOT_PACE
 	# Out of any dive first (a collecting dive he is still in), so nothing waits on it.
 	diving = false
 	# The boot runs straight through his own save area: keep his hands off it while it leaves.
 	myPlayer.canSave = false
 	myPlayer.canControl = true
-	myPlayer.ball.lastPlayer = myPlayer
-	tryLongPass(Vector3( - sign(dGoal.x), 0.0, 0.0))
-	myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 0
-	# The kick is only for show now; its animation still hands him back to his normal state.
-	myPlayer.myAState.travel("kick")
-	divevel = myPlayer.velocity * 0.3
 	state = pstate.CLEARING
 	tostate = pstate.ACTIVE if DZ else pstate.DEFEND
-	yield(get_tree().create_timer(0.3), "timeout")
+	# Squares up to kick it upfield, with the ball just in front of him.
+	divevel = Vector3( - sign(dGoal.x) * 4.0, 0.0, clamp( - pos.z * 0.05, - 1.5, 1.5))
+	view = divevel
+	if not _ballAtFeet():
+		ball._ballTrapped(myPlayer)
+	ball.lastPlayer = myPlayer
+	myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 0
+	_kickSpeed(pace)
+	myPlayer.myAState.start("kick")
+	yield(get_tree().create_timer(KICK_CONTACT / pace), "timeout")
+	# Nicked off him, or play stopped, during the swing: nothing to kick.
+	if booting and Global.gameOn and _ballAtFeet():
+		myPlayer.canSave = false
+		var mate = _openShortOption() if mayPlayShort and not _goesLong() else null
+		if mate != null:
+			_shortPass(mate)
+		else:
+			tryLongPass(Vector3( - sign(dGoal.x), 0.0, 0.0))
+	yield(get_tree().create_timer(BOOT_FOLLOW), "timeout")
+	_kickSpeed(KICK_PACE)
 	myPlayer.canSave = true
-	# Should the kick animation be cut short, don't leave him stuck in it.
-	yield(get_tree().create_timer(1.2), "timeout")
-	if state == pstate.CLEARING and not doKick:
+	myPlayer.canControl = true
+	if booting:
+		booting = false
 		diving = false
-		forceChangeState(tostate)
+		if state == pstate.CLEARING:
+			forceChangeState(tostate)
 
 # A ball on the ground that reaches him and is his to boot first time: any pass or loose ball,
 # and a shot only when it has no power left. Strong shots are left to be saved.
@@ -1565,22 +1609,9 @@ func _kickBall():
 func _bootBall():
 	if _diving():
 		return
-	
-	
-	
 	shotview = myPlayer.view
-	
-	doKick = false
-	
-	divevel = myPlayer.velocity * 0.5
-	_losePosession()
-	var mate = _openShortOption()
-	if mate != null and not _goesLong():
-		_shortPass(mate)
-	else:
-		tryLongPass()
-	yield(get_tree().create_timer(0.3), "timeout")
-	myPlayer.canControl = true
+	_bootFirstTouch(true)
+
 func _throwBall():
 	
 	

@@ -2326,7 +2326,7 @@ func _crossMarkSpot(p):
 # players left over keep their usual spot as cover. The keeper, stayUp outlets and poachers keep
 # their jobs. Marks are held between reassignments so nobody swaps men every frame.
 const MARK_ALL = true             # false turns the whole thing off
-const MARK_BEHIND_BALL = 25.0     # attackers up to this far behind the ball (towards their goal) still get a man
+const MARK_BEHIND_BALL = 60.0     # attackers up to this far behind the ball (towards their goal) still get a man
 const MARK_NEAR_BALL = 30.0       # as does any attacker this close to the ball
 const MARK_MAX_DEPTH = 200.0      # nobody follows a man further than this from our goal
 const MARK_TIGHT = 3.0            # goal-side gap on a man near the ball...
@@ -2335,7 +2335,7 @@ const MARK_LOOSE_FROM = 15.0      # the gap opens from this far from the ball...
 const MARK_LOOSE_AT = 80.0        # ...to fully loose at this distance
 const MARK_REASSIGN_FRAMES = 45   # full reassignment this often; in between a mark only changes when it's lost
 const MARK_KEEP = 0.6             # on a reassignment, a player's distance to his own man counts this much
-const MARK_SPRINT = 10.0          # further than this from his spot: sprint
+const MARK_SPRINT = 6.0          # further than this from his spot: sprint
 # Packing the box: men in the box come first (nearest our goal), then those waiting around the edge.
 const MARK_PACK_DEPTH = 70.0
 const MARK_PACK_WIDTH = 70.0
@@ -2566,6 +2566,11 @@ func _flatLine(t, p):
 		# The middle one (of two, the higher), so one deep spot can't drag the line back.
 		flatDepth = depths[int(depths.size() * 0.5)]
 		flatDepth = max(min(flatDepth, ballDepth - LINE_BALL_GAP), LINE_MIN_DEPTH)
+	# Only dropping off behind the line plays anyone onside. A defender whose man is in front of it
+	# steps up and goes tight on him.
+	var stepped = abs(t.x - dGoal.x)
+	if stepped > flatDepth and manMarks.has(p) and _markingAll():
+		return t
 	t.x = dGoal.x - sign(dGoal.x) * flatDepth
 	return t
 

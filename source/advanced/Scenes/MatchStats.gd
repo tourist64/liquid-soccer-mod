@@ -8,6 +8,9 @@ var names = {}       # "t:id" -> display name
 var keepers = {}     # "t:id" -> true for goalkeepers
 var pendingPass = null   # [t, id] of the last pass, until someone touches the ball
 var lastShot = null      # [t, id] of the last shot, until it is saved, scored or dies
+var passXg = 0.0         # what that pass would have been worth as a shot, in case it goes straight in
+var lastShotFrame = 0
+var savedTeam = -1       # team whose shot was just saved, until the ball is next won or played
 var lastHolder = -1      # team that last had the ball under control (for loose-ball tackles)
 var active = false
 
@@ -23,6 +26,7 @@ func reset():
 	keepers = {}
 	pendingPass = null
 	lastShot = null
+	savedTeam = -1
 	lastHolder = -1
 	active = true
 
@@ -88,6 +92,8 @@ func passMade(passer):
 	team[w[0]].passes += 1
 	_p(w[0], w[1]).passes += 1
 	pendingPass = w
+	passXg = _chance(passer)
+	savedTeam = -1
 	lastHolder = -1
 
 func gained(teamID, id, stolen):
@@ -109,6 +115,7 @@ func gained(teamID, id, stolen):
 		_p(t, id).tackles += 1
 	if lastShot != null and lastShot[0] != t:
 		lastShot = null
+	savedTeam = -1
 	lastHolder = t
 
 func gainedBy(pl, prevHolder):
@@ -123,27 +130,98 @@ func gainedBy(pl, prevHolder):
 		stolen = true
 	gained(1 if w[0] == 0 else 2, w[1], stolen)
 
-func shot(shooter, pos, goalPos):
+# Penalties and direct free kicks are struck a moment before play goes live again, so a shot counts
+# whether or not the game is "on". Only a shootout is left out.
+func shot(shooter, _pos = null, _goalPos = null):
 	var w = _who(shooter)
-	if w == null or not active or not Global.gameOn:
+	if w == null or not active or Global.isPenalties:
 		return
+	# A header can register again a frame or two later: that is still the one shot.
+	var frame = Engine.get_idle_frames()
+	if lastShot != null and lastShot == w and frame - lastShotFrame < SHOT_REPEAT_FRAMES:
+		return
+	lastShotFrame = frame
 	pendingPass = null
+	savedTeam = -1
 	lastHolder = -1
-	team[w[0]].shots += 1
-	var p = _p(w[0], w[1])
-	p.shots += 1
-	var g = xg(pos, goalPos)
-	team[w[0]].xg += g
-	p.xg += g
+	_addShot(w, PENALTY_XG if _isPenaltyKick(shooter) else _chance(shooter))
 	lastShot = w
 
-# Simple expected-goals model: distance to goal and the angle the goal mouth opens up.
-static func xg(pos, goalPos):
-	var d = Vector2(pos.x - goalPos.x, pos.z - goalPos.z)
-	var metres = d.length() / max(Global.ps, 0.01) * 0.38
-	var ang = abs(d.angle_to(Vector2(-sign(goalPos.x), 0))) if d.length() > 0.01 else 0.0
-	var v = 0.95 * exp(-metres / 8.5) * (0.35 + 0.65 * max(cos(ang), 0.0))
-	return clamp(v, 0.01, 0.8)
+# A dead-ball shot that isn't a free kick is a penalty.
+func _isPenaltyKick(pl):
+	return not Global.gameOn and pl.get("AI") != null and pl.AI.get("isFK") == false
+
+func _addShot(w, g):
+	team[w[0]].shots += 1
+	team[w[0]].xg += g
+	var p = _p(w[0], w[1])
+	p.shots += 1
+	p.xg += g
+
+# ---- expected goals ----------------------------------------------------------
+# How often a chance like this one goes in. It starts from how much of the goal the shooter can see
+# (close and central is a lot, far out or on the byline very little), then looks at who is in the
+# way: the keeper, defenders between the ball and the posts, and a man right on top of him.
+const SHOT_REPEAT_FRAMES = 20
+const PENALTY_XG = 0.79
+const XG_BASE = 0.9
+const XG_VIEW = 2.3
+const XG_KEEPER_BEATEN = 2.2      # nobody in goal between him and the net
+const XG_BLOCKER = 0.6            # each defender in the way
+const XG_PRESSED = 0.35           # a defender within touching distance
+const XG_PRESS_DIST = 5.0
+const XG_HEADER = 0.7             # a header or volley out of the air
+const XG_AIR = 4.0
+const REACH = 2.0
+const KEEPER_REACH = 5.0
+
+# view: angle between the posts as seen from the ball, in radians.
+static func xg(view, blockers = 0, pressed = false, keeperBeaten = false, aerial = false):
+	var z = XG_BASE + XG_VIEW * log(clamp(view, 0.01, PI))
+	z -= XG_BLOCKER * min(blockers, 3)
+	if pressed:
+		z -= XG_PRESSED
+	if aerial:
+		z -= XG_HEADER
+	if keeperBeaten:
+		z += XG_KEEPER_BEATEN
+	return clamp(1.0 / (1.0 + exp( - z)), 0.01, 0.97)
+
+func _chance(who):
+	if who == null or not is_instance_valid(who):
+		return 0.0
+	var pl = who.myPlayer if who.get("myPlayer") != null else who
+	var tm = pl.get("myTeam")
+	if tm == null or tm.get("opponent") == null or tm.get("goalL") == null:
+		return 0.0
+	var b = Vector2(Global.ballpos.x, Global.ballpos.z)
+	var l = Vector2(tm.goalL.x, tm.goalL.z) - b
+	var r = Vector2(tm.goalR.x, tm.goalR.z) - b
+	var view = abs(l.angle_to(r))
+	var blockers = 0
+	var pressed = false
+	var beaten = true
+	var foes = tm.opponent.players
+	for i in range(0, min(Global.squad, foes.size())):
+		var f = Vector2(foes[i].translation.x, foes[i].translation.z) - b
+		var inWay = _inWay(f, l, r, KEEPER_REACH if i == 0 else REACH)
+		if i == 0:
+			beaten = not inWay
+			continue
+		if inWay:
+			blockers += 1
+		if f.length() < XG_PRESS_DIST:
+			pressed = true
+	return xg(view, blockers, pressed, beaten, Global.ballpos.y > XG_AIR)
+
+# Is f (seen from the ball) between it and the goal, or near enough to get a leg to the shot?
+static func _inWay(f, l, r, reach):
+	var side = 1.0 if l.cross(r) >= 0.0 else - 1.0
+	if l.normalized().cross(f) * side < - reach or f.cross(r.normalized()) * side < - reach:
+		return false
+	var mid = (l + r) * 0.5
+	var along = f.dot(mid.normalized())
+	return along > - 1.0 and along < mid.length() + reach
 
 func saved(keeper):
 	if not active or not Global.gameOn:
@@ -151,6 +229,7 @@ func saved(keeper):
 	var w = _who(keeper)
 	if lastShot != null:
 		var lastShotTeam = lastShot[0]
+		savedTeam = lastShotTeam
 		team[lastShot[0]].ontarget += 1
 		_p(lastShot[0], lastShot[1]).ontarget += 1
 		lastShot = null
@@ -168,7 +247,13 @@ func goal(team1Scored, scorer, assistId):
 	if lastShot != null and lastShot[0] == t:
 		team[t].ontarget += 1
 		_p(t, lastShot[1]).ontarget += 1
+	elif savedTeam != t and w != null and w[0] == t:
+		# Passed or walked into the net: that is a shot on target too, and a good chance.
+		_addShot(w, passXg if pendingPass != null and pendingPass == w else 0.9)
+		team[t].ontarget += 1
+		_p(t, w[1]).ontarget += 1
 	lastShot = null
+	savedTeam = -1
 	pendingPass = null
 	if w != null and w[0] == t:
 		_p(t, w[1]).goals += 1
@@ -184,6 +269,7 @@ func goal(team1Scored, scorer, assistId):
 func deadBall():
 	pendingPass = null
 	lastShot = null
+	savedTeam = -1
 	lastHolder = -1
 
 func foul(offender):
