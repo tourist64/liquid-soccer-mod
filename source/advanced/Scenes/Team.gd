@@ -1595,6 +1595,113 @@ func _tactShift(p, pid):
 	p.x = clamp(to, - 130.0, 130.0) * playDir * Global.ps
 	return p
 
+# --- Parking the bus ------------------------------------------------------------------------------
+# Low block together with a deep line or a defensive mentality: everybody, wingers and strikers
+# too, sits in two flat banks in front of our own box. Nobody chases the ball or follows a man away
+# from there. One man steps out once the ball is near the box, and only runners who come into
+# it get marked. With the ball only two go forward and the rest stay in our half.
+const PARK_ENGAGE = 62.0            # the ball this close to our goal: one man steps out to it
+const PARK_BACK_NEAR = 15.0         # the back bank with the ball at the box...
+const PARK_BACK_FAR = 34.0          # ...and with it up the other end
+const PARK_BANK_GAP = 17.0
+const PARK_MARK_DEPTH = 48.0        # runners inside this area get a man
+const PARK_MARK_WIDTH = 48.0
+const PARK_SHIFT = 0.3              # the banks slide this share of the way to the ball's side
+const PARK_SHIFT_MAX = 18.0
+const PARK_COUNTER_MEN = 2
+const PARK_CAP_BACK = - 50.0        # on the ball: how far up the back bank and the others may go
+const PARK_CAP_MID = - 15.0
+const LOW_BLOCK_MARK_DEPTH = 110.0  # low block without the deep line: men are left alone past this
+var parkFrame = - 1
+var parkSpots = {}
+var parkBack = []
+var parkForwards = []
+var parkStep = null
+
+func _parked():
+	return tactPress < 0 and (tactLine < 0 or tactMentality < 0) and Global.gameOn and not isCorner and not opponent.isCorner
+
+# Parked, and the other side has the ball (or it's loose).
+func _parkedBus():
+	return _parked() and not _onTheBall()
+
+func _acrossPitch(a, b):
+	return formation[a].y < formation[b].y
+
+func _parkPlan():
+	if parkFrame == Engine.get_physics_frames():
+		return
+	parkFrame = Engine.get_physics_frames()
+	parkSpots.clear()
+	var ids = []
+	for i in range(1, Global.squad):
+		if players[i].carded < 2:
+			ids.append(i)
+	ids.sort_custom(self, "_deeperInShape")
+	# Six outfielders stand 3-3, seven 4-3, eight 5-3 and ten 5-5.
+	var n = min(int(ids.size() / 2) + (1 if ids.size() > 6 and ids.size() < 10 else 0), 5)
+	parkBack = ids.slice(0, n - 1) if n > 0 else []
+	var others = ids.slice(n, ids.size() - 1) if ids.size() > n else []
+	parkForwards = others.slice(max(others.size() - PARK_COUNTER_MEN, 0), others.size() - 1) if others.size() > 0 else []
+	var ballDepth = abs(Global.ballpos.x - dGoal.x) / Global.ps
+	var back = lerp(PARK_BACK_NEAR, PARK_BACK_FAR, smoothstep(50.0, 140.0, ballDepth))
+	back = min(back, max(ballDepth - 4.0, 6.0))
+	var front = min(back + PARK_BANK_GAP, max(ballDepth - 2.0, back + 4.0))
+	var shift = clamp(Global.ballpos.z / Global.ps * PARK_SHIFT, - PARK_SHIFT_MAX, PARK_SHIFT_MAX)
+	_parkBank(parkBack.duplicate(), back, shift)
+	_parkBank(others, front, shift)
+	# The nearest man goes to a carrier near the box, unless the player you control is on him.
+	parkStep = null
+	var c = opponent.pplayer
+	if c == null or not opponent.posession or abs(c.translation.x - dGoal.x) > PARK_ENGAGE * Global.ps:
+		return
+	var best = 1000000.0
+	for i in ids:
+		var d = players[i].translation.distance_to(c.translation)
+		if d < best:
+			best = d
+			parkStep = players[i]
+	if parkStep != null and not parkStep.isAI and best > 12.0 * Global.ps:
+		parkStep = null
+		best = 1000000.0
+		for i in ids:
+			var d = players[i].translation.distance_to(c.translation)
+			if players[i].isAI and d < best:
+				best = d
+				parkStep = players[i]
+
+# One bank: evenly spread across the front of the box, everyone on his own side.
+func _parkBank(ids, depth, shift):
+	ids.sort_custom(self, "_acrossPitch")
+	var half = 9.0 * (ids.size() - 1) + 4.0
+	for k in range(ids.size()):
+		var z = shift
+		if ids.size() > 1:
+			z += lerp( - half, half, float(k) / (ids.size() - 1))
+		parkSpots[ids[k]] = Vector3(dGoal.x - sign(dGoal.x) * depth * Global.ps, 0.0, z * Global.ps)
+
+func _parkSpot(pid):
+	_parkPlan()
+	return parkSpots.get(pid)
+
+# He leaves the bank for the man on the ball.
+func _parkSteps(p):
+	if not _parkedBus():
+		return false
+	_parkPlan()
+	return p == parkStep
+
+# On the ball a parked side keeps its banks at home and counters with two.
+func _parkHold(p, pid):
+	if pid == 0 or not _parked() or not _onTheBall():
+		return p
+	_parkPlan()
+	if parkForwards.has(pid):
+		return p
+	var cap = (PARK_CAP_BACK if parkBack.has(pid) else PARK_CAP_MID) * Global.ps
+	p.x = min(p.x * playDir, cap) * playDir
+	return p
+
 # --- Arsenal corners ----------------------------------------------------------------------------
 # Like Arsenal under Arteta: one man stands on the keeper and the rest stand in a tight line just
 # outside the far post. As the ball is struck the line breaks and swarms the six-yard box, the
@@ -1680,6 +1787,10 @@ func _getPlayPos(pid):
 		return _outletSpot()
 	if Global.gameOn and opponent.isCorner and _isLastMan(pid):
 		return _lastManSpot()
+	if pid > 0 and _parkedBus():
+		var bus = _parkSpot(pid)
+		if bus != null:
+			return bus
 	if Global.gameOn and not isCorner and not _onTheBall() and _isStayUp(pid):
 		return _stayUpSpot(players[pid])
 	if fkRunUntil > OS.get_ticks_msec():
@@ -1691,7 +1802,7 @@ func _getPlayPos(pid):
 	# The anchor screens the middle without the ball instead of drifting wide.
 	if tdata.anchorId == pid and not _onTheBall():
 		p.z = clamp(p.z, - ANCHOR_HALF_WIDTH * Global.ps, ANCHOR_HALF_WIDTH * Global.ps)
-	return _boxDropPos(_fullBackTuck(p, pid), pid)
+	return _parkHold(_boxDropPos(_fullBackTuck(p, pid), pid), pid)
 
 # --- Smarter off-the-ball runs (every side) --------------------------------------------------
 # With the ball in midfield the front two attack the space on the last line, drifting into the
@@ -1867,7 +1978,7 @@ func _trackingBack():
 
 # Where a midfielder or attacker goes while tracking back, or null (defenders, or not tracking).
 func _trackBackSpot(p):
-	if p.myID == 0 or not _trackingBack():
+	if p.myID == 0 or not _trackingBack() or _parkedBus():
 		return null
 	if _isMbappeWatch(p.myID):
 		return _mbappeWatchSpot()
@@ -1887,7 +1998,7 @@ func _trackBackSpot(p):
 # One of the trackPressers midfielders/attackers nearest the ball, who go and press it while the
 # rest track back.
 func _trackPresser(p):
-	if p.myID == 0 or not _trackingBack() or _isStayUp(p.myID):
+	if p.myID == 0 or not _trackingBack() or _parkedBus() or _isStayUp(p.myID):
 		return false
 	var back = _markerIds()
 	if back.has(p.myID):
@@ -1897,7 +2008,7 @@ func _trackPresser(p):
 	for i in range(1, Global.squad):
 		if i != p.myID and not back.has(i) and not _isStayUp(i) and players[i].carded < 2 and players[i].translation.distance_squared_to(Global.ballpos) < mine:
 			nearer += 1
-	return nearer < tdata.trackPressers
+	return nearer < (min(tdata.trackPressers, 1) if tactPress < 0 else tdata.trackPressers)
 
 # --- Named jobs: the outlet up front, the lone man at the back ----------------------------------
 const STAY_UP_DEPTH = 145.0       # from our own goal: just past halfway
@@ -1909,7 +2020,7 @@ func _nameOf(pid):
 	return _playerName(p.get_meta("squadSlot") if p.has_meta("squadSlot") else pid)
 
 func _isStayUp(pid):
-	return pid > 0 and tdata.stayUp != "" and _nameOf(pid) in tdata.stayUp.split(",")
+	return pid > 0 and tdata.stayUp != "" and not _parkedBus() and _nameOf(pid) in tdata.stayUp.split(",")
 
 func _isOutlet(pid):
 	return pid > 0 and tdata.setPieceOutlet != "" and _nameOf(pid) == tdata.setPieceOutlet
@@ -2243,7 +2354,7 @@ func _canManMark(p):
 	var id = p.myID
 	if id == 0 or not p.isAI or p.carded > 1 or p == closest or p.AI.state != p.AI.pstate.PLAYING:
 		return false
-	if _isStayUp(id) or _isPoacher(id):
+	if _isStayUp(id) or _isPoacher(id) or _parkSteps(p):
 		return false
 	if _counterPressing() and _counterPresser(p):
 		return false
@@ -2254,8 +2365,10 @@ func _markable(o, carrier):
 	if o == carrier or o.carded > 1:
 		return false
 	var depth = abs(o.translation.x - dGoal.x)
-	if depth > MARK_MAX_DEPTH * Global.ps:
+	if depth > (LOW_BLOCK_MARK_DEPTH if tactPress < 0 else MARK_MAX_DEPTH) * Global.ps:
 		return false
+	if _parkedBus():
+		return depth < PARK_MARK_DEPTH * Global.ps and abs(o.translation.z) < PARK_MARK_WIDTH * Global.ps
 	# Packing the box: nobody is followed further out than its edge.
 	if _packingBox() and (depth > MARK_PACK_DEPTH * Global.ps or abs(o.translation.z) > MARK_PACK_WIDTH * Global.ps):
 		return false
@@ -2346,7 +2459,7 @@ const PRESS_TRAP_TURNED = 3.0     # carrying it back towards his own goal at lea
 const PRESS_TRAP_CURVE = 10.0
 
 func _pressTrapOn():
-	if tdata.pressTrap <= 0.0 or not Global.gameOn or isCorner or posession or not opponent.posession:
+	if tdata.pressTrap <= 0.0 or tactPress < 0 or not Global.gameOn or isCorner or posession or not opponent.posession:
 		return false
 	var c = opponent.pplayer
 	if c == null or c.myID == 0 or abs(c.translation.x - dGoal.x) < 140.0 * Global.ps:
@@ -4237,7 +4350,7 @@ const POACHERS = ["Vini Jr", "K Mbappe"]
 var outletLockdown = false
 
 func _isPoacher(pid):
-	if pid == 0 or outletLockdown:
+	if pid == 0 or outletLockdown or _parkedBus():
 		return false
 	var p = players[pid]
 	return _playerName(p.get_meta("squadSlot") if p.has_meta("squadSlot") else pid) in POACHERS
