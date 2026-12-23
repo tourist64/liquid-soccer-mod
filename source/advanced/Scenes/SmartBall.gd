@@ -72,6 +72,8 @@ func _initialize():
 func _physics_process(delta):
 	# Safety net: whoever ends up with the ball, by any route (trap, first touch, pickup), is
 	# pulled up if he was flagged offside when it was played.
+	if slips.size() > 0 and (state != bstate.OPEN or not Global.gameOn or _sincePass() > KEEP_FLIGHT):
+		_endSlips()
 	if Global.gameOn and offsideFlags.size() > 0 and player != null and offsideFlags.has(player):
 		_callOffside(player)
 	
@@ -220,6 +222,7 @@ func _brakeAtLines(pstate):
 		pstate.angular_velocity *= after / before
 
 func _ballTrapped( var cplayer):
+	_endSlips()
 	cornerBall = false
 	# A restart's offside exemption covers only its own delivery: once anyone has the ball in
 	# live play it's gone, so it can never leak into the next pass in open play.
@@ -318,7 +321,53 @@ func _noteTouch(passer):
 # Pass accuracy by rating: elite passers (vision/passing ~90) put it on the money; weaker ones
 # are a few degrees off and sometimes mishit it, more so with an opponent close by.
 const PASS_ERR_POOR = 0.11      # radians of spread for a ~55 rated passer
+# A possession side's pass (tdata.possession): a presser on the passer's toes can't take it as it
+# leaves the foot, and computer players stick a leg out at it in vain more often. A person who
+# reads the pass always gets it.
+const KEEP_RELEASE = 0.2          # seconds
+const KEEP_PAST_LEG = 0.6         # x possession: chance it runs past a computer player
+const KEEP_FLIGHT = 1.5           # seconds: after that a stray pass is anyone's
+var passFrame = - 1000
+var slips = []
+const PASS_ERR_KEEPS = 0.7       # a full possession side cuts the spread by this much
 const PASS_MISHIT = 0.28        # a proper mishit
+func _slipsPast(p):
+	if state != bstate.OPEN or isShot or not Global.gameOn or shooter == null or not is_instance_valid(shooter):
+		return false
+	var tm = shooter.get("myTeam")
+	if tm == null or tm == p.myTeam or tm.tdata == null or tm.tdata.possession <= 0.0:
+		return false
+	return slips.has(p) or _sincePass() < KEEP_RELEASE
+
+func _sincePass():
+	return float(Engine.get_physics_frames() - passFrame) / max(Engine.iterations_per_second, 1)
+
+# As the pass leaves: which computer players it will run past (their bodies don't block it either).
+func _startSlips(passer):
+	_endSlips()
+	var tm = passer.get("myTeam")
+	if not Global.gameOn or tm == null or tm.tdata == null or tm.tdata.possession <= 0.0:
+		return
+	for i in range(1, tm.opponent.players.size()):
+		var o = tm.opponent.players[i]
+		if o != null and is_instance_valid(o) and o.isAI and randf() < KEEP_PAST_LEG * tm.tdata.possession:
+			slips.append(o)
+			_slipBodies(o, true)
+
+func _slipBodies(o, on):
+	for b in [o] + o.get_children():
+		if b is PhysicsBody:
+			if on:
+				add_collision_exception_with(b)
+			else:
+				remove_collision_exception_with(b)
+
+func _endSlips():
+	for o in slips:
+		if is_instance_valid(o):
+			_slipBodies(o, false)
+	slips = []
+
 func _passError(direction, passer):
 	if not Global.gameOn or passer == null or passer.get("pPass") == null:
 		return direction
@@ -331,9 +380,14 @@ func _passError(direction, passer):
 				pressure = 1.6
 				break
 	spread *= pressure
+	# Possession sides hardly misplace a pass, and never scuff one.
+	var keeps = 0.0
+	if passer.get("myTeam") != null and passer.myTeam.tdata != null:
+		keeps = passer.myTeam.tdata.possession
+	spread *= 1.0 - PASS_ERR_KEEPS * keeps
 	var ang = rand_range(- spread, spread)
 	var weight = 1.0 + rand_range(- spread, spread) * 0.8
-	if rand_range(0, 1) < lerp(0.10, 0.0, q) * pressure:
+	if keeps <= 0.0 and rand_range(0, 1) < lerp(0.10, 0.0, q) * pressure:
 		ang += PASS_MISHIT * (1 if randf() < 0.5 else -1)
 		weight *= rand_range(0.7, 1.25)
 	# A lob keeps the original game's flight; a poor pass only sends it off line.
@@ -351,6 +405,8 @@ func _passBall( var direction, var passer, var maxSpeed = 0.0, var keepPace = fa
 	_recordOffside(passer, direction)
 	_noteTouch(passer)
 	Global.ms.passMade(passer)
+	passFrame = Engine.get_physics_frames()
+	_startSlips(passer)
 	
 	oob = false
 	linear_velocity *= 0.1
@@ -494,6 +550,68 @@ func resetSave():
 const PARRY_CORNER_CHANCE = 0.5
 const PARRY_POST_CLEAR = 7.0
 
+# Where a parried ball goes: the way it would really come off his gloves. It bounces off the side of
+# him it hit, keeps going the way it was already travelling sideways, and a harder shot comes off
+# harder. Never back towards the goal unless it is tipped over the bar or round the post.
+const PARRY_KEEP = 0.38            # share of the shot's pace it keeps
+const PARRY_MIN = 24.0
+const PARRY_MAX = 56.0
+const PARRY_REACH = 6.0            # this far from his middle it is a fingertip, turned well wide
+const PARRY_OPEN = 0.55            # how far a fingertip turns the bounce
+const PARRY_CENTRE = 1.0           # hit him this close to his middle: the shot's own angle decides
+
+func _parryVelocity(N, ddir, iUp, handling, postL, postR):
+	# Away from the goal he is guarding, whichever way his body has twisted.
+	var out = - sign(postL.x) if postL != null else sign(N.x)
+	if out == 0:
+		out = 1.0
+	# The shot as it came in. If the ball has already bounced off his body, use the shot as struck.
+	var v = Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+	if v.x * out > 0.0 or v.length() < 10.0:
+		var struck = Vector3(shotV.x, 0.0, shotV.z)
+		if struck.x * out < 0.0:
+			v = struck
+	if v.length() < 10.0 or v.x * out > 0.0:
+		v = Vector3( - out * max(v.length(), 30.0), 0.0, v.z * 0.5)
+	# Which side of him it hit.
+	var off = 0.0
+	if lastPlayer != null and is_instance_valid(lastPlayer):
+		off = translation.z - lastPlayer.translation.z
+	var side = sign(off)
+	if abs(off) < PARRY_CENTRE:
+		side = sign(v.z) if abs(v.z) > 2.0 else (sign(translation.z) if translation.z != 0.0 else 1.0)
+	var pace = clamp(v.length() * PARRY_KEEP, PARRY_MIN, PARRY_MAX)
+	var edge = clamp(abs(off) / PARRY_REACH, 0.0, 1.0)
+	if iUp and translation.y > 7.5 and not Global.isPenalties:
+		# Tipped over: carries on over the bar.
+		return Vector3( - out * 28.0, rand_range(30.0, 44.0), clamp(v.z * 0.3, - 14.0, 14.0) + side * edge * 10.0)
+	if isShot and postL != null and not Global.isPenalties and edge > 0.25 and v.z * side > - 0.2 * abs(v.x) and randf() < PARRY_CORNER_CHANCE + 0.15 * (clamp(handling, 0.0, 1.0) - 0.5):
+		# Fingertips round the post on the side it was heading: mostly on towards the goal line,
+		# pushed just wide enough of the post.
+		var gHalf = abs(postL.z - postR.z) * 0.5
+		var lineDist = abs(abs(postL.x) - abs(translation.x))
+		var a = rand_range(0.8, 1.1)
+		var b = rand_range(0.6, 1.0)
+		var need = gHalf + PARRY_POST_CLEAR - side * translation.z
+		if need > 0.0 and b * lineDist / a < need:
+			b = need * a / max(lineDist, 0.5)
+		if b <= 1.6:
+			return Vector3( - out * a, rand_range(0.2, 0.6), side * b) * rand_range(25.0, 30.0)
+	# Bounce: his gloves face the shot head on in the middle and turn outwards towards the edge.
+	var normal = Vector3(out, 0.0, side * edge * PARRY_OPEN).normalized()
+	var dir = v.normalized().bounce(normal)
+	# Good hands push it further out to that side; a poor keeper sometimes spills it in front of him.
+	if randf() < lerp(0.55, 0.95, clamp(handling, 0.0, 1.0)):
+		dir.z += side * rand_range(0.25, 0.6)
+	# Always back out, and never across him against both the shot and the side it hit.
+	dir.x = out * max(abs(dir.x), 0.3)
+	if edge > 0.25 and sign(dir.z) != side:
+		dir.z = side * rand_range(0.1, 0.3)
+	dir.y = 0.0
+	dir = dir.normalized() * pace
+	dir.y = rand_range(0.0, 12.0)
+	return dir
+
 func _reflectSaved( var N, var ddir, var iUp: bool, var handling = 0.6, var postL = null, var postR = null):
 	if state == bstate.CAUGHT:
 		canSave = true
@@ -508,37 +626,9 @@ func _reflectSaved( var N, var ddir, var iUp: bool, var handling = 0.6, var post
 	
 	
 	
-		var face = sign(N.x)
-		
-		var bv = Vector3(rand_range(face * 0.95, face * 1.15), rand_range(0, 0.5), sign(ddir) * rand_range(1.2, 1.8))
-		if ddir == 0:
-			# Saved standing up: palmed away to the side nearer the post, not back into the six-yard box.
-			var zs = sign(translation.z) if abs(translation.z) > 1.0 else (1.0 if randf() < 0.5 else -1.0)
-			bv.z = zs * rand_range(0.6, 1.4)
-		# A poor keeper sometimes spills it back out in front of him for a rebound.
-		if randf() > lerp(0.55, 0.95, clamp(handling, 0.0, 1.0)):
-			bv.z *= 0.25
-			bv.x = face * rand_range(0.6, 0.9)
-		
-		if (iUp) and translation.y > 7.5 and not (Global.isPenalties):
-			bv.y = rand_range(1.1, 1.6)
-			bv.x = - face
-		elif isShot and postL != null and not Global.isPenalties and randf() < PARRY_CORNER_CHANCE + 0.15 * (clamp(handling, 0.0, 1.0) - 0.5):
-			# Pushed round the post: away from goal sideways and back over the goal line, wide of the post.
-			var gHalf = abs(postL.z - postR.z) * 0.5
-			var lineDist = abs(abs(postL.x) - abs(translation.x))
-			var zs = sign(translation.z) if abs(translation.z) > 1.0 else (sign(ddir) if ddir != 0 else (1.0 if randf() < 0.5 else -1.0))
-			# Mostly on toward the goal line (the shot's own pace), pushed just wide enough of the post.
-			var a = rand_range(0.8, 1.1)
-			var b = rand_range(0.6, 1.0)
-			var need = gHalf + PARRY_POST_CLEAR - abs(translation.z)
-			if need > 0.0 and b * lineDist / a < need:
-				b = need * a / max(lineDist, 0.5)
-			if b <= 2.2:
-				bv = Vector3(- face * a, rand_range(0.2, 0.6), zs * b)
-			
+		var bv = _parryVelocity(N, ddir, iUp, handling, postL, postR)
 		linear_velocity = Vector3.ZERO
-		apply_central_impulse(bv * rand_range(25.0, 30.0))
+		apply_central_impulse(bv)
 		Game._hitP()
 		trail.render = false
 		state = bstate.OPEN

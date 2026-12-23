@@ -559,6 +559,9 @@ func playingState():
 	# Box-drop teams sprint back when the ball is past them in our half.
 	elif _close > UNIT_SPRINT_GAP * 0.5 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._boxDropSprint(myPlayer):
 		myPlayer._burst()
+	# Going forward: nobody jogs into an attack.
+	elif _attackSprint(_close):
+		myPlayer._burst()
 	# Overlapping full-backs sprint past the winger.
 	elif _close > 6.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._overlapping(myPlayer):
 		myPlayer._burst()
@@ -590,7 +593,16 @@ func supportState():
 	var _close = seek(t)
 	if _close > 4.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._boxCrashing(myPlayer):
 		myPlayer._burst()
+	elif _attackSprint(_close):
+		myPlayer._burst()
 
+# With our side on the ball, a man with ground to make up to his attacking spot sprints there as
+# long as he has the legs for it.
+const ATTACK_SPRINT_GAP = 6.0
+const ATTACK_SPRINT_STAMINA = 0.35
+
+func _attackSprint(gap):
+	return Global.gameOn and myTeam._onTheBall() and gap > ATTACK_SPRINT_GAP and myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.stamina > ATTACK_SPRINT_STAMINA
 
 
 
@@ -769,6 +781,8 @@ func pcollectState():
 		if Global.ballpos.y > 4:
 			lookahead = 0.5
 		target = Global.ballpos + (Global.ballvel * lookahead)
+	elif _meetSpot() != null:
+		target = _meetSpot()
 	else:
 		var angle = (myPlayer.translation - Global.ballpos).normalized().dot(Global.ballvel.normalized())
 		
@@ -796,6 +810,26 @@ func pcollectState():
 
 
 
+
+# Where the receiver of a possession side meets a pass into feet: the first point on the ball's
+# path he can reach, so he steps across to it instead of chasing it once it has gone past.
+const MEET_LOOK = 1.6
+const MEET_REACH = 2.0
+
+func _meetSpot():
+	if not myTeam._possStyle() or myTeam.passto != myPlayer or Global.ballpos.y > 3.0:
+		return null
+	var flight = Vector3(Global.ballvel.x, 0.0, Global.ballvel.z)
+	if flight.length() < 20.0:
+		return null
+	var at = 0.05
+	while at <= MEET_LOOK:
+		var spot = Global.ballpos + flight * (1.0 - exp( - THRU_DECEL * at)) / THRU_DECEL
+		spot.y = myPlayer.translation.y
+		if (spot - myPlayer.translation).length() - MEET_REACH <= myPlayer.pOSpeed * at:
+			return spot
+		at += 0.05
+	return null
 
 # The earliest point on an opponent's low pass that this player can get to first.
 func _laneSpot():
@@ -1635,7 +1669,7 @@ func findPass():
 					pd = (bestplayer.translation + bestplayer.velocity * bestplayer.dSmart + (myGoal - bestplayer.translation) * 0.05) - pos
 					# Possession sides play it into feet.
 					if myTeam._possStyle() or escaping:
-						pd = myTeam._possAim(bestplayer.translation + bestplayer.velocity * 0.2) - pos
+						pd = myTeam._possAim(myTeam._possLead(pos, bestplayer)) - pos
 					if Global.elevenMode:
 						pd = myTeam._safePassSpot(pos + pd, bestplayer) - pos
 		

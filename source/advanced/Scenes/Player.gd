@@ -1454,6 +1454,8 @@ func _on_TrapArea_body_entered(body):
 		if AI.state == AI.pstate.KICKER or AI.prevstate == AI.pstate.KICKER:
 			
 			return
+		elif ball._slipsPast(self):
+			return
 		elif ball._canHead():
 			if myTeam._ballInBox():
 				if myTeam.zone == 3:

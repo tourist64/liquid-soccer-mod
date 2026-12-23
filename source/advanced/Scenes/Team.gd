@@ -3992,8 +3992,8 @@ const POSS_PRESS_RESIST = 3.0    # extra hold score in challenges (x possession)
 const POSS_TOUCH = 0.1           # seconds a free carrier takes on the ball before passing
 const POSS_SHIELD = 14.0         # with an opponent this close and no pass on, carry it away from him
 const POSS_CARRY_BACK = 0.3      # ...but mostly sideways: at most this much of the turn is backwards
-const POSS_ARRIVE = 1.0          # the ball must reach the receiver before any opponent can (x the ball's travel time)
-const POSS_ARRIVE_PRESSED = 0.6  # ...relaxed to this when the carrier is pressed and nothing cleaner is on
+const POSS_ARRIVE = 1.25          # the ball must reach the receiver before any opponent can (x the ball's travel time)
+const POSS_ARRIVE_PRESSED = 0.85  # ...relaxed to this when the carrier is pressed and nothing cleaner is on
 const POSS_CARRY_BACK_HIGH = 0.85  # in the other half he may turn right round and dribble back to keep it
 const POSS_CARRY_ALL = 0.5       # sides without the style: how hard a pressed carrier with no safe pass turns away
 const POSS_PATIENCE = 6.0        # seconds of possession before they start forcing it
@@ -4155,7 +4155,7 @@ func _possArrivalOk(from, tpt, share):
 
 # A pass a side without the possession style was about to play: clear lane, receiver gets there first.
 func _passSafe(c, m):
-	var tpt = m.translation + m.velocity * 0.1
+	var tpt = _possLead(c.translation, m)
 	return _possLaneClear(c.translation, tpt, POSS_LANE * Global.ps) and _possArrivalOk(c.translation, tpt, POSS_ARRIVE_PRESSED)
 
 # A team-mate is an option if nobody is touch-tight on him and nobody close to him is on the
@@ -4172,6 +4172,14 @@ func _possReceiverOk(from, tpt, need):
 		if d < need and rel.dot(toPasser) > 0.0:
 			return false
 	return true
+
+# Where a team-mate will meet a pass into feet: on his run, allowing for him checking to the ball.
+const POSS_LEAD_SPEED = 75.0
+const POSS_LEAD_SHARE = 0.6
+
+func _possLead(from, m):
+	var t = Vector2(m.translation.x - from.x, m.translation.z - from.z).length() / POSS_LEAD_SPEED
+	return m.translation + m.velocity * clamp(t * POSS_LEAD_SHARE, 0.1, 0.5)
 
 # Where a pass into feet is aimed: kept inside the lines.
 func _possAim(spot):
@@ -4233,7 +4241,8 @@ func _possPass(c, fallback):
 	if best == null and _possNearestOpp(c.translation) < POSS_DANGER * Global.ps:
 		# About to be tackled: a bounce pass to anyone with a clear lane beats losing it.
 		best = _possBest(c, urgency, POSS_CONTACT, POSS_RISK_DANGER)
-	if best == null and urgency >= 1.0 and fallback != null:
+	# Out of patience: the ordinary choice, but never one that is about to be cut out.
+	if best == null and urgency >= 1.0 and fallback != null and _passSafe(c, fallback) and _possReceiverOk(c.translation, _possLead(c.translation, fallback), POSS_TIGHT * Global.ps):
 		return fallback
 	return best
 
@@ -4284,7 +4293,7 @@ func _possBest(c, urgency, tight, maxRisk, betterThan = - 1.0):
 		var m = players[i]
 		if m == c or m.carded > 1 or not m.visible or _isOffsidePosition(m):
 			continue
-		var tpt = m.translation + m.velocity * 0.1
+		var tpt = _possLead(from, m)
 		var d = Vector2(tpt.x - from.x, tpt.z - from.z).length()
 		if d < POSS_MIN * Global.ps or d > maxLen:
 			continue

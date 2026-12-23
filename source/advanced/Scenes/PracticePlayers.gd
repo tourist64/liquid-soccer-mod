@@ -258,6 +258,9 @@ func _packingBox():
 	return false
 func _passSafe(_c, _m):
 	return true
+func _possLead(_from, m):
+	return m.translation + m.velocity * 0.2
+
 func _possAim(spot):
 	return spot
 func _possBest(_c, _urgency, _tight, _maxRisk, _betterThan = - 1.0):
