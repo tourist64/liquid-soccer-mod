@@ -15,10 +15,15 @@ class TacticsSourceTests(unittest.TestCase):
         self.assertIn("(tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:\n\t\treturn p",
                       self.body("_tactShift"))
 
-    def test_ai_uses_high_and_low_only_for_the_situation(self):
+    def test_ai_managers_play_normal_or_low(self):
         body = self.body("_aiMentality")
-        self.assertIn("var press = 0", body)
-        self.assertIn("tactPress = press", body)
+        self.assertIn("tactPress = -1 if arsenal or diff <= - AI_LOW_BLOCK_BEHIND else 0", body)
+        self.assertIn("const AI_LOW_BLOCK_BEHIND = 2", self.team)
+        self.assertNotIn("= 1\n", body)
+
+    def test_two_men_stay_back_on_our_corners(self):
+        self.assertIn("_pickCornerCover()", self.body("_corner"))
+        self.assertIn("_isCornerCover(pid)", self.body("_getPlayPos") + self.body("_getPlayPosRaw"))
 
     def test_shifts_are_limited(self):
         body = self.body("_tactShift")

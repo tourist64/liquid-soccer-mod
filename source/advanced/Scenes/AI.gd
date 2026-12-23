@@ -547,6 +547,9 @@ func playingState():
 		t = boxMan
 		if myPlayer.pSpeed <= myPlayer.pOSpeed and myPlayer.translation.distance_to(t) > 4.0:
 			myPlayer._burst()
+	# Cover on our own corner: he holds halfway and isn't drawn towards the ball.
+	if myTeam._isCornerCover(myPlayer.myID):
+		t = myTeam._cornerCoverSpot(myPlayer.myID)
 	atarget = t
 	
 	var _close = seek(t)
@@ -581,6 +584,8 @@ func supportState():
 			t += (dp * (1.0 - (dp.length_squared() / 500.0))) * 30
 	
 	t = _packBox(t)
+	if myTeam._isCornerCover(myPlayer.myID):
+		t = myTeam._cornerCoverSpot(myPlayer.myID)
 	atarget = t
 	var _close = seek(t)
 	if _close > 4.0 and myPlayer.pSpeed <= myPlayer.pOSpeed and myTeam._boxCrashing(myPlayer):

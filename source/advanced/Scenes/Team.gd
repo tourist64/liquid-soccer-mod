@@ -1532,7 +1532,7 @@ func _looseBall():
 
 # --- Tactics: -1 / 0 / +1. Balanced (0) is the side's own way of playing, so a defensive club
 # still defends deep on it. High and low are for a situation, picked by the manager in the pause
-# menu or by the AI from the score and the clock. Both start from the side's own shape and go
+# menu or by the AI from the score. Both start from the side's own shape and go
 # further the same way, within limits that keep the back line from being left exposed.
 var tactMentality = 0
 var tactLine = 0
@@ -1553,21 +1553,16 @@ const TACT_MAX_LINE_UP = 18.0
 const TACT_LINE_CEILING = - 25.0
 const TACT_FLOOR = - 118.0
 
-# AI sides pick from the score and the share of the match left, like a manager would. They play
-# their own way until the match calls for something else.
-func _aiMentality(diff, left):
-	var m = 0
-	if diff < -1 or (diff < 0 and left < 0.4):
-		m = 1
-	elif (diff > 1 and left < 0.5) or (diff > 0 and left < 0.25):
-		m = -1
-	tactMentality = m
-	var press = 0
-	if (diff < 0 and left < 0.3) or (diff < -1 and left < 0.5):
-		press = 1
-	elif (diff > 0 and left < 0.15) or (diff > 1 and left < 0.3):
-		press = -1
-	tactPress = press
+# AI managers play their own way (balanced) while winning, drawing or a goal down. Two or more
+# behind they drop into the low block, which makes them harder to score against again. Arsenal's
+# manager sits in it all match. They never go high: that is only for someone picking it in the menu.
+const AI_LOW_BLOCK_BEHIND = 2
+
+func _aiMentality(diff, _left):
+	tactMentality = 0
+	tactLine = 0
+	var arsenal = "arsenal" in str(tdata.get("teamname")).to_lower()
+	tactPress = -1 if arsenal or diff <= - AI_LOW_BLOCK_BEHIND else 0
 
 func _tactShift(p, pid):
 	if pid == 0 or (tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:
@@ -1844,6 +1839,8 @@ func _getPlayPos(pid):
 	# Our corner against Mbappe: one man stays goal side of him on halfway.
 	if _isMbappeWatch(pid):
 		return _mbappeWatchSpot()
+	if _isCornerCover(pid):
+		return _cornerCoverSpot(pid)
 	# While their all-up corner is live the outlet waits on halfway and our last man stays home.
 	if Global.gameOn and isCorner and _isOutlet(pid):
 		return _outletSpot()
@@ -2149,6 +2146,64 @@ func _mbappeWatchSpot():
 	var s = sign(dGoal.x)
 	var x = s * max(at.x * s + WATCH_GAP * Global.ps, WATCH_HALFWAY * Global.ps)
 	return Vector3(x, 0.0, at.z)
+
+# --- Cover on our own corners -------------------------------------------------------------------
+# Nobody sends the whole side up: two men wait just inside our own half until the corner is over.
+# They come from the back of the shape, and the strongest headers there still go up.
+const CORNER_COVER_MEN = 2
+const CORNER_COVER_POOL = 4
+const CORNER_COVER_DEPTH = 10.0
+const CORNER_COVER_WIDE = 16.0
+const CORNER_COVER_HOLD = 300       # frames of live play they hold for once it's struck
+var cornerCover = []
+var cornerCoverLive = 0           # frame the corner was struck, 0 while it's being set up
+
+func _weakerInAir(a, b):
+	return players[a].pStrength < players[b].pStrength
+
+func _pickCornerCover():
+	cornerCover = []
+	cornerCoverLive = 0
+	var need = CORNER_COVER_MEN
+	var ids = []
+	for i in range(1, Global.squad):
+		if i == mbappeWatch:
+			need -= 1
+		elif _isLastMan(i):
+			need -= 1
+			cornerCover.append(i)
+		elif players[i] != Game.kickTaker and players[i].carded < 2 and not arsenalStack.has(i) and not _isOutlet(i):
+			ids.append(i)
+	ids.sort_custom(self, "_deeperInShape")
+	ids = ids.slice(0, min(CORNER_COVER_POOL, ids.size()) - 1) if ids.size() > 0 else []
+	ids.sort_custom(self, "_weakerInAir")
+	for k in range(min(need, ids.size())):
+		cornerCover.append(ids[k])
+	for id in cornerCover:
+		players[id].AI.target = _cornerCoverSpot(id)
+		players[id].AI.atarget = players[id].AI.target
+
+func _isCornerCover(pid):
+	if not cornerCover.has(pid):
+		return false
+	if not Global.gameOn:
+		if cornerCoverLive > 0:
+			cornerCover = []        # play has stopped again: the corner is over
+			return false
+		return state == teamState.LINEUP
+	if cornerCoverLive == 0:
+		cornerCoverLive = Engine.get_physics_frames()
+	if Engine.get_physics_frames() - cornerCoverLive > CORNER_COVER_HOLD:
+		cornerCover = []
+		return false
+	# While the other side has it they defend as normal.
+	return not opponent.posession
+
+func _cornerCoverSpot(pid):
+	var z = 0.0
+	if cornerCover.size() > 1:
+		z = CORNER_COVER_WIDE * (1.0 if cornerCover[0] == pid else - 1.0)
+	return Vector3(sign(dGoal.x) * CORNER_COVER_DEPTH * Global.ps, 0.0, z * Global.ps)
 
 # Where everyone stands for our own corner or attacking free kick when we send them all up.
 func _allUpSpot(pid):
@@ -3547,6 +3602,7 @@ func _corner( var side, var e):
 	Game.kickTaker.AI.setTarget(posi + posi * 0.04)
 	_pickMbappeWatch()
 	_arsenalSetup()
+	_pickCornerCover()
 	state = teamState.LINEUP
 	pplayer = Game.kickTaker
 

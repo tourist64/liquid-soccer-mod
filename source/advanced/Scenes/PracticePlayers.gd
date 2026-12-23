@@ -216,6 +216,10 @@ func _isOffsidePosition(_p):
 	return false
 func _parkSpot(_pid):
 	return null
+func _isCornerCover(_pid):
+	return false
+func _cornerCoverSpot(_pid):
+	return Vector3.ZERO
 func _inWall(_p):
 	return false
 func _inFrontOfKeeper(t):
