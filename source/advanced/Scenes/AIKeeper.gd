@@ -1275,7 +1275,7 @@ const REACT_SLOW = 0.36
 const REACT_FAST = 0.16
 func _reactTime():
 	var kr = myPlayer.get_meta("keeperRating") if myPlayer.has_meta("keeperRating") else 8.5
-	return lerp(REACT_SLOW, REACT_FAST, clamp((kr - 7.5) / 4.0, 0.0, 1.0))
+	return lerp(REACT_SLOW, REACT_FAST, clamp((kr - 7.5) / 4.0, 0.0, 1.0)) + PLACED_FREEZE * placedShot
 
 # He has seen the shot: only dive if it is still a live shot and he isn't already busy.
 func _reactIncoming():
@@ -1297,7 +1297,15 @@ func _shotIncoming( var A, var shotV, var _curl, var stype):
 	pen = (state == pstate.PENALTY) or Global.penOn
 	
 	shottype = stype
-	diveCap = ONE_V_ONE_DIVE if (not pen and _isOneOnOne(A)) else 1.0
+	diveCap = 1.0
+	placedShot = 0.0
+	# A placed finish by a computer-played clinical finisher (AI._tryFinish) wrong-foots him.
+	var sh = ball.shooter
+	if not pen and sh != null and is_instance_valid(sh) and sh.get("placed") == true:
+		placedShot = sh.pCloseRange
+		diveCap = lerp(ONE_V_ONE_DIVE, PLACED_DIVE, placedShot)
+	elif not pen and _isOneOnOne(A):
+		diveCap = ONE_V_ONE_DIVE
 	
 	if state == pstate.SHOOTOUT:
 		
@@ -1313,6 +1321,10 @@ func _shotIncoming( var A, var shotV, var _curl, var stype):
 # near him is still saved.
 const ONE_V_ONE_LANE = 6.0
 const ONE_V_ONE_DIVE = 0.72
+const PLACED_DIVE = 0.45
+const PLACED_FREEZE = 0.14    # seconds later he reads it
+const PLACED_BOX = 0.6        # share of his save box left for it
+var placedShot = 0.0
 # ...and with the striker on the ball he holds his ground longer before diving at the feet.
 const ONE_V_ONE_CLAIM = 7.0
 # ...and his fingertip reach (Keeper._eliteFingertips) shrinks to this share, so a finish

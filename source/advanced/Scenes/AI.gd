@@ -960,9 +960,110 @@ func kickerState():
 		
 const AI_DRAG_CHANCE = 0.012    # per frame while pressured, scaled by agility
 
+# Clean through on goal, for the finishers with "closeRange" in the squad file: carry it into the
+# box, then place it on the side the keeper leaves open. Everyone else shoots as before.
+const THROUGH_RANGE = 95.0     # from this far out he goes for goal himself
+const THROUGH_LANE = 8.0       # half width of the lane to goal that must be free of defenders
+const THROUGH_SHOOT = 52.0     # starts his shot from here (he covers about 10 more while swinging)...
+const THROUGH_KEEPER = 40.0    # ...or once the keeper is this close (he closes fast)...
+const THROUGH_CHASED = 7.0     # ...or in the box with a defender this close behind him
+const THROUGH_POST = 1.6       # aims this far inside the post
+const THROUGH_ERROR = 2.6      # spread of the aim for a poor finisher; a 90+ has under a third
+var finishing = false
+
+func _cleanThrough():
+	if myPlayer.pCloseRange <= 0.0 or not myTeam.AIteam or not Global.gameOn:
+		return false
+	var toGoal = myGoal - myPlayer.translation
+	toGoal.y = 0.0
+	var d = toGoal.length()
+	if d > THROUGH_RANGE * Global.ps or d < 1.0 or abs(toGoal.x) < abs(toGoal.z) * 0.6:
+		return false
+	var dir = toGoal / d
+	var opp = myTeam.opponent.players
+	for i in range(1, opp.size()):
+		var o = opp[i]
+		if not is_instance_valid(o) or not o.is_inside_tree() or not o.visible:
+			continue
+		var rel = o.translation - myPlayer.translation
+		rel.y = 0.0
+		var along = rel.dot(dir)
+		if along > 0.0 and along < d and (rel - dir * along).length() < THROUGH_LANE * Global.ps:
+			return false
+	return true
+
+func _finishNow():
+	var d = (myGoal - myPlayer.translation).length()
+	if d < THROUGH_SHOOT * Global.ps:
+		return true
+	var opp = myTeam.opponent.players
+	if (opp[0].translation - myPlayer.translation).length() < THROUGH_KEEPER * Global.ps:
+		return true
+	if d < 60.0 * Global.ps:
+		for i in range(1, opp.size()):
+			if (opp[i].translation - myPlayer.translation).length() < THROUGH_CHASED * Global.ps:
+				return true
+	return false
+
+# Read as the ball is struck: the post with more room between it and the keeper, seen from the ball.
+func _finishSpot():
+	var k = myTeam.opponent.players[0].translation
+	var b = Global.ballpos
+	var dx = myGoal.x - b.x
+	var kz = b.z + (k.z - b.z) * clamp(dx / (k.x - b.x), 1.0, 6.0) if abs(k.x - b.x) > 1.0 else k.z
+	var half = abs(myGoalL.z - myGoalR.z) * 0.5
+	var side = 1.0 if (myGoal.z + half) - kz > kz - (myGoal.z - half) else - 1.0
+	var err = THROUGH_ERROR * (1.0 - 0.75 * clamp(myPlayer.pShoot, 0.0, 1.0))
+	# The ball keeps a quarter of its roll when struck (SmartBall._shootBall): aim off for that drift.
+	var drift = Global.ballvel.z * 0.25 * abs(dx) / 125.0
+	return Vector3(myGoal.x, 0.0, myGoal.z + side * (half - THROUGH_POST) + rand_range( - err, err) - drift)
+
+# A keeper who has charged out gets chipped: the velocity that clears him and drops under the bar,
+# or null when he is on his line, on top of the ball or too far off for it.
+const CHIP_KEEPER_OUT = 20.5
+const CHIP_CLEAR = 13.0
+const CHIP_GRAVITY = 40.0
+const CHIP_ERROR = 0.17
+const CHIP_CHANCE = 0.75
+func _chipFinish():
+	var k = myTeam.opponent.players[0].translation
+	var b = Global.ballpos
+	var gap = Vector2(k.x - b.x, k.z - b.z).length()
+	if randf() > CHIP_CHANCE:
+		return null
+	if abs(myGoal.x - k.x) < CHIP_KEEPER_OUT * Global.ps or gap < 11.0 * Global.ps or gap > 36.0 * Global.ps:
+		return null
+	var to = Vector3(myGoal.x - b.x, 0.0, (_finishSpot().z - myGoal.z) * 0.6 + myGoal.z - b.z)
+	var share = clamp(gap / to.length(), 0.2, 0.8)
+	var t = sqrt(CHIP_CLEAR / (0.5 * CHIP_GRAVITY * share * (1.0 - share)))
+	if t > 1.9:
+		return null
+	var v = to / t * 1.08    # what the air takes off
+	v.y = 0.5 * CHIP_GRAVITY * t + 2.0 / t
+	# Not every one comes off: some are overhit, some sit up for the keeper.
+	v *= rand_range(1.0 - CHIP_ERROR, 1.0 + CHIP_ERROR)
+	return v - Global.ballvel * 0.25 * Vector3(1, 0, 1)
+
+func _tryFinish():
+	if not _hasBall() or not _moving() or sign(myPlayer.transform.basis.z.x) == sign(myTeam.playDir):
+		return
+	isFK = false
+	_shoot()
+	finishing = true
+	myPlayer.finesse = false
+	myPlayer.lowshot = false
+	myPlayer.shotcharge = rand_range(0.1, 0.4)
+	myPlayer.shotcurl = Vector3.ZERO
+	myPlayer.shotdir = _finishSpot()
+
 func posessionState():
 	
-	var ttarget = myTeam._possCarry(myPlayer, myTeam._getPosessionPos(myPlayer.myID, myPlayer.translation, false))
+	var through = _cleanThrough()
+	if through and _finishNow():
+		_tryFinish()
+		if state != pstate.POSESSION:
+			return
+	var ttarget = myGoal if through else myTeam._possCarry(myPlayer, myTeam._getPosessionPos(myPlayer.myID, myPlayer.translation, false))
 	
 	ttarget.y = 0.15
 	
@@ -1362,6 +1463,7 @@ func tryShot():
 	if _hasBall():
 		isFK = false
 		_shoot()
+		finishing = false
 		
 		var kpos = sign(myTeam.opponent.players[0].translation.z)
 		var dir = rand_range(0.0, 1.0)
@@ -1779,7 +1881,7 @@ func _updatePosition():
 		
 		
 		
-		if _moving():
+		if _moving() and not _cleanThrough():
 			if (myTeam.zone > 2):
 				var pz = abs(myPlayer.translation.z)
 				var px = abs(myPlayer.translation.x)
