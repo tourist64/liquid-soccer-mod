@@ -2346,6 +2346,14 @@ func _showCornerHint():
 # --- Corner marker -----------------------------------------------------------------------------
 # While you take a corner a marker shows where the ball will land; steer it with the direction
 # keys and cross with chip (Player.chipPass aims at it).
+# From the corner being given until it's over, for the camera.
+func _cornerView():
+	if not cornerOn or team1 == null or team2 == null:
+		return false
+	if state == gameState.CORNER or state == gameState.RESTARTFK or state == gameState.RESTARTFKAI:
+		return true
+	return state == gameState.GAMEON and (team1.isCorner or team2.isCorner)
+
 var cornerAim = null
 var cornerMarker = null
 var cornerMarkerT = 0.0

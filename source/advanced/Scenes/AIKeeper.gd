@@ -571,8 +571,37 @@ func _launchToStar():
 	myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 0
 	return myTeam._keeperLob(myPlayer)
 
+# An AI side's keeper always picks a man out: along the ground to a free one, or a lob that comes
+# down on the one with the most room. False if there's nobody (or a person plays for this side).
+func _pickOut():
+	if not myTeam.AIteam:
+		return false
+	var from = Global.ballpos
+	from.y = 0.0
+	var mate = myTeam._keeperTarget(from, _goesLong())
+	if mate == null:
+		return false
+	if not myTeam.keeperLob:
+		_shortPass(mate)
+		return true
+	myPlayer.myATree["parameters/CaughtBall/blend_amount"] = 0
+	var d = mate.translation + mate.velocity * 0.4 - from
+	d.y = 0.0
+	ball._loftBall(ball._lobVelocity(d, clamp(0.9 + d.length() / 95.0, 1.2, 2.9)), myPlayer)
+	ball.passGuard = true
+	ball.loftFlight = true
+	ball.lobbed = true
+	myTeam._passTo(mate)
+	mate.AI._receivePass(from, d, 1)
+	myTeam.posession = false
+	myTeam.momentum = true
+	myTeam.opponent.momentum = false
+	return true
+
 func tryPass( var isThrow):
 	if not isThrow and _launchToStar():
+		return
+	if _pickOut():
 		return
 	
 	
@@ -602,6 +631,8 @@ func _goesLong():
 
 func tryLongPass(lookD = null):
 	if _launchToStar():
+		return
+	if _pickOut():
 		return
 	if lookD == null:
 		lookD = myPlayer.transform.basis.z
@@ -634,6 +665,20 @@ func posessionState():
 		
 	
 			
+# With it in his hands and nobody free, an AI side's keeper gives them a moment to find room.
+const HOLD_FRAMES = 150
+var holdFrom = 0
+var holdSeen = 0
+
+func _waitForOption():
+	if not myTeam.AIteam or _goesLong():
+		return false
+	var now = Engine.get_physics_frames()
+	if now - holdSeen > 30:
+		holdFrom = now
+	holdSeen = now
+	return now - holdFrom < HOLD_FRAMES
+
 func caughtState():
 	
 	
@@ -644,6 +689,8 @@ func caughtState():
 			if _openShortOption() != null and not _goesLong():
 				
 				_throwOut()
+			elif _waitForOption():
+				view = divevel
 			else:
 				_clearBall()
 				view = divevel

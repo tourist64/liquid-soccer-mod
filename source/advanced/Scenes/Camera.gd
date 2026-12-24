@@ -33,6 +33,12 @@ func _ready():
 
 func _setupCamera():
 	
+	_applyCamera()
+	homeY = translation.y
+	homeFar = far
+
+func _applyCamera():
+
 	match Global.config.get_value("gfx", "camtype"):
 		0:
 			zoffset = Global.config.get_value("gfx", "camoffset")
@@ -58,6 +64,74 @@ func _setupCamera():
 	if Global.elevenMode:
 		_setupElevenCamera()
 	targetfov = mfov
+
+# --- Corners ------------------------------------------------------------------------------------
+# Following the ball into the corner cut the goal and half the box off the screen, more or less of it
+# depending on the zoom and the shape of the window. For a corner the camera keeps its angle and
+# pulls back just far enough to have the taker, the whole goal and everyone in the box in view.
+const CORNER_BOX_DEPTH = 66.0
+const CORNER_BOX_HALF = 46.0
+const CORNER_GOAL_HALF = 18.0
+const CORNER_GOAL_HIGH = 14.0
+const CORNER_NET_DEPTH = 10.0
+const CORNER_MAN_HIGH = 9.0
+const CORNER_SIDE_ROOM = 0.92     # share of the half-screen used either side...
+const CORNER_BELOW_ROOM = 0.9
+const CORNER_ABOVE_ROOM = 0.8     # ...less at the top, where the scoreboard is
+const CORNER_EASE = 3.0
+var homeY = 0.0
+var homeFar = 300.0
+
+func _cornerPoints(at):
+	var ps = Global.ps
+	var sx = sign(at.x)
+	var line = 140.0 * ps
+	var flag = Vector3(sx * line * 1.03, 0.0, at.z * 1.05)
+	var pts = [flag, flag + Vector3(0, CORNER_MAN_HIGH, 0)]
+	for side in [ - 1.0, 1.0]:
+		var back = Vector3(sx * (line + CORNER_NET_DEPTH), 0.0, side * CORNER_GOAL_HALF * ps)
+		pts.append(back)
+		pts.append(back + Vector3(0, CORNER_GOAL_HIGH, 0))
+		var edge = Vector3(sx * (line - CORNER_BOX_DEPTH * ps), 0.0, side * CORNER_BOX_HALF * ps)
+		pts.append(edge)
+		pts.append(edge + Vector3(0, CORNER_MAN_HIGH, 0))
+		var byline = Vector3(sx * line, 0.0, side * CORNER_BOX_HALF * ps)
+		pts.append(byline)
+		pts.append(byline + Vector3(0, CORNER_MAN_HIGH, 0))
+	return pts
+
+# The nearest spot, at this angle and zoom, from which every one of these points is on screen.
+func _spotToSee(pts, basis, vfov, aspect):
+	var tall = tan(deg2rad(vfov) * 0.5)
+	var wide = tall * aspect * CORNER_SIDE_ROOM
+	var above = tall * CORNER_ABOVE_ROOM
+	var below = tall * CORNER_BELOW_ROOM
+	var right = - 1e9
+	var left = 1e9
+	var top = - 1e9
+	var bottom = 1e9
+	for p in pts:
+		var x = basis.x.dot(p)
+		var y = basis.y.dot(p)
+		var ahead = - basis.z.dot(p)
+		right = max(right, x - wide * ahead)
+		left = min(left, x + wide * ahead)
+		top = max(top, y - above * ahead)
+		bottom = min(bottom, y + below * ahead)
+	var depth = min((left - right) / (2.0 * wide), (bottom - top) / (above + below))
+	var cx = (left + right) * 0.5
+	var cy = ((top + above * depth) + (bottom - below * depth)) * 0.5
+	return basis.x * cx + basis.y * cy - basis.z * depth
+
+func _cornerStep(delta):
+	if game == null or not game.has_method("_cornerView") or not game._cornerView():
+		return false
+	var size = get_viewport().size
+	var aspect = size.x / max(size.y, 1.0)
+	var spot = _spotToSee(_cornerPoints(game.resetPos), global_transform.basis.orthonormalized(), fov, aspect)
+	far = max(homeFar, spot.distance_to(Vector3( - game.resetPos.x * 0.2, 0.0, - 100.0 * Global.ps)))
+	translation = translation.linear_interpolate(spot, min(1.0, delta * CORNER_EASE))
+	return true
 
 func _setTarget( var t):
 	target_node = t as Spatial
@@ -89,10 +163,16 @@ func _process(delta: float) -> void :
 			fov -= (fov - targetfov) * delta * 2.0
 		shake *= 0.95
 		return
+	if _cornerStep(delta):
+		if fov != targetfov:
+			fov -= (fov - targetfov) * delta * 2.0
+		shake *= 0.95
+		return
 	var lpos = target_node.translation + Global.ballvel * delta * 4.0
 	
 	var nx = xoffset + min(max( - limitX, lpos.x), limitX) + (shake * (rand_range( - 6, 6)) * delta)
 	var nz = zoffset + min(max( - limitZ, lpos.z), limitZ) + (shake * (rand_range( - 6, 6)) * delta)
+	translation.y = lerp(translation.y, homeY, min(1.0, delta * CORNER_EASE))
 	var updatedt = Vector3(nx, translation.y, nz)
 	var updated = updatedt - translation
 	var speed = 1.0
@@ -113,6 +193,7 @@ func _updateCam( var delta):
 	
 	var nx = xoffset + min(max( - limitX, lpos.x), limitX) + (shake * (rand_range( - 6, 6)) * delta)
 	var nz = zoffset + min(max( - limitZ, lpos.z), limitZ) + (shake * (rand_range( - 6, 6)) * delta)
+	translation.y = lerp(translation.y, homeY, min(1.0, delta * CORNER_EASE))
 	var updatedt = Vector3(nx, translation.y, nz)
 	var updated = updatedt - translation
 	var speed = 1.0

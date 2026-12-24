@@ -141,6 +141,10 @@ func shot(shooter, _pos = null, _goalPos = null):
 	if lastShot != null and lastShot == w and frame - lastShotFrame < SHOT_REPEAT_FRAMES:
 		return
 	lastShotFrame = frame
+	# Hit first time by a team-mate: the pass found him.
+	if pendingPass != null and pendingPass[0] == w[0] and pendingPass[1] != w[1]:
+		team[w[0]].passok += 1
+		_p(pendingPass[0], pendingPass[1]).passok += 1
 	pendingPass = null
 	savedTeam = -1
 	lastHolder = -1

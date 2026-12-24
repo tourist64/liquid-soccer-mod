@@ -331,11 +331,17 @@ var passFrame = - 1000
 var slips = []
 const PASS_ERR_KEEPS = 0.7       # a full possession side cuts the spread by this much
 const PASS_MISHIT = 0.28        # a proper mishit
+const KEEP_AI = 0.6              # every AI side gets at least this much of it...
+const PASS_ERR_AI = 0.035        # ...and never spreads its passes more than this (radians), or scuffs one
+
+func _keepShare(tm):
+	return max(tm.tdata.possession, KEEP_AI) if tm.AIteam else tm.tdata.possession
+
 func _slipsPast(p):
 	if state != bstate.OPEN or isShot or not Global.gameOn or shooter == null or not is_instance_valid(shooter):
 		return false
 	var tm = shooter.get("myTeam")
-	if tm == null or tm == p.myTeam or tm.tdata == null or tm.tdata.possession <= 0.0:
+	if tm == null or tm == p.myTeam or tm.tdata == null or _keepShare(tm) <= 0.0:
 		return false
 	return slips.has(p) or _sincePass() < KEEP_RELEASE
 
@@ -346,11 +352,11 @@ func _sincePass():
 func _startSlips(passer):
 	_endSlips()
 	var tm = passer.get("myTeam")
-	if not Global.gameOn or tm == null or tm.tdata == null or tm.tdata.possession <= 0.0:
+	if not Global.gameOn or tm == null or tm.tdata == null or _keepShare(tm) <= 0.0:
 		return
 	for i in range(1, tm.opponent.players.size()):
 		var o = tm.opponent.players[i]
-		if o != null and is_instance_valid(o) and o.isAI and randf() < KEEP_PAST_LEG * tm.tdata.possession:
+		if o != null and is_instance_valid(o) and o.isAI and randf() < KEEP_PAST_LEG * _keepShare(tm):
 			slips.append(o)
 			_slipBodies(o, true)
 
@@ -385,9 +391,12 @@ func _passError(direction, passer):
 	if passer.get("myTeam") != null and passer.myTeam.tdata != null:
 		keeps = passer.myTeam.tdata.possession
 	spread *= 1.0 - PASS_ERR_KEEPS * keeps
+	var ai = passer.get("myTeam") != null and passer.myTeam.AIteam
+	if ai:
+		spread = min(spread, PASS_ERR_AI)
 	var ang = rand_range(- spread, spread)
 	var weight = 1.0 + rand_range(- spread, spread) * 0.8
-	if keeps <= 0.0 and rand_range(0, 1) < lerp(0.10, 0.0, q) * pressure:
+	if keeps <= 0.0 and not ai and rand_range(0, 1) < lerp(0.10, 0.0, q) * pressure:
 		ang += PASS_MISHIT * (1 if randf() < 0.5 else -1)
 		weight *= rand_range(0.7, 1.25)
 	# A lob keeps the original game's flight; a poor pass only sends it off line.

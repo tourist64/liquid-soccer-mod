@@ -1196,7 +1196,9 @@ func _process(delta):
 			_keepLock()
 		
 		if (isAI):
-			if aiFrame < 1.0:
+			# Players think every few frames; a man waiting for a pass watches it every frame, or a
+			# firm one runs past him in between.
+			if aiFrame < 1.0 or AI._collecting():
 		
 				
 				AI._updateData(translation, velocity)

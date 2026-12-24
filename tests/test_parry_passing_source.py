@@ -23,7 +23,8 @@ class ParryPassing(unittest.TestCase):
 
     def test_only_computer_players_are_slipped_past(self):
         self.assertIn("o.isAI", func("_startSlips", "SmartBall.gd"))
-        self.assertIn("possession <= 0.0", func("_startSlips", "SmartBall.gd"))
+        self.assertIn("_keepShare(tm) <= 0.0", func("_startSlips", "SmartBall.gd"))
+        self.assertIn("if tm.AIteam else tm.tdata.possession", func("_keepShare", "SmartBall.gd"))
         self.assertIn("_endSlips()", func("_ballTrapped", "SmartBall.gd"))
 
     def test_forced_pass_is_checked(self):
@@ -35,6 +36,20 @@ class ParryPassing(unittest.TestCase):
         self.assertIn("stamina", body)
         for state in ("supportState", "playingState"):
             self.assertIn("_attackSprint(", func(state, "AI.gd"))
+
+    def test_every_ai_side_only_plays_passes_that_arrive(self):
+        self.assertIn("myTeam._aiPass(myPlayer, bestplayer)", func("findPass", "AI.gd"))
+        body = func("_aiPass", "Team.gd")
+        for need in ("_possReceiverOk(", "_possLaneClear(", "_possArrivalOk(", "_longPassOk(", "_breaking()"):
+            self.assertIn(need, body)
+        self.assertIn("PASS_ERR_AI", func("_passError", "SmartBall.gd"))
+        self.assertIn("_keeperTarget(", func("_pickOut", "AIKeeper.gd"))
+
+    def test_receiver_watches_the_ball_every_frame(self):
+        self.assertIn("AI._collecting()", func("_process", "Player.gd"))
+        self.assertIn("_takePass()", func("pcollectState", "AI.gd"))
+        # Only computer sides get the help.
+        self.assertIn("not myTeam.AIteam", func("_takePass", "AI.gd"))
 
 
 if __name__ == "__main__":

@@ -753,11 +753,31 @@ func pressState():
 
 
 			
+# A pass meant for him that comes within a step is taken: a firm one could run right past his feet
+# without ever registering. Computer sides only; a person's team controls it as before.
+const TAKE_REACH = 3.4
+const TAKE_HEIGHT = 3.5
+
+func _collecting():
+	return state == pstate.PCOLLECT and myTeam.AIteam and myTeam.passto == myPlayer and Global.gameOn
+
+func _takePass():
+	if not myTeam.AIteam or myTeam.passto != myPlayer or not myPlayer.ball._isOpen() or Global.ballpos.y > TAKE_HEIGHT:
+		return false
+	pos = myPlayer.translation
+	if Vector2(Global.ballpos.x - pos.x, Global.ballpos.z - pos.z).length() > TAKE_REACH:
+		return false
+	myPlayer._on_TrapArea_body_entered(myPlayer.ball)
+	return state != pstate.PCOLLECT
+
 func pcollectState():
 	
 	if myTeam.posession:
 		thruSpot = null
 		changeState(pstate.PLAYING)
+		return
+	if _takePass():
+		thruSpot = null
 		return
 	# Through ball: run to where it's going. Once the ball is close, has nearly stopped or has gone
 	# past him, attack the ball itself as usual.
@@ -817,7 +837,7 @@ const MEET_LOOK = 1.6
 const MEET_REACH = 2.0
 
 func _meetSpot():
-	if not myTeam._possStyle() or myTeam.passto != myPlayer or Global.ballpos.y > 3.0:
+	if not (myTeam._possStyle() or myTeam.AIteam) or myTeam.passto != myPlayer or Global.ballpos.y > 3.0:
 		return null
 	var flight = Vector3(Global.ballvel.x, 0.0, Global.ballvel.z)
 	if flight.length() < 20.0:
@@ -1595,22 +1615,22 @@ func findPass():
 		
 	# Charged by a sprinting presser: any side moves it to a free team-mate or back to the keeper.
 	var escaping = false
-	if not myTeam._possStyle() and myTeam._sprintPress(myPlayer):
+	if not myTeam._possStyle() and not myTeam.AIteam and myTeam._sprintPress(myPlayer):
 		var escape = myTeam._escapePass(myPlayer)
 		if escape != null:
 			bestplayer = escape
 			escaping = true
 		elif bestplayer == null and _backPassToKeeper():
 			return
-	# Pressed with the pass he picked about to be cut out (a ball into feet, not a lob): play a
-	# safe one, back or sideways, or keep it and turn away (posessionState) instead of forcing it.
-	if not myTeam._possStyle() and not escaping and bestplayer != null and myTeam.AIteam and myTeam._possPressed(myPlayer) \
-			and (bestplayer.translation - pos).length_squared() <= 4900 and not myTeam._passSafe(myPlayer, bestplayer):
-		var safe = myTeam._possBest(myPlayer, 0.0, POSS_SAFE_TIGHT, myTeam.POSS_RISK_PRESSED)
-		if safe != null:
-			bestplayer = safe
-			escaping = true
-		elif myTeam._possNearestOpp(pos) > myTeam.POSS_DANGER * Global.ps:
+	# AI sides only play a pass that will get there (Team._aiPass).
+	if not myTeam._possStyle() and myTeam.AIteam:
+		bestplayer = myTeam._aiPass(myPlayer, bestplayer)
+		if bestplayer == null:
+			if myTeam._possPressed(myPlayer):
+				var _rolled = _backPassToKeeper()
+			return
+		if myTeam.possDirectSpot != null and not myPlayer.ball._isFree():
+			_directBall(bestplayer, myTeam.possDirectSpot, myTeam.possDirectLob)
 			return
 	# Possession sides pick their own pass: short, safe, to a free man (or keep it for now).
 	if myTeam._possStyle():
@@ -1645,8 +1665,12 @@ func findPass():
 			pd *= 0.85
 			
 			myPlayer.canControl = false
-			if Global.elevenMode:
+			if Global.elevenMode or (myTeam.AIteam and not Global.originalPasses()):
 				pd = myPlayer.chipTo(bestplayer)
+			elif myTeam.AIteam:
+				# On to him, not into the space towards goal.
+				pd = bestplayer.translation + bestplayer.velocity * 0.4 - pos
+				myPlayer.chipPass2(pd)
 			else:
 				pd = myPlayer._capLob(pd)
 				myPlayer.chipPass2(pd)
@@ -1668,8 +1692,11 @@ func findPass():
 				else:
 					pd = (bestplayer.translation + bestplayer.velocity * bestplayer.dSmart + (myGoal - bestplayer.translation) * 0.05) - pos
 					# Possession sides play it into feet.
-					if myTeam._possStyle() or escaping:
+					if myTeam._possStyle() or myTeam.AIteam or escaping:
 						pd = myTeam._possAim(myTeam._possLead(pos, bestplayer)) - pos
+						if myTeam.AIteam:
+							# Struck from where the ball is, not from the middle of his body.
+							pd += Vector3(pos.x - Global.ballpos.x, 0.0, pos.z - Global.ballpos.z)
 					if Global.elevenMode:
 						pd = myTeam._safePassSpot(pos + pd, bestplayer) - pos
 		
@@ -1696,8 +1723,6 @@ func findPass():
 		if myPlayer.pSpeed <= myPlayer.pDSpeed:
 			myPlayer._burst()
 			myPlayer.myfx.emitting = Global.doParticles
-
-const POSS_SAFE_TIGHT = 3.5
 
 # The long ball of a side that goes direct (Team._possDirect): into the runner's path behind the
 # line, along the ground (hit like a deep through ball) or lobbed over the top.
@@ -1811,7 +1836,8 @@ func _updatePosition():
 				
 				
 				
-				if myTeam.zone == 1 and myTeam._ballInBox():
+				# Computer sides play out of their box; it is only hoofed clear with nothing safe on.
+				if myTeam.zone == 1 and myTeam._ballInBox() and not myTeam._canPlayOut(myPlayer):
 				
 					myPlayer.chipPass(false)
 				else:

@@ -618,10 +618,7 @@ func _resetTeam(_AI, ourKick):
 		NB.myGoalL = goalL
 		NB.myGoalR = goalR
 		
-		var xp = max(formation[i].x, 30 * Global.ps)
-		if playDir == 1:
-			xp = min(formation[i].x, - 30 * Global.ps)
-		NB.AI.setTarget(Vector3(xp, 0, formation[i].y))
+		NB.AI.setTarget(_kickoffSpot(i))
 		NB.AI._kickoff()
 		if (i == 0):
 			NB.AI.flip = playDir
@@ -642,10 +639,7 @@ func _lineup( var ourKick):
 	var spots = []
 	for NB in players:
 		
-		var xp = max(formation[i].x, 30 * Global.ps)
-		if playDir == 1:
-			xp = min(formation[i].x, - 30 * Global.ps)
-		var spot = Vector3(xp, 0, formation[i].y)
+		var spot = _kickoffSpot(i)
 		# Players whose spots are pulled back to the same place (e.g. a striker and an attacking
 		# midfielder both held 30 behind halfway) are spread out sideways instead of stacked.
 		if i > 0 and i < Global.squad:
@@ -664,6 +658,23 @@ func _lineup( var ourKick):
 			Game.kickTaker = _closestPToBall()
 	state = teamState.LINEUP
 	$AITimer.start()
+# Kick-off spots: the side's midfield shape spread through its own half, so defence, midfield and
+# attack are separate lines. (It used to be the defending shape with anyone too far up held 30 behind
+# halfway, which put a high-defending side like Arsenal all in one flat line.)
+const KICKOFF_FRONT = 32.0
+const KICKOFF_BACK = 92.0
+
+func _kickoffSpot(i):
+	if i == 0 or i >= Global.squad:
+		return Vector3( - playDir * max(abs(formation[i].x), 30.0 * Global.ps), 0, formation[i].y)
+	var top = 1e9
+	var low = - 1e9
+	for k in range(Global.squad - 1):
+		top = min(top, tdata.mid[k].y)
+		low = max(low, tdata.mid[k].y)
+	var back = (tdata.mid[i - 1].y - top) / max(low - top, 0.01)
+	return Vector3( - playDir * lerp(KICKOFF_FRONT, KICKOFF_BACK, back) * Global.ps, 0, formation[i + Global.squad].y)
+
 const KICKOFF_SPREAD = 12.0
 func _kickoffClash(spot, spots):
 	for o in spots:
@@ -1553,15 +1564,15 @@ const TACT_MAX_LINE_UP = 18.0
 const TACT_LINE_CEILING = - 25.0
 const TACT_FLOOR = - 118.0
 
-# AI managers play their own way (balanced) while winning, drawing or a goal down. Two or more
-# behind they drop into the low block, which makes them harder to score against again. Arsenal's
-# manager sits in it all match. They never go high: that is only for someone picking it in the menu.
-const AI_LOW_BLOCK_BEHIND = 2
+# AI managers play their own way (balanced) while drawing or a goal or two down, push the back line
+# up when they're winning, and drop into the low block three or more behind, which makes them harder
+# to score against again. Arsenal's manager sits in the low block all match.
+const AI_LOW_BLOCK_BEHIND = 3
 
 func _aiMentality(diff, _left):
-	tactMentality = 0
-	tactLine = 0
 	var arsenal = "arsenal" in str(tdata.get("teamname")).to_lower()
+	tactMentality = 0
+	tactLine = 1 if diff > 0 and not arsenal else 0
 	tactPress = -1 if arsenal or diff <= - AI_LOW_BLOCK_BEHIND else 0
 
 func _tactShift(p, pid):
@@ -1844,6 +1855,12 @@ func _getPlayPos(pid):
 	# While their all-up corner is live the outlet waits on halfway and our last man stays home.
 	if Global.gameOn and isCorner and _isOutlet(pid):
 		return _outletSpot()
+	# Defending a corner: everyone back keeps his man until it's over or we win the ball.
+	if Global.gameOn and isCorner and not _onTheBall():
+		if cornerUp.has(pid):
+			return _cornerUpSpot(pid)
+		if cornerMark.has(pid):
+			return _getMarkPosition(pid)
 	if Global.gameOn and opponent.isCorner and _isLastMan(pid):
 		return _lastManSpot()
 	if pid > 0 and _parkedBus():
@@ -2981,11 +2998,97 @@ func _lockdownMark(pid):
 	spot.y = 0.0
 	return spot
 
+# --- Defending a corner ---------------------------------------------------------------------------
+const CORNER_UP_MAX = 2             # nobody leaves more men than this upfield at a corner against them
+const CORNER_UP_DEPTH = 12.0        # they wait this far inside our own half...
+const CORNER_UP_WIDE = 24.0         # ...either side of the middle
+const CORNER_LINE_ROOM = 2.0        # markers stay this far in front of the goal line
+var cornerUp = []
+var cornerSpare = []                # doubling up on a man somebody else already marks
+
+# Who stays up at a corner against us: the named outlet and the men furthest forward in the shape.
+# Lockdown sides bring everyone back but the named outlet.
+func _pickCornerUp():
+	cornerUp = []
+	var ids = []
+	for i in range(1, Global.squad):
+		if players[i].carded > 1:
+			continue
+		if _isOutlet(i):
+			cornerUp.append(i)
+		else:
+			ids.append(i)
+	if tdata.cornerLockdown > 0.0:
+		return
+	ids.sort_custom(self, "_deeperInShape")
+	while cornerUp.size() < CORNER_UP_MAX and not ids.empty():
+		cornerUp.append(ids.pop_back())
+
+func _cornerUpSpot(pid):
+	if _isOutlet(pid):
+		return _outletSpot()
+	var side = 1.0 if cornerUp.find(pid) == 0 else - 1.0
+	return Vector3(sign(dGoal.x) * CORNER_UP_DEPTH, 0.0, side * CORNER_UP_WIDE) * Global.ps
+
+func _targetNearerOurGoal(a, b):
+	return opponent.players[a].AI.target.distance_squared_to(dGoal) < opponent.players[b].AI.target.distance_squared_to(dGoal)
+
+# Staying on halfway at their own corner: nobody follows him there.
+func _staysBackAtCorner(i):
+	return opponent.cornerCover.has(i) or i == opponent.mbappeWatch or opponent._isLastMan(i)
+
+# Gives everyone who is back an attacker, the ones heading nearest our goal first and to whoever is
+# closest. Once they all have a man, the spare defenders double up in the same order.
+func _assignCornerMarks():
+	cornerMark.clear()
+	cornerSpare = []
+	var threats = []
+	for i in range(1, Global.squad):
+		var o = opponent.players[i]
+		if o != Game.kickTaker and o.carded < 2 and not _staysBackAtCorner(i):
+			threats.append(i)
+	threats.sort_custom(self, "_targetNearerOurGoal")
+	var free = []
+	for i in range(1, Global.squad):
+		if players[i].carded < 2 and not cornerUp.has(i):
+			free.append(i)
+	if threats.empty():
+		return
+	var slot = 0
+	while not free.empty():
+		var id = threats[slot % threats.size()]
+		var at = opponent.players[id].AI.target
+		var best = free[0]
+		for f in free:
+			if players[f].translation.distance_squared_to(at) < players[best].translation.distance_squared_to(at):
+				best = f
+		free.erase(best)
+		cornerMark[best] = id
+		if slot >= threats.size():
+			cornerSpare.append(best)
+		slot += 1
+
+func _cornerMarkSpot(pid):
+	var o = opponent.players[cornerMark[pid]]
+	var toGoal = dGoal - o.translation
+	toGoal.y = 0.0
+	toGoal = toGoal.normalized()
+	var spot = o.translation + toGoal * 3.5
+	if cornerSpare.has(pid):
+		spot = o.translation + toGoal * 2.5 + toGoal.cross(Vector3.UP) * (2.5 if cornerSpare.find(pid) % 2 == 0 else - 2.5)
+	var fromGoal = spot - dGoal
+	fromGoal.y = 0.0
+	if fromGoal.length() > LOCKDOWN_REACH:
+		spot = dGoal + fromGoal.normalized() * LOCKDOWN_REACH
+	spot.x = sign(dGoal.x) * min(spot.x * sign(dGoal.x), abs(dGoal.x) - CORNER_LINE_ROOM)
+	spot.y = 0.0
+	return spot
+
 func _getMarkPosition( var pid):
 	if _isMbappeWatch(pid):
 		return _mbappeWatchSpot()
-	if isCorner and not Global.elevenMode and tdata.cornerLockdown > 0.0:
-		return _lockdownMark(pid)
+	if isCorner and not Global.elevenMode and cornerMark.has(pid):
+		return _cornerMarkSpot(pid)
 	
 	if Global.elevenMode and isCorner:
 		if cornerMark.has(pid):
@@ -3614,26 +3717,17 @@ func _defendCorner():
 		_elevenDefendCorner()
 		state = teamState.LINEUP
 		return
-	for i in range(0, Global.squad):
-		if _isOutlet(i):
-			players[i].AI._kickoff()
-			players[i].AI.target = _outletSpot()
-			players[i].indicator.visible = false
-			continue
-		if i > 0 and tdata.cornerLockdown > 0.0:
+	_pickCornerUp()
+	_assignCornerMarks()
+	players[0].AI._defendCorner()
+	for i in range(1, Global.squad):
+		players[i].indicator.visible = false
+		if cornerMark.has(i):
 			players[i].AI._mark()
-			players[i].indicator.visible = false
 			continue
-		match i:
-			0:
-				players[i].AI._defendCorner()
-			1, 2, 3, 4:
-				players[i].AI._mark()
-				players[i].indicator.visible = false
-			_:
-				players[i].AI._kickoff()
-				players[i].AI.target = _getDefendPos(players[i].myID)
-				players[i].indicator.visible = false
+		players[i].AI._kickoff()
+		if players[i].carded < 2:
+			players[i].AI.target = _cornerUpSpot(i) if cornerUp.has(i) else _getDefendPos(i)
 	state = teamState.LINEUP
 	
 func _goalkick( var side, var e):
@@ -4246,6 +4340,122 @@ func _possPass(c, fallback):
 		return fallback
 	return best
 
+# --- Passing for every AI side --------------------------------------------------------------------
+# Sides without the possession style pass by the same rules: only to a man who gets it before anyone
+# can cut it out, otherwise he keeps it. They still play their own way: their usual choice goes first
+# whenever it's safe, and they look forward more. Straight after winning it a low block or a
+# counter-attacking side breaks: the safe pass furthest forward, or in behind if the grass is open.
+const BREAK_MS = 6000
+const BREAK_COUNTER = 0.3        # sides with at least this much counter break too
+const BREAK_DIRECT = 0.7         # a low block on the break looks in behind like a side this direct
+const PLAIN_FORWARD = 0.5        # how forward-minded their safe pass is when not breaking (0-1)
+const HOLD_MAX = 0.8             # seconds on the ball before he settles for a tighter pass
+const HOLD_GAP = 60              # frames without a look for a pass: that was an earlier spell on the ball
+var possSeen = 0
+const LONG_FREE = 18.0           # a long ball only goes to a man with this much room
+
+func _breaking():
+	return AIteam and (tactPress < 0 or tdata.counter >= BREAK_COUNTER) and OS.get_ticks_msec() - wonBallAt < BREAK_MS
+
+func _directNow():
+	return max(tdata.direct, BREAK_DIRECT) if tactPress < 0 and _breaking() else tdata.direct
+
+func _longPassOk(c, m):
+	var spot = m.translation + m.velocity * 0.4
+	return not _isOffsidePosition(m) and _possNearestOpp(spot) > LONG_FREE * Global.ps
+
+func _aiPass(c, first):
+	possDirectSpot = null
+	var breaking = _breaking()
+	if breaking:
+		var over = _possDirect(c)
+		if over != null:
+			return over
+	elif first != null:
+		var at = _possLead(c.translation, first)
+		if c.translation.distance_to(first.translation) > 70.0:
+			if _longPassOk(c, first):
+				return first
+		elif _possReceiverOk(c.translation, at, POSS_TIGHT * Global.ps) and _possLaneClear(c.translation, at, POSS_LANE * Global.ps) \
+				and _possArrivalOk(c.translation, at, POSS_ARRIVE):
+			return first
+	var push = 1.0 if breaking else PLAIN_FORWARD
+	var best = _possBest(c, push, POSS_TIGHT, POSS_RISK)
+	# Pressed, or he's had it long enough: a tighter option beats being tackled.
+	if best == null and (_possPressed(c) or _heldFor(c) > HOLD_MAX):
+		best = _possBest(c, push, POSS_TIGHT * 0.5, POSS_RISK_PRESSED)
+	if best == null and _possNearestOpp(c.translation) < POSS_DANGER * Global.ps:
+		best = _possBest(c, push, POSS_CONTACT, POSS_RISK_DANGER)
+	return best
+
+# Seconds this man has been on the ball.
+func _heldFor(c):
+	var now = Engine.get_physics_frames()
+	if c != possHolder or now - possSeen > HOLD_GAP:
+		possHolder = c
+		possHeldFrom = now
+	possSeen = now
+	return float(now - possHeldFrom) / max(Engine.iterations_per_second, 1)
+
+# Somebody in the box to cross to. Computer sides don't whip one in to nobody.
+const CROSS_BOX_DEPTH = 50.0
+const CROSS_BOX_HALF = 36.0
+
+func _crossOn(c):
+	if not AIteam:
+		return true
+	for i in range(1, Global.squad):
+		var m = players[i]
+		if m == c or m.carded > 1 or _isOffsidePosition(m):
+			continue
+		if abs(goal.x - m.translation.x) < CROSS_BOX_DEPTH * Global.ps and abs(m.translation.z) < CROSS_BOX_HALF * Global.ps and _possNearestOpp(m.translation) > POSS_CONTACT * Global.ps:
+			return true
+	return false
+
+# In our own box: no need to hoof it clear, he has time or a safe pass.
+func _canPlayOut(c):
+	return AIteam and (not _possPressed(c) or _possBest(c, 1.0, POSS_TIGHT * 0.5, POSS_RISK_PRESSED) != null)
+
+# Who the keeper gives it to: a free man along the ground if there is one, otherwise a lob to the
+# man with the most room to bring it down. keeperLob says which.
+const KEEPER_SHORT_MIN = 12.0
+const KEEPER_SHORT_MAX = 75.0
+const KEEPER_LOB_MIN = 45.0
+const KEEPER_LOB_MAX = 170.0
+const KEEPER_LOB_LENGTH = 0.2    # room a lob must gain to be worth each extra unit of length
+var keeperLob = false
+
+func _keeperTarget(from, long = false, shortOnly = false):
+	keeperLob = false
+	var best = null
+	var bestScore = - 1e9
+	if not long:
+		for i in range(1, Global.squad):
+			var m = players[i]
+			var at = _possLead(from, m)
+			var d = Vector2(at.x - from.x, at.z - from.z).length() / Global.ps
+			if m.carded > 1 or d < KEEPER_SHORT_MIN or d > KEEPER_SHORT_MAX or _isOffsidePosition(m):
+				continue
+			if not _possReceiverOk(from, at, POSS_FREE * Global.ps) or not _possLaneClear(from, at, POSS_LANE * Global.ps) or not _possArrivalOk(from, at, POSS_ARRIVE):
+				continue
+			var sc = min(_possNearestOpp(at) / Global.ps, 40.0) - d * 0.2
+			if sc > bestScore:
+				bestScore = sc
+				best = m
+	if best != null or shortOnly:
+		return best
+	for i in range(1, Global.squad):
+		var m = players[i]
+		var d = Vector2(m.translation.x - from.x, m.translation.z - from.z).length() / Global.ps
+		if m.carded > 1 or d < KEEPER_LOB_MIN or d > KEEPER_LOB_MAX or _isOffsidePosition(m):
+			continue
+		var sc = _possNearestOpp(m.translation) / Global.ps - (0.0 if long else d * KEEPER_LOB_LENGTH)
+		if sc > bestScore:
+			bestScore = sc
+			best = m
+	keeperLob = best != null
+	return best
+
 # Carrying it with nobody to pass to: a possession side turns away from the nearest opponent
 # into space instead of running into him, and waits for the next pass to open up.
 func _possCarry(c, t):
@@ -4351,12 +4561,13 @@ var directAt = - 100000
 func _possDirect(c):
 	possDirectSpot = null
 	possDirectLob = false
-	if tdata == null or tdata.direct <= 0.0:
+	if tdata == null or _directNow() <= 0.0:
 		return null
+	var directness = _directNow()
 	var from = c.translation
 	from.y = 0.0
 	var line = _onsideLine()
-	var minLen = lerp(DIRECT_MIN[0], DIRECT_MIN[1], clamp(tdata.direct, 0.0, 1.0)) * Global.ps
+	var minLen = lerp(DIRECT_MIN[0], DIRECT_MIN[1], clamp(directness, 0.0, 1.0)) * Global.ps
 	var best = null
 	var bestScore = - 1e9
 	for i in range(1, Global.squad):
@@ -4364,7 +4575,7 @@ func _possDirect(c):
 		if m == c or m.carded > 1 or not m.visible or _isOffsidePosition(m):
 			continue
 		var depth = m.translation.x * playDir
-		if depth < line - DIRECT_LINE * tdata.direct * Global.ps or depth < from.x * playDir + DIRECT_AHEAD * Global.ps:
+		if depth < line - DIRECT_LINE * directness * Global.ps or depth < from.x * playDir + DIRECT_AHEAD * Global.ps:
 			continue
 		var toGoal = goal - m.translation
 		toGoal.y = 0.0
@@ -4379,10 +4590,10 @@ func _possDirect(c):
 			spot.x = clamp(spot.x, - (140.0 - POSS_EDGE * 2.0) * Global.ps, (140.0 - POSS_EDGE * 2.0) * Global.ps)
 			spot.z = clamp(spot.z, - (90.0 - POSS_EDGE) * Global.ps, (90.0 - POSS_EDGE) * Global.ps)
 			var d = Vector2(spot.x - from.x, spot.z - from.z).length()
-			if d < minLen or not _openBehind(spot, m, lerp(DEEP_SPACE, DIRECT_SPACE, clamp(tdata.direct, 0.0, 1.0))):
+			if d < minLen or not _openBehind(spot, m, lerp(DEEP_SPACE, DIRECT_SPACE, clamp(directness, 0.0, 1.0))):
 				continue
 			var lob = _thruRisk(spot, m, 0.0, true) > DEEP_LANE_TOLERANCE
-			if lob and tdata.direct <= DIRECT_LOB:
+			if lob and directness <= DIRECT_LOB:
 				continue
 			var sc = (spot.x - from.x) * playDir / Global.ps - (10.0 if lob else 0.0) - abs(spot.z) / Global.ps * 0.2
 			if sc > bestScore:
@@ -4400,7 +4611,7 @@ func _directPlayed():
 
 # A through ball for a possession side only when the spot is open and the lane is clean.
 func _possThroughOk(from, mate):
-	if not _possStyle():
+	if not _possStyle() and not AIteam:
 		return true
 	var spot = mate.translation - (mate.translation - goal) * 0.3
 	spot.y = 0.0
@@ -4421,7 +4632,9 @@ func _possHoldShot(c):
 # Instead of a cross (better: a cut-back to a free man nearer goal) or a clearance (any safe ball),
 # a possession side keeps it on the ground, unless the move has gone on long enough to force it.
 func _possKeepItShort(c, cross = false):
-	if not _possStyle() or _possUrgency() >= 1.0:
+	if cross and not _crossOn(c):
+		return true
+	if not (_possStyle() or (cross and AIteam)) or _possUrgency() >= 1.0:
 		return false
 	var gd = Vector2(goal.x - c.translation.x, goal.z - c.translation.z).length() if cross else - 1.0
 	return _possBest(c, _possUrgency(), POSS_TIGHT, POSS_RISK, gd) != null
@@ -4607,7 +4820,8 @@ func _cornerOutletIds():
 		if players[id].carded < 2:
 			pool.append(id)
 	pool.sort_custom(self, "_fasterFirst")
-	return pool.slice(0, tdata.cornerOutlets - 1) if tdata.cornerOutlets > 0 else []
+	var up = min(tdata.cornerOutlets, CORNER_UP_MAX)
+	return pool.slice(0, up - 1) if up > 0 else []
 
 func _fasterFirst(a, b):
 	return players[a].pSpeed > players[b].pSpeed
@@ -4616,9 +4830,10 @@ func _elevenDefendCorner():
 	var attackers = []
 	for i in range(1, Global.squad):
 		var o = opponent.players[i]
-		if o != Game.kickTaker and o.carded < 2 and opponent.tdata.cor[i - 1].y < 0.2:
+		if o != Game.kickTaker and o.carded < 2 and opponent.tdata.cor[i - 1].y < 0.2 and not _staysBackAtCorner(i):
 			attackers.append(i)
 	var outlets = _cornerOutletIds()
+	cornerUp = []
 	var inward = - sign(dGoal.x)
 	var kickSide = sign(Game.resetPos.z)
 	var zone = 0

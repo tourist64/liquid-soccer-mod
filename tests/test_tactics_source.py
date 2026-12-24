@@ -15,15 +15,35 @@ class TacticsSourceTests(unittest.TestCase):
         self.assertIn("(tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:\n\t\treturn p",
                       self.body("_tactShift"))
 
-    def test_ai_managers_play_normal_or_low(self):
+    def test_ai_managers_follow_the_score(self):
         body = self.body("_aiMentality")
+        self.assertIn("tactLine = 1 if diff > 0 and not arsenal else 0", body)
         self.assertIn("tactPress = -1 if arsenal or diff <= - AI_LOW_BLOCK_BEHIND else 0", body)
-        self.assertIn("const AI_LOW_BLOCK_BEHIND = 2", self.team)
-        self.assertNotIn("= 1\n", body)
+        self.assertIn("const AI_LOW_BLOCK_BEHIND = 3", self.team)
+
+    def test_at_most_two_stay_up_when_defending_a_corner(self):
+        self.assertIn("const CORNER_UP_MAX = 2", self.team)
+        self.assertIn("cornerUp.size() < CORNER_UP_MAX", self.body("_pickCornerUp"))
+        self.assertIn("min(tdata.cornerOutlets, CORNER_UP_MAX)", self.body("_cornerOutletIds"))
+        self.assertIn("_assignCornerMarks()", self.body("_defendCorner"))
+        # They keep their men once it's struck, and nobody follows a man who stayed on halfway.
+        self.assertIn("cornerMark.has(pid)", self.body("_getPlayPos"))
+        self.assertIn("_staysBackAtCorner(i)", self.body("_assignCornerMarks"))
 
     def test_two_men_stay_back_on_our_corners(self):
         self.assertIn("_pickCornerCover()", self.body("_corner"))
         self.assertIn("_isCornerCover(pid)", self.body("_getPlayPos") + self.body("_getPlayPosRaw"))
+
+    def test_kickoff_uses_separate_lines(self):
+        # The defending shape clamped to one line stood high-defending sides in a flat row.
+        self.assertIn("tdata.mid", self.body("_kickoffSpot"))
+        for name in ("_resetTeam", "_lineup"):
+            self.assertIn("_kickoffSpot(i)", self.body(name))
+
+    def test_corner_camera_fits_goal_and_box(self):
+        cam = TEAM.with_name("Camera.gd").read_text(encoding="utf-8")
+        self.assertIn("game._cornerView()", cam)
+        self.assertEqual(cam.count("if _cornerStep(delta):"), 1)
 
     def test_shifts_are_limited(self):
         body = self.body("_tactShift")

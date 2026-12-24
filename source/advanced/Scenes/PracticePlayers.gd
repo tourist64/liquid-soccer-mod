@@ -216,6 +216,10 @@ func _isOffsidePosition(_p):
 	return false
 func _parkSpot(_pid):
 	return null
+func _aiPass(_c, first):
+	return first
+func _canPlayOut(_c):
+	return false
 func _isCornerCover(_pid):
 	return false
 func _cornerCoverSpot(_pid):

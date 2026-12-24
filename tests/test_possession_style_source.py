@@ -82,10 +82,12 @@ class SprintPressEscapeSourceTests(unittest.TestCase):
     def test_every_ai_side_escapes_a_sprinting_presser(self):
         ai = AI.read_text(encoding="utf-8")
         body = ai[ai.index("func findPass():"):ai.index("func _backPassToKeeper")]
-        self.assertIn("if not myTeam._possStyle() and myTeam._sprintPress(myPlayer):", body)
+        # Computer sides look for the safe ball every time, tighter when pressed.
+        self.assertIn("myTeam._aiPass(myPlayer, bestplayer)", body)
         self.assertIn("myTeam._escapePass(myPlayer)", body)
         team = TEAM.read_text(encoding="utf-8")
         self.assertIn("func _sprintPress(c):", team)
+        self.assertIn("_possPressed(c)", team.split("func _aiPass(", 1)[1].split("\nfunc ", 1)[0])
         self.assertIn("return _possNearestOpp(c.translation) < POSS_PRESSED * Global.ps or _sprintPress(c)", team)
 
 
