@@ -17,9 +17,11 @@ class TacticsSourceTests(unittest.TestCase):
 
     def test_ai_managers_follow_the_score(self):
         body = self.body("_aiMentality")
-        self.assertIn("tactLine = 1 if diff > 0 and not arsenal else 0", body)
-        self.assertIn("tactPress = -1 if arsenal or diff <= - AI_LOW_BLOCK_BEHIND else 0", body)
+        self.assertIn("tactLine = 1 if diff > 0 else 0", body)
+        self.assertIn("tactPress = -1 if diff <= - AI_LOW_BLOCK_BEHIND else 0", body)
         self.assertIn("const AI_LOW_BLOCK_BEHIND = 3", self.team)
+        # Every side, Arsenal included.
+        self.assertNotIn("arsenal", body.lower())
 
     def test_at_most_two_stay_up_when_defending_a_corner(self):
         self.assertIn("const CORNER_UP_MAX = 2", self.team)

@@ -1566,14 +1566,13 @@ const TACT_FLOOR = - 118.0
 
 # AI managers play their own way (balanced) while drawing or a goal or two down, push the back line
 # up when they're winning, and drop into the low block three or more behind, which makes them harder
-# to score against again. Arsenal's manager sits in the low block all match.
+# to score against again.
 const AI_LOW_BLOCK_BEHIND = 3
 
 func _aiMentality(diff, _left):
-	var arsenal = "arsenal" in str(tdata.get("teamname")).to_lower()
 	tactMentality = 0
-	tactLine = 1 if diff > 0 and not arsenal else 0
-	tactPress = -1 if arsenal or diff <= - AI_LOW_BLOCK_BEHIND else 0
+	tactLine = 1 if diff > 0 else 0
+	tactPress = -1 if diff <= - AI_LOW_BLOCK_BEHIND else 0
 
 func _tactShift(p, pid):
 	if pid == 0 or (tactMentality == 0 and tactLine == 0 and tactPress == 0) or not Global.gameOn:
