@@ -15,6 +15,7 @@ var pCurl = 0.75
 var pPass = null
 var pLongShot = 0.0
 var pCloseRange = 0.0
+var placed = false    # his last shot was a placed one-on-one finish (AI._finishSpot)
 var pPressRes = 0.0
 var pBallWin = 0.0
 var pStrength = 0.5
@@ -1750,6 +1751,21 @@ func _doNewShot():
 	sp.visible = false
 	
 	if Global.gameOn or Global.penOn:
+		placed = isAI and AI.finishing
+		if placed:
+			shotdir = AI._finishSpot()
+			var chip = AI._chipFinish()
+			if chip != null and ball._canSave():
+				AI.finishing = false
+				canControl = false
+				myTeam.posession = false
+				ball._shootBall(self, chip, Vector3.ZERO)
+				_flashMove("CHIP")
+				myTeam._shot(myID, chip, Vector3.ZERO, 0)
+				yield(get_tree().create_timer(0.1), "timeout")
+				canControl = true
+				return
+		AI.finishing = false
 		shoot(shotdir)
 
 func _push( var v):

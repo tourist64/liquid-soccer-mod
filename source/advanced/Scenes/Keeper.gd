@@ -405,7 +405,7 @@ func _oneOnOneBox():
 	if not has_meta("oneOnOneBox"):
 		set_meta("baseSaveBox", saveBoxNode.scale)
 		set_meta("oneOnOneBox", true)
-		saveBoxNode.scale = saveBoxNode.scale * AI.ONE_V_ONE_BOX
+		saveBoxNode.scale = saveBoxNode.scale * lerp(AI.ONE_V_ONE_BOX, AI.PLACED_BOX, AI.placedShot)
 func _physics_process(delta):
 	_oneOnOneBox()
 	_eliteFingertips()
@@ -608,7 +608,7 @@ func _eliteFingertips():
 	if reach <= 0.0:
 		return
 	if AI.diveCap < 1.0:
-		reach *= AI.ONE_V_ONE_FINGER
+		reach *= AI.ONE_V_ONE_FINGER * (1.0 - AI.placedShot)
 	if not Global.gameOn or Global.penOn or not canSave or not canControl or not ball._isShooting():
 		return
 	var sh = ball.shooter
