@@ -1,0 +1,1 @@
+{"name":"touchline","private":true,"type":"module","scripts":{"build":"esbuild src/main.js --bundle --minify --format=iife --target=es2020 --loader:.woff2=dataurl --outfile=../../game3/touchline/touchline.js"},"devDependencies":{"@fontsource/barlow":"^5.3.1","@fontsource/barlow-condensed":"^5.3.1","esbuild":"^0.28.0","meshoptimizer":"*","three":"0.170.0"}}
