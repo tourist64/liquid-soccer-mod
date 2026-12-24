@@ -57,8 +57,8 @@ func _ready():
 func setButtons():
 	
 	$TextureRect / TextureButton.text = Global.ll.menus[0]
-	# The old Penalties button now opens 9v9.
-	$TextureRect / P1P2Button.text = "9v9"
+	# The old Penalties button now opens Touchline, the separate 11v11 game.
+	$TextureRect / P1P2Button.text = "TOUCHLINE"
 	$TextureRect / CupButton.text = Global.ll.menus[2]
 	# The old Womens World Cup button opens the new Champions League.
 	$TextureRect / WCButton.text = "New UCL"
@@ -194,10 +194,33 @@ func _on_ButtonItch_pressed():
 	var _succss = OS.shell_open("https://punyrobot.itch.io/superliquidsoccer")
 
 
+# Touchline is its own game in the web page (game3/touchline). This one sleeps until it closes.
+var touchlineDone = null
+var touchlineMuted = false
+
+func _openTouchline() -> bool:
+	if not OS.has_feature("JavaScript") or not JavaScript.eval("typeof window.openTouchline === 'function'"):
+		return false
+	touchlineDone = JavaScript.create_callback(self, "_on_touchline_closed")
+	AudioServer.set_bus_mute(0, true)
+	get_tree().paused = true
+	JavaScript.get_interface("window").openTouchline(touchlineDone)
+	VisualServer.render_loop_enabled = false
+	return true
+
+func _on_touchline_closed(_args):
+	VisualServer.render_loop_enabled = true
+	get_tree().paused = false
+	AudioServer.set_bus_mute(0, touchlineMuted)
+
+
 func _on_P1P2Button_pressed():
+	touchlineMuted = AudioServer.is_bus_mute(0)
+	if _openTouchline():
+		return
 	trans._wipeOff()
 	yield(trans.tween, "tween_completed")
-	# 9v9: the same flow as 8v8 with one more player a side and the squads in Teams/7.
+	# Outside the browser the button still opens 9v9: the same flow as 8v8 with one more player a side and the squads in Teams/7.
 	Global.setNineMode(true)
 	Global.p1human = true
 	Global.p2human = false
@@ -349,7 +372,7 @@ func _fcLayout():
 	FCUI.label(play, title.strip_edges().trim_suffix("!").to_upper(), 6, 0, 138, 36, 19, FC_DARK, Label.ALIGN_CENTER)
 	# mode tiles
 	_fcTile(root.get_node("MultiplayerButton"), 510, 84, 241, 144, "SMALL-SIDED", "8v8", "Real clubs, rated squads", "8")
-	_fcTile(root.get_node("P1P2Button"), 762, 84, 241, 144, "SMALL-SIDED", "9v9", "One more player a side", "9")
+	_fcTile(root.get_node("P1P2Button"), 762, 84, 241, 144, "NEW GAME", "TOUCHLINE", "Real 11 v 11 football", "11")
 	_fcTile(root.get_node("CareerButton"), 510, 240, 241, 144, "CAREER", "Manager Career", "Start small, earn the big jobs", "C")
 	_fcTile(root.get_node("WCButton"), 762, 240, 241, 144, "TOURNAMENT", "Champions League", "36 clubs, 2026/27", "36")
 	_fcTile(root.get_node("LeagueButton"), 28, 396, 317, 124, "TOURNAMENT", root.get_node("LeagueButton").text, "Groups to the final", "48")

@@ -34,7 +34,7 @@ export const TEAMS = D.map((d, ti) => {
   const crest = { c1: a === '#ffffff' || a === '#f7f7f5' ? c : a, c2: b === a ? c : (a === '#f7f7f5' ? '#f7f7f5' : c), c3: '#ffffff', abbr, shape, mark };
   const t = { name, abbr, ovr, form, crest, sponsor, poss, press, stadium: ['Harbour Lights Arena', 'Northgate Park', 'Estadio Solana', 'Arena do Sul', 'Eisenwald Stadion', 'Campo Brisa', 'The Perch', 'Stade Azur', 'Estadio do Vento', 'Ravna Dome'][ti] };
   const dark = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) < 140; };
-  t.home = { a, b, trim: c, shorts: pat === 'stripes' || pat === 'half' ? c === '#ffffff' ? a : c : dark(a) ? (ti % 2 ? a : c) : a, socks: a, num: dark(a) ? (c === '#1c1c1c' ? '#ffffff' : c) : c, pat, team: t, sleeve: pat === 'half' ? b : a };
+  if (abbr === 'SOL') { crest.c1 = '#3b1c5a'; crest.c2 = '#c9a227'; } t.home = { a, b, trim: c, shorts: pat === 'stripes' || pat === 'half' ? c === '#ffffff' ? a : c : dark(a) ? (ti % 2 ? a : c) : a, socks: a, num: dark(a) ? (c === '#1c1c1c' ? '#ffffff' : c) : c, pat, team: t, sleeve: pat === 'half' ? b : a };
   t.away = { a: aw[0], b: aw[1], trim: aw[2], shorts: aw[0], socks: aw[0], num: dark(aw[0]) ? (dark(aw[2]) ? '#ffffff' : aw[2]) : aw[2], pat: 'fade', team: t, sleeve: aw[0] };
   t.gk = { a: ['#d7f205', '#ff7a00', '#12c8a0', '#c43cff'][ti % 4], b: '#111', trim: '#111111', shorts: ['#d7f205', '#ff7a00', '#12c8a0', '#c43cff'][ti % 4], socks: '#111111', num: '#111111', pat: 'fade', team: t }; t.gk.b = t.gk.a;
   const roles = ['GK', ...F[form].map(x => x[0]), 'GK', 'CB', 'CM', 'LW', 'ST']; const nums = [1, 3, 4, 5, 2, 8, 6, 10, 11, 9, 7, 13, 15, 16, 17, 19];

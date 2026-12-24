@@ -59,7 +59,7 @@ export class Animator {
     if (s.hold) handsAt(P, 1.12, s.hold);
     this.action(P, s, dt);
     // eyes on the ball
-    if (s.lookX !== undefined && !(s.action && s.action.noLook)) { const dx = s.lookX - s.x, dz = s.lookZ - s.z; let y = Math.atan2(dx, dz) - s.face; while (y > Math.PI) y -= 2 * Math.PI; while (y < -Math.PI) y += 2 * Math.PI; const d = Math.hypot(dx, dz); const ty = Math.abs(y) > 2.2 ? 0 : clamp(y, -1.15, 1.15), tp = d < 6 ? clamp((6 - d) * .09, 0, .42) - clamp((s.lookY || 0) * .14, 0, .6) : -clamp((s.lookY || 0) * .025, 0, .4); this.look[0] += (ty - this.look[0]) * k * .5; this.look[1] += (tp - this.look[1]) * k * .5; P.rot('neck', this.look[1] * .4, this.look[0] * .4, 0); P.rot('head', this.look[1] * .6, this.look[0] * .45, 0); P.rot('chest', 0, this.look[0] * .15, 0); }
+    if (s.lookX !== undefined && !(s.action && s.action.noLook)) { const dx = s.lookX - s.x, dz = s.lookZ - s.z; let y = Math.atan2(dx, dz) - s.face; while (y > Math.PI) y -= 2 * Math.PI; while (y < -Math.PI) y += 2 * Math.PI; const d = Math.hypot(dx, dz); const ty = Math.abs(y) > 2.2 ? 0 : clamp(y, -1.15, 1.15), tp = d < 6 ? clamp((6 - d) * .09, 0, .42) - clamp((s.lookY || 0) * .24, 0, .6) : -clamp((s.lookY || 0) * .025, 0, .4); this.look[0] += (ty - this.look[0]) * k * .5; this.look[1] += (tp - this.look[1]) * k * .5; P.rot('neck', this.look[1] * .4, this.look[0] * .4, 0); P.rot('head', this.look[1] * .6, this.look[0] * .45, 0); P.rot('chest', 0, this.look[0] * .15, 0); }
   }
   action(P, s, dt) {
     const A = s.action; if (!A) return; const t = A.t, D = A.dur, R = A.side < 0 ? 'L' : 'R', L = R === 'R' ? 'L' : 'R', m = R === 'R' ? 1 : -1;

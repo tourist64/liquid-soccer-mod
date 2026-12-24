@@ -5,8 +5,8 @@ import { HL, HW, GW, GH, BR } from './ball.js';
 import { rng, clamp, lerp } from './util.js';
 const V = THREE.Vector3, mkCanvas = (w, h) => { const c = mk0(w, h); return [c, c.getContext('2d')]; };
 export const TIMES = {
-  night: { sun: '#f1f5ff', sunI: 3.3, dir: [-.42, 1, .62], hemi: ['#c3d5ff', '#3c5a3a', 1.15], sky: ['#02040c', '#0a1730', '#1c2d50'], fog: '#0b1424', env: .8, exp: 1.12, stand: 1, flood: 1, multi: 1 },
-  sunset: { sun: '#ffb574', sunI: 4.0, dir: [-.95, .55, .25], hemi: ['#b9b4e8', '#3f4a2a', .8], sky: ['#23305c', '#c0668a', '#ffb066'], fog: '#8a6a7a', env: .7, exp: .95, stand: 1.15, flood: .6, multi: .3 },
+  night: { sun: '#f1f5ff', sunI: 3.3, dir: [-.42, 1, .62], hemi: ['#c3d5ff', '#3c5a3a', 1.3], sky: ['#02040c', '#0a1730', '#1c2d50'], fog: '#0b1424', env: .8, exp: 1.12, stand: 1, flood: 1, multi: 1 },
+  sunset: { sun: '#ffb574', sunI: 7.0, dir: [-.85, .62, .4], hemi: ['#d3c6ea', '#5a5a38', 1.9], sky: ['#23305c', '#c0668a', '#ffb066'], fog: '#8a6a7a', env: 1.0, exp: 1.2, stand: 1.25, flood: .6, multi: .3 },
   day: { sun: '#fff4dc', sunI: 4.6, dir: [-.5, 1, .35], hemi: ['#bcd8ff', '#51683a', .95], sky: ['#2c6fc7', '#6fa8e6', '#cfe4f7'], fog: '#b4cde4', env: .8, exp: .82, stand: 1.5, flood: 0, multi: 0 },
 };
 // rounded rectangle running round the pitch at distance `off` from the lines

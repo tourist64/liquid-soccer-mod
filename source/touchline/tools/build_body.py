@@ -150,6 +150,8 @@ JV=PV.copy(); jn=normals(PV,P.Q[kq])
 hipy=jp['hips'][1]
 aw0=PW[:,[B.index(x) for x in('uarmL','uarmR','farmL','farmR','clavL','clavR')]].sum(1)
 JV=JV+jn*(.03+.07*ss(3.6,1.2,PV[:,1])*(np.abs(PV[:,0])<2.0)-.055*aw0)[:,None]*top[:,None]
+for sd in 'LR':  # less padded shoulders: pull cloth above and outside the joint back towards it
+    j=jp['uarm'+sd]; g=np.sign(j[0]); d=JV-j; k=np.exp(-(d**2).sum(-1)/1.6)*top; o=np.maximum(0,d@np.array([g*.75,.66,0])); JV=JV-(np.array([g*.75,.66,0])[None]*(o*.42*k)[:,None])
 ext=np.zeros((len(PV),4)); c=T(PV); cz=np.interp(PV[:,1],[1,3,5.2,6],[.05,.15,.05,-.1])*S
 ext[:,0]=c[:,0]; ext[:,1]=c[:,1]; ext[:,2]=np.where(jn[:,2]>0,1,-1); aw=PW[:,[B.index(x) for x in('uarmL','uarmR','farmL','farmR')]].sum(1); 
 from collections import Counter
